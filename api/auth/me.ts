@@ -1,7 +1,7 @@
-/** GET /api/auth/me — the signed-in user from the session cookie, or 401. */
+/** GET /api/auth/me — the signed-in user's id from the session cookie, or 401. */
 import { json, readSession } from '../_lib/session.js'
 
 export async function GET(request: Request): Promise<Response> {
-  const user = await readSession(request)
-  return user ? json({ user }) : json({ user: null }, { status: 401 })
+  const userId = await readSession(request)
+  return userId ? json({ userId }) : json({ userId: null }, { status: 401 })
 }

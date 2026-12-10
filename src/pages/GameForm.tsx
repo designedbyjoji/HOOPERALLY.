@@ -36,6 +36,7 @@ export function GameForm() {
   }
   const [f, setF] = useState(initial)
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }))
   const dirty = JSON.stringify(f) !== JSON.stringify(initial)
 
@@ -56,8 +57,9 @@ export function GameForm() {
     nav(-1)
   }
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (saving) return
     const capacity = Number(f.capacity)
     const fee = f.paid ? Number(f.fee) : 0
     if (!f.title.trim()) return setError('請輸入球局名稱')
@@ -77,16 +79,12 @@ export function GameForm() {
       fee,
       notes: f.notes.trim(),
     }
-    if (editing) {
-      const r = updateGame(editing.id, input)
-      if (!r.ok) return setError(r.error)
-      toast('球局已更新')
-      nav(`/game/${editing.id}`, { replace: true })
-    } else {
-      const g = createGame(input)
-      toast('球局已發布！')
-      nav(`/game/${g.id}`, { replace: true })
-    }
+    setSaving(true)
+    const r = editing ? await updateGame(editing.id, input) : await createGame(input)
+    setSaving(false)
+    if (!r.ok) return setError(r.error)
+    toast(editing ? '球局已更新' : '球局已發布！')
+    nav(`/game/${editing ? editing.id : r.value}`, { replace: true })
   }
 
   return (

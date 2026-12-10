@@ -11,7 +11,21 @@ npm run build    # 產生 dist/ 靜態檔
 ```
 
 登入只用 LINE 或 Google，首次登入後填一次球員資料（身高、體重、位置、強度）。
-還沒設定金鑰時，按 LINE / Google 會提供「模擬登入」走完整個註冊流程；也可以按「以示範帳號體驗」。
+資料存在 Postgres（Neon），所有使用者共用。
+
+## 設定資料庫
+
+1. Vercel 專案 → Storage → Create Database → Neon（Region 選 Singapore）→ Connect 到專案，會自動設定 `DATABASE_URL`。
+2. 把連線設定拉到本機（寫到 `.env.development.local`，不會覆蓋 `.env.local`）：
+   ```bash
+   npx vercel env pull .env.development.local
+   ```
+3. 建立資料表與球場資料（可重複執行）：
+   ```bash
+   npm run db:migrate
+   ```
+
+資料表定義在 `db/schema.sql`。注意：本機開發和正式站目前連的是同一個資料庫。
 
 ## 設定 LINE / Google 登入
 
@@ -21,6 +35,7 @@ npm run build    # 產生 dist/ 靜態檔
 | --- | --- |
 | `VITE_GOOGLE_CLIENT_ID` | [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → 建立 OAuth 用戶端 ID（網頁應用程式）。「已授權的 JavaScript 來源」加入 `http://localhost:5173` 和正式網址。 |
 | `AUTH_SECRET` | 隨機字串（至少 32 字元），用來簽 session cookie：`openssl rand -base64 32`。本機可不填，Vercel 上必填。 |
+| `DATABASE_URL` | Neon 連線字串，由 Vercel 的 Neon 整合自動設定（見上方「設定資料庫」）。 |
 | `VITE_LIFF_ID` | [LINE Developers](https://developers.line.biz/console/) → 建立 **LINE Login** channel → LIFF 分頁新增 LIFF app。Endpoint URL 填正式網址（必須 https），Scope 勾 `openid`、`profile`。 |
 
 注意：
@@ -61,19 +76,27 @@ npm run build    # 產生 dist/ 靜態檔
 
 - Vite + React + TypeScript，`react-router-dom`（HashRouter，可直接部署到任何靜態主機）
 - `src/lib/auth.ts`：LINE（LIFF SDK）與 Google（Google Identity Services）登入
-- `src/lib/store.tsx`：資料層，目前存在瀏覽器 localStorage；示範球友會自動同意好友邀請並回覆訊息
-- `src/lib/seed.ts`：示範球場、球友、球局
+- `src/lib/store.tsx`：前端資料層，從 `/api/state` 讀取、透過 `/api/action` 寫入，每 5 秒自動更新
+- `api/`：Vercel Functions（登入、資料讀寫）；`api/_lib/` 為共用程式，不會部署成端點
+- `db/schema.sql`：資料表與球場資料；`scripts/db-migrate.mjs` 套用到資料庫
 - `src/pages/`：各頁面；`src/components/ui.tsx`：共用元件、確認對話框、提示訊息
 
 ## API
 
 | 端點 | 說明 |
 | --- | --- |
-| `POST /api/auth/google` | body `{ credential }`（Google ID token）→ 驗證後回傳 `{ user }` 並設定 session cookie |
-| `POST /api/auth/line` | body `{ idToken?, accessToken? }`（LIFF 的 token）→ 向 LINE 驗證後回傳 `{ user }` 並設定 session cookie |
-| `GET /api/auth/me` | 從 session cookie 取得目前使用者，未登入回 401 |
+| `POST /api/auth/google` | body `{ credential }`（Google ID token）→ 驗證後建立／找到帳號並設定 session cookie |
+| `POST /api/auth/line` | body `{ idToken?, accessToken? }`（LIFF 的 token）→ 向 LINE 驗證後建立／找到帳號並設定 session cookie |
+| `GET /api/auth/me` | 從 session cookie 取得目前使用者 id，未登入回 401 |
+| `GET /api/state` | 目前使用者能看到的所有資料（球員、球場、球局、好友、訊息、戰績），格式同前端的 `DB` 型別 |
+| `POST /api/action` | 所有寫入操作，body `{ type, ...參數 }`，回傳 `{ ok, value?, state }`。type：`completeProfile`、`updateMe`、`createGame`、`updateGame`、`cancelGame`、`joinGame`、`leaveGame`、`setResult`、`sendFriendRequest`、`acceptFriend`、`removeFriend`、`sendMessage` |
+
 | `POST /api/auth/logout` | 清除 session cookie |
 
-## 尚未完成（需要後端）
+伺服器負責權限與隱私：只有發起人能編輯／取消球局、名額滿了不能加入、只能回報自己參加的球局；其他人的 email 不會傳出，關閉「顯示基本資料」的球員，身高體重性別不會送到其他人的瀏覽器。
 
-資料只存在單一瀏覽器，不同使用者之間不會同步。上線前需要：資料庫、即時聊天（WebSocket）、球場照片上傳。`store.tsx` 的函式介面可以直接換成 API 呼叫。
+## 尚未完成
+
+- 聊天靠每 5 秒更新一次，不是即時推播。
+- `/api/state` 每次回傳全部球員與球局，使用者變多時要改成分頁或依地區查詢。
+- 球場照片上傳、LINE / Google 帳號連結。

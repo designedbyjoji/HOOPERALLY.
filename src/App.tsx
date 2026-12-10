@@ -42,16 +42,15 @@ function Shell() {
 
 /** Finishes a LINE login when LINE redirects back here (or when opened inside the LINE app). */
 function useLineResume(): boolean {
-  const { signIn } = useStore()
+  const { refresh } = useStore()
   const [pending, setPending] = useState(shouldResumeLine)
   useEffect(() => {
     if (!pending) return
     resumeLine()
-      .then((id) => {
-        if (id) {
-          const u = signIn(id)
-          location.hash = u.profileComplete ? '#/' : '#/welcome'
-        }
+      .then(async (signedIn) => {
+        if (!signedIn) return
+        const u = await refresh()
+        if (u) location.hash = u.profileComplete ? '#/' : '#/welcome'
       })
       .catch((e: Error) => setAuthError(e.message || 'LINE 登入失敗，請稍後再試'))
       .finally(() => setPending(false))
@@ -67,8 +66,17 @@ function Root() {
     setSplash(false)
   }, [])
   const resumingLine = useLineResume()
+  const { loading, loadError } = useStore()
 
-  if (resumingLine) return <Splash />
+  if (resumingLine || loading) return <Splash />
+  if (loadError) {
+    return (
+      <div className="screen narrow">
+        <p className="form-error" role="alert">{loadError}</p>
+        <button className="btn btn-primary btn-block" onClick={() => location.reload()}>重新整理</button>
+      </div>
+    )
+  }
   if (splash) return <Splash onDone={endSplash} />
 
   return (

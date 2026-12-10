@@ -3,7 +3,7 @@ export type Intensity = 'high' | 'mid' | 'low'
 export type Gender = 'male' | 'female' | 'other'
 export type Result = 'win' | 'loss'
 
-export type AuthProvider = 'line' | 'google' | 'demo'
+export type AuthProvider = 'line' | 'google'
 
 export interface User {
   id: string
@@ -83,7 +83,6 @@ export interface GameResult {
 }
 
 export interface DB {
-  version: number
   users: User[]
   courts: Court[]
   games: Game[]

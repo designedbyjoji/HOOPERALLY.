@@ -41,15 +41,15 @@ export function GameDetail() {
       confirmText: '加入球局',
     })
     if (!ok) return
-    const r = joinGame(game.id)
+    const r = await joinGame(game.id)
     toast(r.ok ? '已加入球局！' : r.error)
   }
 
   const onLeave = async () => {
     const ok = await confirm({ title: '確定要退出這場球局？', message: '退出後名額會釋出給其他球友。', confirmText: '退出', danger: true })
     if (!ok) return
-    leaveGame(game.id)
-    toast('已退出球局')
+    const r = await leaveGame(game.id)
+    toast(r.ok ? '已退出球局' : r.error)
   }
 
   const onCancel = async () => {
@@ -61,7 +61,8 @@ export function GameDetail() {
       danger: true,
     })
     if (!ok) return
-    cancelGame(game.id)
+    const r = await cancelGame(game.id)
+    if (!r.ok) return toast(r.error)
     toast('球局已取消')
     nav('/', { replace: true })
   }

@@ -72,7 +72,7 @@ export function MyProfile() {
   const { logout, updateMe } = useStore()
   const me = useMe()
   const nav = useNavigate()
-  const { confirm } = useUI()
+  const { confirm, toast } = useUI()
 
   const onLogout = async () => {
     if (await confirm({ title: '確定要登出？', confirmText: '登出', danger: true })) {
@@ -81,7 +81,7 @@ export function MyProfile() {
     }
   }
 
-  const providerLabel = { line: 'LINE', google: 'Google', demo: '示範帳號' }[me.provider]
+  const providerLabel = { line: 'LINE', google: 'Google' }[me.provider]
 
   return (
     <div className="screen with-nav wide">
@@ -101,7 +101,10 @@ export function MyProfile() {
           <div className="muted small">關閉後，其他球友看不到你的身高、體重等資訊</div>
         </div>
         <button role="switch" aria-checked={me.showBasicInfo} aria-label="顯示基本資料" className={'switch ' + (me.showBasicInfo ? 'on' : '')}
-          onClick={() => updateMe({ showBasicInfo: !me.showBasicInfo })}>
+          onClick={async () => {
+            const r = await updateMe({ showBasicInfo: !me.showBasicInfo })
+            if (!r.ok) toast(r.error)
+          }}>
           <i />
         </button>
       </div>
@@ -132,7 +135,7 @@ export function EditProfile() {
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }))
   const dirty = JSON.stringify(f) !== JSON.stringify(initial)
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const height = Number(f.height)
     const weight = Number(f.weight)
@@ -141,7 +144,7 @@ export function EditProfile() {
     if (!(height >= 120 && height <= 230)) return setError('請輸入 120–230 之間的身高')
     if (!(weight >= 30 && weight <= 200)) return setError('請輸入 30–200 之間的體重')
     if (f.positions.length === 0) return setError('請至少選擇一個位置')
-    const r = updateMe({ ...f, displayName: f.displayName.trim(), handle: f.handle.trim(), height, weight })
+    const r = await updateMe({ ...f, displayName: f.displayName.trim(), handle: f.handle.trim(), height, weight })
     if (!r.ok) return setError(r.error)
     toast('已儲存變更')
     nav('/me', { replace: true })
@@ -212,6 +215,7 @@ export function EditProfile() {
 export function Friends() {
   const { db, acceptFriend } = useStore()
   const me = useMe()
+  const { toast } = useUI()
   const [q, setQ] = useState('')
   const friends = friendsOf(db, me.id)
   const requests = incomingRequests(db, me.id)
@@ -233,7 +237,10 @@ export function Friends() {
           {requests.map((u) => (
             <div className="person-row" key={u.id}>
               <Link to={`/user/${u.id}`} className="person-main"><Avatar user={u} size={42} /><div><b>{u.displayName}</b><div className="muted small">@{u.handle}</div></div></Link>
-              <button className="btn btn-small btn-primary" onClick={() => acceptFriend(u.id)}>接受</button>
+              <button className="btn btn-small btn-primary" onClick={async () => {
+                const r = await acceptFriend(u.id)
+                if (!r.ok) toast(r.error)
+              }}>接受</button>
             </div>
           ))}
         </section>
@@ -271,13 +278,17 @@ export function Friends() {
 export function Records() {
   const { db, setResult } = useStore()
   const me = useMe()
+  const { toast } = useUI()
   const [q, setQ] = useState('')
   const all = gamesOf(db, me.id)
     .filter((g) => !q || g.title.includes(q) || db.courts.find((c) => c.id === g.courtId)?.name.includes(q))
     .sort((a, b) => gameStart(b).getTime() - gameStart(a).getTime())
   const resultOf = (gameId: string) => db.results.find((r) => r.userId === me.id && r.gameId === gameId)?.result
 
-  const toggle = (gameId: string, r: Result) => setResult(gameId, resultOf(gameId) === r ? null : r)
+  const toggle = async (gameId: string, r: Result) => {
+    const res = await setResult(gameId, resultOf(gameId) === r ? null : r)
+    if (!res.ok) toast(res.error)
+  }
 
   return (
     <div className="screen narrow">
@@ -334,13 +345,16 @@ export function UserProfile() {
 
   const onFriend = async () => {
     if (status === 'none') {
-      sendFriendRequest(user.id)
-      toast('已送出好友邀請')
+      const r = await sendFriendRequest(user.id)
+      toast(r.ok ? '已送出好友邀請' : r.error)
     } else if (status === 'incoming') {
-      acceptFriend(user.id)
-      toast('你們已成為好友')
+      const r = await acceptFriend(user.id)
+      toast(r.ok ? '你們已成為好友' : r.error)
     } else if (status === 'friends') {
-      if (await confirm({ title: `將 ${user.displayName} 從好友移除？`, confirmText: '移除', danger: true })) removeFriend(user.id)
+      if (await confirm({ title: `將 ${user.displayName} 從好友移除？`, confirmText: '移除', danger: true })) {
+        const r = await removeFriend(user.id)
+        if (!r.ok) toast(r.error)
+      }
     }
   }
 
@@ -352,8 +366,9 @@ export function UserProfile() {
     setInviting(true)
   }
 
-  const invite = (gameId: string) => {
-    sendMessage(user.id, { kind: 'game', text: '', gameId })
+  const invite = async (gameId: string) => {
+    const r = await sendMessage(user.id, { kind: 'game', text: '', gameId })
+    if (!r.ok) return toast(r.error)
     nav(`/chat/${user.id}`)
   }
 

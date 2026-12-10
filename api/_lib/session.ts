@@ -7,7 +7,8 @@ import { SignJWT, jwtVerify } from 'jose'
 export const SESSION_COOKIE = 'hooperally_session'
 const MAX_AGE = 60 * 60 * 24 * 30 // 30 days
 
-export interface SessionUser {
+/** A login identity after the provider's token has been verified. */
+export interface VerifiedIdentity {
   provider: 'google' | 'line'
   subject: string
   name: string
@@ -28,22 +29,24 @@ function secret(): Uint8Array {
   throw new Error('AUTH_SECRET is missing or shorter than 32 characters')
 }
 
-export async function createSession(user: SessionUser): Promise<string> {
-  return new SignJWT({ ...user })
+/** Session token for a user id in the users table. */
+export async function createSession(userId: string): Promise<string> {
+  return new SignJWT({})
     .setProtectedHeader({ alg: 'HS256' })
-    .setSubject(`${user.provider}:${user.subject}`)
+    .setSubject(userId)
     .setIssuedAt()
     .setExpirationTime(`${MAX_AGE}s`)
     .sign(secret())
 }
 
-export async function readSession(request: Request): Promise<SessionUser | null> {
+/** The signed-in user's id, or null. */
+export async function readSession(request: Request): Promise<string | null> {
   const token = getCookie(request, SESSION_COOKIE)
   if (!token) return null
   try {
     const { payload } = await jwtVerify(token, secret(), { algorithms: ['HS256'] })
-    const { provider, subject, name, email, picture } = payload as unknown as SessionUser
-    return { provider, subject, name, email, picture }
+    // Sessions from before the database (no user id) are treated as signed out.
+    return typeof payload.sub === 'string' && payload.sub.startsWith('u-') ? payload.sub : null
   } catch {
     return null
   }

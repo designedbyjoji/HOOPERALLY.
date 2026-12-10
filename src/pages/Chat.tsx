@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import { userOf } from '../lib/selectors'
 import { formatTime, threadKeyOf } from '../lib/utils'
-import { Avatar, Empty, GameRow, TopBar } from '../components/ui'
+import { Avatar, Empty, GameRow, TopBar, useUI } from '../components/ui'
 import { IconSend } from '../components/Icons'
 
 export function Chat() {
@@ -12,6 +12,7 @@ export function Chat() {
   const [params] = useSearchParams()
   const { db, sendMessage } = useStore()
   const me = useMe()
+  const { toast } = useUI()
   const [text, setText] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
   const other = userId ? userOf(db, userId) : undefined
@@ -25,16 +26,24 @@ export function Chat() {
 
   if (!other) return <div className="screen"><TopBar /><Empty>找不到這位球友。</Empty></div>
 
-  const send = (e: FormEvent) => {
+  const send = async (e: FormEvent) => {
     e.preventDefault()
     const t = text.trim()
     if (!t) return
+    setText('')
     // First question about a game: attach the game card so the host knows which one.
     if (aboutGame && !messages.some((m) => m.kind === 'game' && m.gameId === aboutGame.id)) {
-      sendMessage(other.id, { kind: 'game', text: '', gameId: aboutGame.id })
+      const r = await sendMessage(other.id, { kind: 'game', text: '', gameId: aboutGame.id })
+      if (!r.ok) {
+        setText(t)
+        return toast(r.error)
+      }
     }
-    sendMessage(other.id, { kind: 'text', text: t })
-    setText('')
+    const r = await sendMessage(other.id, { kind: 'text', text: t })
+    if (!r.ok) {
+      setText(t) // give the text back so it can be resent
+      toast(r.error)
+    }
   }
 
   return (

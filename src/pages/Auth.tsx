@@ -3,9 +3,8 @@ import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import { googleConfigured, lineConfigured, renderGoogleButton, startLineLogin, takeAuthError } from '../lib/auth'
-import type { Identity } from '../lib/auth'
 import type { Gender, Intensity, Position } from '../types'
-import { GENDER_LABEL, INTENSITY_HINT, INTENSITY_LABEL, POSITION_LABEL, uid } from '../lib/utils'
+import { GENDER_LABEL, INTENSITY_HINT, INTENSITY_LABEL, POSITION_LABEL } from '../lib/utils'
 import { Avatar, Logo, useUI } from '../components/ui'
 
 /** Short brand splash. Kept under a second and skippable — testers found long intro animations slow. */
@@ -43,15 +42,21 @@ function GoogleIcon() {
 }
 
 export function Login() {
-  const { signIn, signInDemo } = useStore()
-  const { confirm, toast } = useUI()
+  const { refresh } = useStore()
+  const { toast } = useUI()
   const nav = useNavigate()
   const googleEl = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
 
-  const done = (id: Identity) => {
-    const u = signIn(id)
-    nav(u.profileComplete ? '/' : '/welcome', { replace: true })
+  /** The server has set the session cookie; load the account and go on. */
+  const done = async () => {
+    try {
+      const u = await refresh()
+      if (u) nav(u.profileComplete ? '/' : '/welcome', { replace: true })
+      else toast('登入失敗，請稍後再試')
+    } catch (e) {
+      toast((e as Error).message)
+    }
   }
 
   useEffect(() => {
@@ -66,24 +71,15 @@ export function Login() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  /** Without API keys, offer a simulated account so the sign-up flow can still be tried. */
-  const simulate = async (provider: Identity['provider']) => {
-    const name = provider === 'line' ? 'LINE' : 'Google'
-    const envName = provider === 'line' ? 'VITE_LIFF_ID' : 'VITE_GOOGLE_CLIENT_ID'
-    const ok = await confirm({
-      title: `尚未設定 ${name} 登入`,
-      message: `請在 .env 設定 ${envName}（見 README）。\n要先用模擬的 ${name} 帳號體驗註冊流程嗎？`,
-      confirmText: '模擬登入',
-    })
-    if (ok) done({ provider, subject: 'mock-' + uid(), name: `${name} 新球友` })
-  }
+  const notConfigured = (name: string, envName: string) =>
+    toast(`尚未設定 ${name} 登入：請在 .env.local 設定 ${envName}（見 README）`)
 
   const onLine = async () => {
-    if (!lineConfigured) return simulate('line')
+    if (!lineConfigured) return notConfigured('LINE', 'VITE_LIFF_ID')
     setBusy(true)
     try {
-      const id = await startLineLogin() // usually redirects to LINE
-      if (id) done(id)
+      const signedIn = await startLineLogin() // usually redirects to LINE
+      if (signedIn) await done()
     } catch (e) {
       toast((e as Error).message || 'LINE 登入失敗，請稍後再試')
       setBusy(false)
@@ -116,19 +112,14 @@ export function Login() {
           {googleConfigured ? (
             <div ref={googleEl} className="google-slot" />
           ) : (
-            <button className="btn btn-block btn-google" onClick={() => simulate('google')}>
+            <button className="btn btn-block btn-google" onClick={() => notConfigured('Google', 'VITE_GOOGLE_CLIENT_ID')}>
               <GoogleIcon /> 使用 Google 登入
             </button>
           )}
         </div>
 
-        <div className="auth-divider"><span>或</span></div>
-        <button className="btn btn-ghost btn-block" onClick={() => { signInDemo(); nav('/', { replace: true }) }}>
-          以示範帳號體驗
-        </button>
-
         <p className="auth-legal muted small">
-          登入即表示你同意我們取得你的 LINE / Google 名稱與大頭貼，用於顯示在球局與個人檔案。我們不會代你發文。
+          登入即表示你同意我們取得你的 LINE / Google 名稱與大頭貼，用於顯示在球局與個人檔案。我們不會代你發文。登入即代表你同意<a href="/terms.html">服務條款</a>與<a href="/privacy.html">隱私權政策</a>。
         </p>
       </main>
     </div>
@@ -145,6 +136,7 @@ export function Welcome() {
   const me = useMe()
   const nav = useNavigate()
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const [f, setF] = useState({
     displayName: me.displayName,
     gender: me.gender,
@@ -155,15 +147,19 @@ export function Welcome() {
   })
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }))
 
-  const finish = (e: FormEvent) => {
+  const finish = async (e: FormEvent) => {
     e.preventDefault()
+    if (saving) return
     const height = Number(f.height)
     const weight = Number(f.weight)
     if (!f.displayName.trim()) return setError('請輸入你希望被稱呼的名字')
     if (!(height >= 120 && height <= 230)) return setError('請輸入 120–230 之間的身高')
     if (!(weight >= 30 && weight <= 200)) return setError('請輸入 30–200 之間的體重')
     if (f.positions.length === 0) return setError('請至少選擇一個擅長位置')
-    completeProfile({ ...f, height, weight })
+    setSaving(true)
+    const r = await completeProfile({ ...f, height, weight })
+    setSaving(false)
+    if (!r.ok) return setError(r.error)
     nav('/', { replace: true })
   }
 

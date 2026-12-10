@@ -7,7 +7,8 @@
  * - Access token (fallback, valid ~30 days): check it was issued to our channel, then read /v2/profile.
  */
 import { createSession, json, sessionCookie } from '../_lib/session.js'
-import type { SessionUser } from '../_lib/session.js'
+import type { VerifiedIdentity } from '../_lib/session.js'
+import { upsertUser } from '../_lib/users.js'
 
 const LINE_API = 'https://api.line.me'
 
@@ -16,7 +17,7 @@ function channelId(): string {
   return (process.env.LINE_CHANNEL_ID || (process.env.VITE_LIFF_ID || '').split('-')[0]).trim()
 }
 
-async function fromIdToken(idToken: string, clientId: string): Promise<SessionUser | null> {
+async function fromIdToken(idToken: string, clientId: string): Promise<VerifiedIdentity | null> {
   const res = await fetch(`${LINE_API}/oauth2/v2.1/verify`, {
     method: 'POST',
     body: new URLSearchParams({ id_token: idToken, client_id: clientId }),
@@ -27,7 +28,7 @@ async function fromIdToken(idToken: string, clientId: string): Promise<SessionUs
   return { provider: 'line', subject: c.sub, name: c.name || 'LINE 使用者', picture: c.picture, email: c.email }
 }
 
-async function fromAccessToken(accessToken: string, clientId: string): Promise<SessionUser | null> {
+async function fromAccessToken(accessToken: string, clientId: string): Promise<VerifiedIdentity | null> {
   const v = await fetch(`${LINE_API}/oauth2/v2.1/verify?access_token=${encodeURIComponent(accessToken)}`)
   if (!v.ok) return null
   const info = (await v.json()) as { client_id?: string; expires_in?: number }
@@ -55,7 +56,7 @@ export async function POST(request: Request): Promise<Response> {
   const accessToken = typeof body.accessToken === 'string' ? body.accessToken : ''
   if (!idToken && !accessToken) return json({ error: '缺少 LINE token' }, { status: 400 })
 
-  let user: SessionUser | null = null
+  let user: VerifiedIdentity | null = null
   try {
     if (idToken) user = await fromIdToken(idToken, clientId)
     if (!user && accessToken) user = await fromAccessToken(accessToken, clientId)
@@ -64,6 +65,13 @@ export async function POST(request: Request): Promise<Response> {
   }
   if (!user) return json({ error: 'LINE 驗證失敗，請重新登入' }, { status: 401 })
 
-  const token = await createSession(user)
-  return json({ user }, { headers: { 'set-cookie': sessionCookie(request, token) } })
+  let userId: string
+  try {
+    userId = await upsertUser(user)
+  } catch (e) {
+    console.error(e)
+    return json({ error: '登入時資料庫發生錯誤，請稍後再試' }, { status: 500 })
+  }
+  const token = await createSession(userId)
+  return json({ ok: true }, { headers: { 'set-cookie': sessionCookie(request, token) } })
 }
