@@ -1,0 +1,213 @@
+/**
+ * LINE and Google sign-in, entirely in the browser.
+ *
+ * - Google: Google Identity Services (GIS). The button returns an ID token (JWT).
+ * - LINE:   LIFF SDK. LINE's plain OAuth flow needs the channel secret for the token
+ *           exchange, which must never ship to a browser; LIFF does that part for us.
+ *
+ * Tokens from both providers are verified server-side (api/auth/google.ts, api/auth/line.ts),
+ * which also sets an HttpOnly session cookie. The browser only trusts what the server returns.
+ */
+import type { AuthProvider } from '../types'
+
+export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() || ''
+export const LIFF_ID = (import.meta.env.VITE_LIFF_ID as string | undefined)?.trim() || ''
+
+export const googleConfigured = !!GOOGLE_CLIENT_ID
+export const lineConfigured = !!LIFF_ID
+
+export interface Identity {
+  provider: Exclude<AuthProvider, 'demo'>
+  /** Provider's stable user id (`sub`). */
+  subject: string
+  name: string
+  email?: string
+  picture?: string
+}
+
+/* ---------------- helpers ---------------- */
+
+const AUTH_ERROR_KEY = 'hooperally.authError'
+
+/** Remember a sign-in error across the LINE redirect so the login page can show it. */
+export function setAuthError(message: string): void {
+  sessionStorage.setItem(AUTH_ERROR_KEY, message)
+}
+
+export function takeAuthError(): string | null {
+  const m = sessionStorage.getItem(AUTH_ERROR_KEY)
+  sessionStorage.removeItem(AUTH_ERROR_KEY)
+  return m
+}
+
+function loadScript(src: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`)
+    if (existing?.dataset.loaded) return resolve()
+    const s = existing ?? document.createElement('script')
+    s.src = src
+    s.async = true
+    s.addEventListener('load', () => {
+      s.dataset.loaded = '1'
+      resolve()
+    })
+    s.addEventListener('error', () => reject(new Error('無法載入 ' + src)))
+    if (!existing) document.head.appendChild(s)
+  })
+}
+
+/* ---------------- Google ---------------- */
+
+interface GoogleCredentialResponse {
+  credential: string
+}
+interface GoogleIdApi {
+  initialize(o: {
+    client_id: string
+    callback: (r: GoogleCredentialResponse) => void
+    auto_select?: boolean
+    cancel_on_tap_outside?: boolean
+    use_fedcm_for_prompt?: boolean
+  }): void
+  renderButton(el: HTMLElement, o: Record<string, unknown>): void
+  disableAutoSelect(): void
+}
+declare global {
+  interface Window {
+    google?: { accounts: { id: GoogleIdApi } }
+  }
+}
+
+let googleReady: Promise<GoogleIdApi> | null = null
+let googleHandler: ((id: Identity) => void) | null = null
+let googleErrorHandler: ((message: string) => void) | null = null
+
+/** Have the server verify the provider's tokens and start a session; returns the verified identity. */
+async function verifyWithServer(provider: Identity['provider'], body: Record<string, string | undefined>): Promise<Identity> {
+  const name = provider === 'google' ? 'Google' : 'LINE'
+  const res = await fetch(`/api/auth/${provider}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(body),
+  }).catch(() => null)
+  const data = (await res?.json().catch(() => ({}))) as {
+    user?: { subject: string; name: string; email?: string; picture?: string }
+    error?: string
+  }
+  if (!res?.ok || !data?.user) throw new Error(data?.error || `${name} 登入失敗，請稍後再試`)
+  return { provider, ...data.user }
+}
+
+function loadGoogle(): Promise<GoogleIdApi> {
+  googleReady ??= loadScript('https://accounts.google.com/gsi/client').then(() => {
+    const api = window.google!.accounts.id
+    api.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: ({ credential }) => {
+        verifyWithServer('google', { credential }).then(
+          (id) => googleHandler?.(id),
+          (e: Error) => googleErrorHandler?.(e.message),
+        )
+      },
+    })
+    return api
+  })
+  return googleReady
+}
+
+/**
+ * Render Google's official "Sign in with Google" button into `el`.
+ * Google requires its own button for this flow; we only pick theme/shape/size.
+ */
+export async function renderGoogleButton(
+  el: HTMLElement,
+  onSignIn: (id: Identity) => void,
+  onError: (message: string) => void,
+): Promise<void> {
+  googleHandler = onSignIn
+  googleErrorHandler = onError
+  const api = await loadGoogle()
+  el.innerHTML = ''
+  api.renderButton(el, {
+    type: 'standard',
+    theme: 'filled_black',
+    shape: 'pill',
+    size: 'large',
+    text: 'continue_with',
+    logo_alignment: 'left',
+    locale: 'zh-TW',
+    width: Math.min(400, Math.max(200, Math.floor(el.getBoundingClientRect().width))),
+  })
+}
+
+/* ---------------- LINE (LIFF) ---------------- */
+
+type Liff = typeof import('@line/liff').default
+let liffReady: Promise<Liff> | null = null
+
+function loadLiff(): Promise<Liff> {
+  // Imported on demand so the SDK only downloads for people who use LINE login.
+  liffReady ??= import('@line/liff').then(async ({ default: liff }) => {
+    await liff.init({ liffId: LIFF_ID })
+    return liff
+  })
+  return liffReady
+}
+
+/** True when this page load is LINE redirecting back after login, or the app runs inside LINE. */
+export function shouldResumeLine(): boolean {
+  if (!lineConfigured) return false
+  const q = new URLSearchParams(location.search)
+  return q.has('liffClientId') || q.has('liff.state') || (q.has('code') && q.has('state')) || /\bLine\//i.test(navigator.userAgent)
+}
+
+async function lineIdentity(liff: Liff): Promise<Identity | null> {
+  if (!liff.isLoggedIn()) return null
+  try {
+    return await verifyWithServer('line', {
+      idToken: liff.getIDToken() ?? undefined,
+      accessToken: liff.getAccessToken() ?? undefined,
+    })
+  } catch (e) {
+    // Stale or rejected tokens: drop them so the next attempt starts a fresh LINE login.
+    if (!liff.isInClient()) liff.logout()
+    throw e
+  }
+}
+
+/** Finish a LINE login after the redirect back (or inside the LINE app). */
+export async function resumeLine(): Promise<Identity | null> {
+  const liff = await loadLiff()
+  const id = await lineIdentity(liff)
+  // Drop ?code=…&state=… from the address bar.
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash)
+  return id
+}
+
+/** Start LINE login. Usually navigates away to LINE and comes back (see resumeLine). */
+export async function startLineLogin(): Promise<Identity | null> {
+  const liff = await loadLiff()
+  if (liff.isLoggedIn()) return lineIdentity(liff)
+  liff.login({ redirectUri: location.origin + location.pathname })
+  return null
+}
+
+/* ---------------- sign out ---------------- */
+
+export async function providerSignOut(provider: AuthProvider): Promise<void> {
+  if (provider !== 'demo') {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
+  }
+  if (provider === 'google' && googleReady) {
+    ;(await googleReady).disableAutoSelect()
+  }
+  if (provider === 'line' && lineConfigured) {
+    try {
+      const liff = await loadLiff()
+      if (liff.isLoggedIn()) liff.logout()
+    } catch {
+      /* already signed out of LINE */
+    }
+  }
+}

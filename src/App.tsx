@@ -1,0 +1,108 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+import { HashRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { StoreProvider, useStore } from './lib/store'
+import { resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
+import { AppNav, UIProvider } from './components/ui'
+import { Login, Splash, Welcome } from './pages/Auth'
+import { Home } from './pages/Home'
+import { GameDetail } from './pages/GameDetail'
+import { GameForm } from './pages/GameForm'
+import { EditProfile, Friends, MyProfile, Records, UserProfile } from './pages/Profile'
+import { Chat, ChatList } from './pages/Chat'
+
+/** Pages that show the bottom tab bar on phones. Tablet / desktop always show the side nav. */
+const PHONE_TABS = ['/', '/create', '/me']
+
+function RequireAuth() {
+  const { me } = useStore()
+  const { pathname } = useLocation()
+  if (!me) return <Navigate to="/login" replace />
+  if (!me.profileComplete && pathname !== '/welcome') return <Navigate to="/welcome" replace />
+  return <Outlet />
+}
+
+function GuestOnly({ children }: { children: ReactNode }) {
+  const { me } = useStore()
+  return me ? <Navigate to="/" replace /> : <>{children}</>
+}
+
+function Shell() {
+  const { pathname } = useLocation()
+  const isTab = PHONE_TABS.some((p) => matchPath({ path: p, end: true }, pathname))
+  return (
+    <div className="shell">
+      <AppNav hideOnPhone={!isTab} />
+      <main className={'shell-main' + (isTab ? ' has-tabbar' : '')}>
+        <Outlet />
+      </main>
+    </div>
+  )
+}
+
+/** Finishes a LINE login when LINE redirects back here (or when opened inside the LINE app). */
+function useLineResume(): boolean {
+  const { signIn } = useStore()
+  const [pending, setPending] = useState(shouldResumeLine)
+  useEffect(() => {
+    if (!pending) return
+    resumeLine()
+      .then((id) => {
+        if (id) {
+          const u = signIn(id)
+          location.hash = u.profileComplete ? '#/' : '#/welcome'
+        }
+      })
+      .catch((e: Error) => setAuthError(e.message || 'LINE 登入失敗，請稍後再試'))
+      .finally(() => setPending(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return pending
+}
+
+function Root() {
+  const [splash, setSplash] = useState(() => !sessionStorage.getItem('hooperally.splashed'))
+  const endSplash = useCallback(() => {
+    sessionStorage.setItem('hooperally.splashed', '1')
+    setSplash(false)
+  }, [])
+  const resumingLine = useLineResume()
+
+  if (resumingLine) return <Splash />
+  if (splash) return <Splash onDone={endSplash} />
+
+  return (
+    <HashRouter>
+      <Routes>
+        <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+        <Route element={<RequireAuth />}>
+          <Route path="/welcome" element={<Welcome />} />
+          <Route element={<Shell />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/create" element={<GameForm />} />
+            <Route path="/me" element={<MyProfile />} />
+            <Route path="/game/:id" element={<GameDetail />} />
+            <Route path="/game/:id/edit" element={<GameForm />} />
+            <Route path="/me/edit" element={<EditProfile />} />
+            <Route path="/me/friends" element={<Friends />} />
+            <Route path="/me/records" element={<Records />} />
+            <Route path="/user/:id" element={<UserProfile />} />
+            <Route path="/chats" element={<ChatList />} />
+            <Route path="/chat/:userId" element={<Chat />} />
+          </Route>
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </HashRouter>
+  )
+}
+
+export default function App() {
+  return (
+    <StoreProvider>
+      <UIProvider>
+        <Root />
+      </UIProvider>
+    </StoreProvider>
+  )
+}

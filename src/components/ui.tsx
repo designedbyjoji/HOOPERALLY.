@@ -1,0 +1,314 @@
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import type { Court, Game, Intensity, User } from '../types'
+import { useStore } from '../lib/store'
+import { courtOf, userOf } from '../lib/selectors'
+import { distanceKm, formatDate, formatKm, INTENSITY_LABEL } from '../lib/utils'
+import { IconBack, IconBall, IconCalendar, IconChat, IconHome, IconPin, IconUser } from './Icons'
+
+/* ---------- Brand ---------- */
+
+export function Logo({ size = 18 }: { size?: number }) {
+  return (
+    <span className="logo" style={{ fontSize: size }} aria-label="HOOPERALLY.">
+      HO
+      <svg viewBox="0 0 24 24" width="0.9em" height="0.9em" aria-hidden className="logo-ball">
+        <circle cx="12" cy="12" r="10" fill="var(--accent)" />
+        <path d="M2 12h20M12 2v20M5 5c3.8 3.6 3.8 10.4 0 14M19 5c-3.8 3.6-3.8 10.4 0 14" stroke="var(--bg)" strokeWidth="1.6" fill="none" />
+      </svg>
+      PERALLY<span className="logo-dot">.</span>
+    </span>
+  )
+}
+
+/* ---------- Avatar ---------- */
+
+export function Avatar({ user, size = 40, ring = false }: { user: User; size?: number; ring?: boolean }) {
+  const initial = [...user.displayName][0] ?? '?'
+  const [broken, setBroken] = useState(false)
+  if (user.avatarUrl && !broken) {
+    return (
+      <img
+        className={'avatar' + (ring ? ' avatar-ring' : '')}
+        src={user.avatarUrl}
+        width={size}
+        height={size}
+        alt=""
+        referrerPolicy="no-referrer"
+        onError={() => setBroken(true)}
+      />
+    )
+  }
+  return (
+    <span
+      className={'avatar' + (ring ? ' avatar-ring' : '')}
+      style={{
+        width: size,
+        height: size,
+        fontSize: size * 0.42,
+        background: `linear-gradient(140deg, hsl(${user.avatarHue} 70% 58%), hsl(${(user.avatarHue + 40) % 360} 65% 38%))`,
+      }}
+      aria-hidden
+    >
+      {initial}
+    </span>
+  )
+}
+
+/* ---------- Court art (placeholder for court photos) ---------- */
+
+export function CourtArt({ court, height = 150, className = '' }: { court: Court; height?: number; className?: string }) {
+  const h = court.hue
+  return (
+    <div
+      className={'court-art ' + className}
+      style={{
+        height,
+        background: court.indoor
+          ? `radial-gradient(120% 90% at 50% 0%, hsl(${h} 60% 45% / .55), transparent 60%), linear-gradient(180deg, #2b2b2b, #3a2a1c 55%, #6b4423)`
+          : `radial-gradient(120% 90% at 50% 0%, hsl(${h} 55% 55% / .5), transparent 60%), linear-gradient(180deg, #23313a, #2a3a2e 55%, #33523c)`,
+      }}
+      role="img"
+      aria-label={`${court.name}${court.indoor ? '（室內）' : '（戶外）'}`}
+    >
+      <svg viewBox="0 0 200 100" preserveAspectRatio="none" className="court-lines" aria-hidden>
+        <path d="M0 100 L40 55 L160 55 L200 100" />
+        <path d="M70 55 L60 100 M130 55 L140 100" />
+        <ellipse cx="100" cy="80" rx="34" ry="12" />
+      </svg>
+      <span className="court-tag">{court.indoor ? '室內' : '戶外'}</span>
+    </div>
+  )
+}
+
+/* ---------- Badges ---------- */
+
+export function IntensityBadge({ level }: { level: Intensity }) {
+  return <span className={`badge badge-${level}`}>{INTENSITY_LABEL[level]}</span>
+}
+
+export function CountBadge({ game }: { game: Game }) {
+  const full = game.playerIds.length >= game.capacity
+  return (
+    <span className={'badge ' + (full ? 'badge-full' : 'badge-count')}>
+      {full ? '已額滿' : `${game.playerIds.length} / ${game.capacity}`}
+    </span>
+  )
+}
+
+export function FeeText({ fee }: { fee: number }) {
+  return <>{fee > 0 ? `$${fee} / 人` : '免費'}</>
+}
+
+/* ---------- Layout ---------- */
+
+export function TopBar({
+  title,
+  right,
+  back = true,
+  transparent = false,
+}: {
+  title?: ReactNode
+  right?: ReactNode
+  back?: boolean
+  transparent?: boolean
+}) {
+  const nav = useNavigate()
+  return (
+    <header className={'topbar' + (transparent ? ' topbar-transparent' : '')}>
+      <div className="topbar-side">
+        {back && (
+          <button className="icon-btn" onClick={() => (history.length > 1 ? nav(-1) : nav('/'))} aria-label="返回">
+            <IconBack />
+          </button>
+        )}
+      </div>
+      <div className="topbar-title">{title}</div>
+      <div className="topbar-side topbar-right">{right}</div>
+    </header>
+  )
+}
+
+/**
+ * One navigation, three frames (see index.css):
+ * phone = bottom tab bar · tablet = icon rail · desktop = sidebar with brand and account.
+ */
+export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
+  const { me } = useStore()
+  const items = [
+    { to: '/', label: '主頁面', icon: <IconHome />, end: true },
+    { to: '/create', label: '發起球局', icon: <IconBall /> },
+    { to: '/chats', label: '訊息', icon: <IconChat />, wideOnly: true },
+    { to: '/me', label: '個人檔案', icon: <IconUser />, end: true },
+  ]
+  return (
+    <nav className={'app-nav' + (hideOnPhone ? ' phone-hidden' : '')} aria-label="主選單">
+      <Link to="/" className="app-nav-brand" aria-label="HOOPERALLY 首頁">
+        <Logo size={20} />
+        <span className="app-nav-mark" aria-hidden>
+          <svg viewBox="0 0 24 24" width="30" height="30"><circle cx="12" cy="12" r="10" fill="var(--accent)" /><path d="M2 12h20M12 2v20M5 5c3.8 3.6 3.8 10.4 0 14M19 5c-3.8 3.6-3.8 10.4 0 14" stroke="var(--bg)" strokeWidth="1.6" fill="none" /></svg>
+        </span>
+      </Link>
+      <div className="app-nav-items">
+        {items.map((it) => (
+          <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '') + (it.wideOnly ? ' wide-only' : '')}>
+            {it.icon}
+            <span>{it.label}</span>
+          </NavLink>
+        ))}
+      </div>
+      {me && (
+        <Link to="/me" className="app-nav-user">
+          <Avatar user={me} size={36} />
+          <span className="app-nav-user-text">
+            <b>{me.displayName}</b>
+            <span>@{me.handle}</span>
+          </span>
+        </Link>
+      )}
+    </nav>
+  )
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className="empty">{children}</div>
+}
+
+/* ---------- Game cards ---------- */
+
+export function GameCard({ game, showDistance = true }: { game: Game; showDistance?: boolean }) {
+  const { db, location } = useStore()
+  const court = courtOf(db, game)
+  const host = userOf(db, game.hostId)
+  return (
+    <Link to={`/game/${game.id}`} className="game-card">
+      <CourtArt court={court} height={130} />
+      <div className="game-card-body">
+        <div className="game-card-title">{game.title}</div>
+        <div className="game-card-meta">
+          <IconPin width={14} height={14} />
+          {court.name}
+          {showDistance && <span className="muted">· {formatKm(distanceKm(location, court))}</span>}
+        </div>
+        <div className="game-card-meta">
+          <IconCalendar width={14} height={14} />
+          {formatDate(game.date)} {game.startTime}–{game.endTime}
+        </div>
+        <div className="game-card-foot">
+          <IntensityBadge level={game.intensity} />
+          <CountBadge game={game} />
+          <span className="fee-chip">
+            <FeeText fee={game.fee} />
+          </span>
+          {host && (
+            <span className="game-card-host" title={`發起人：${host.displayName}`}>
+              <Avatar user={host} size={26} />
+            </span>
+          )}
+        </div>
+      </div>
+    </Link>
+  )
+}
+
+/** Compact row used for "upcoming" lists, records and chat invites. */
+export function GameRow({ game, children, to }: { game: Game; children?: ReactNode; to?: string }) {
+  const { db } = useStore()
+  const court = courtOf(db, game)
+  return (
+    <Link to={to ?? `/game/${game.id}`} className="game-row">
+      <div className="game-row-text">
+        <div className="game-row-title">{game.title}</div>
+        <div className="game-row-sub">{court.name}</div>
+        {children}
+        <div className="game-row-sub">
+          {formatDate(game.date)} {game.startTime}–{game.endTime}
+        </div>
+      </div>
+      <CourtArt court={court} height={56} className="game-row-thumb" />
+    </Link>
+  )
+}
+
+/* ---------- Dialogs & toasts ---------- */
+
+interface ConfirmOptions {
+  title: string
+  message?: string
+  confirmText?: string
+  cancelText?: string
+  danger?: boolean
+}
+
+interface UIApi {
+  confirm: (o: ConfirmOptions) => Promise<boolean>
+  toast: (text: string) => void
+}
+
+const UIContext = createContext<UIApi | null>(null)
+
+export function UIProvider({ children }: { children: ReactNode }) {
+  const [dialog, setDialog] = useState<(ConfirmOptions & { resolve: (v: boolean) => void }) | null>(null)
+  const [toastText, setToastText] = useState<string | null>(null)
+  const toastTimer = useRef<number | undefined>(undefined)
+  const confirmBtn = useRef<HTMLButtonElement>(null)
+
+  const confirm = useCallback(
+    (o: ConfirmOptions) => new Promise<boolean>((resolve) => setDialog({ ...o, resolve })),
+    [],
+  )
+  const toast = useCallback((text: string) => {
+    setToastText(text)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToastText(null), 2200)
+  }, [])
+
+  const close = (v: boolean) => {
+    dialog?.resolve(v)
+    setDialog(null)
+  }
+
+  useEffect(() => {
+    if (!dialog) return
+    confirmBtn.current?.focus()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dialog])
+
+  return (
+    <UIContext.Provider value={{ confirm, toast }}>
+      {children}
+      {dialog && (
+        <div className="sheet-backdrop" onClick={() => close(false)}>
+          <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-title" onClick={(e) => e.stopPropagation()}>
+            <h2 id="dlg-title">{dialog.title}</h2>
+            {dialog.message && <p>{dialog.message}</p>}
+            {/* Cancel left, confirm right — per user-test feedback. */}
+            <div className="btn-pair">
+              <button className="btn btn-ghost" onClick={() => close(false)}>
+                {dialog.cancelText ?? '取消'}
+              </button>
+              <button ref={confirmBtn} className={'btn ' + (dialog.danger ? 'btn-danger' : 'btn-primary')} onClick={() => close(true)}>
+                {dialog.confirmText ?? '確認'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {toastText && (
+        <div className="toast" role="status">
+          {toastText}
+        </div>
+      )}
+    </UIContext.Provider>
+  )
+}
+
+export function useUI(): UIApi {
+  const u = useContext(UIContext)
+  if (!u) throw new Error('useUI must be used inside <UIProvider>')
+  return u
+}
