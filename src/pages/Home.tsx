@@ -5,6 +5,7 @@ import { courtOf, statsOf, upcomingOf } from '../lib/selectors'
 import { distanceKm, gameStart, INTENSITY_LABEL, isPast } from '../lib/utils'
 import type { Intensity } from '../types'
 import { Avatar, Empty, GameCard, GameRow, Logo, useUI } from '../components/ui'
+import { GamesMap } from '../components/GamesMap'
 import { IconChat, IconLocate, IconPin } from '../components/Icons'
 
 type IntensityFilter = Intensity | 'all'
@@ -19,6 +20,11 @@ export function Home() {
   const [intensity, setIntensity] = useState<IntensityFilter>('all')
   const [freeOnly, setFreeOnly] = useState(false)
   const [openOnly, setOpenOnly] = useState(true)
+  const [view, setView] = useState<'list' | 'map'>(() => (sessionStorage.getItem('hooperally.view') === 'map' ? 'map' : 'list'))
+  const pickView = (v: 'list' | 'map') => {
+    sessionStorage.setItem('hooperally.view', v)
+    setView(v)
+  }
 
   const nearby = useMemo(
     () =>
@@ -85,7 +91,13 @@ export function Home() {
       </div>
 
       <section className="section home-main">
-        <h2 className="section-title">{me.displayName}，探索你附近的球局</h2>
+        <div className="explore-head">
+          <h2 className="section-title">{me.displayName}，探索你附近的球局</h2>
+          <div className="seg" role="group" aria-label="顯示方式">
+            <button className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} onClick={() => pickView('list')}>列表</button>
+            <button className={view === 'map' ? 'on' : ''} aria-pressed={view === 'map'} onClick={() => pickView('map')}>地圖</button>
+          </div>
+        </div>
         <button className="loc-btn" onClick={() => setPickLoc((v) => !v)} aria-expanded={pickLoc}>
           <span className="muted small">UP NEXT</span>
           <span className="loc-label">
@@ -113,7 +125,9 @@ export function Home() {
           <button className={'chip ' + (openOnly ? 'on' : '')} aria-pressed={openOnly} onClick={() => setOpenOnly((v) => !v)}>尚有名額</button>
         </div>
 
-        {nearby.length === 0 ? (
+        {view === 'map' ? (
+          <GamesMap games={nearby.map(({ g }) => g)} />
+        ) : nearby.length === 0 ? (
           <Empty>
             附近暫時沒有符合條件的球局。
             <br />
