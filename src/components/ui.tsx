@@ -4,8 +4,9 @@ import { Link, NavLink, useNavigate } from 'react-router-dom'
 import type { Court, Game, Intensity, User } from '../types'
 import { useStore } from '../lib/store'
 import { courtOf, userOf } from '../lib/selectors'
+import { useUnreadCount } from '../lib/unread'
 import { distanceKm, formatDate, formatKm, INTENSITY_LABEL } from '../lib/utils'
-import { IconBack, IconBall, IconCalendar, IconChat, IconHome, IconPin, IconUser } from './Icons'
+import { IconBack, IconBallPlus, IconCalendar, IconHomeSolid, IconMapSolid, IconPin, IconWalkie } from './Icons'
 
 /* ---------- Brand ---------- */
 
@@ -132,42 +133,63 @@ export function TopBar({
 
 /**
  * One navigation, three frames (see index.css):
- * phone = bottom tab bar · tablet = icon rail · desktop = sidebar with brand and account.
+ * phone = floating glass tab bar (icons only) · tablet = icon rail · desktop = sidebar with labels.
  */
 export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
-  const { me } = useStore()
+  const { db, me } = useStore()
+  const unread = useUnreadCount(db, me?.id ?? '')
   const items = [
-    { to: '/', label: '主頁面', icon: <IconHome />, end: true },
-    { to: '/create', label: '發起球局', icon: <IconBall /> },
-    { to: '/chats', label: '訊息', icon: <IconChat />, wideOnly: true },
-    { to: '/me', label: '個人檔案', icon: <IconUser />, end: true },
+    { to: '/', label: '主頁面', icon: <IconHomeSolid width={30} height={30} />, end: true },
+    { to: '/explore', label: '附近球局', icon: <IconMapSolid width={32} height={32} /> },
+    { to: '/create', label: '發起球局', icon: <IconBallPlus width={36} height={31} /> },
+    { to: '/chats', label: '訊息', aria: unread ? `訊息，${unread} 則未讀` : undefined, icon: <IconWalkie width={20} height={31} />, wideOnly: true, badge: unread },
   ]
   return (
     <nav className={'app-nav' + (hideOnPhone ? ' phone-hidden' : '')} aria-label="主選單">
       <Link to="/" className="app-nav-brand" aria-label="HOOPERALLY 首頁">
-        <Logo size={20} />
-        <span className="app-nav-mark" aria-hidden>
-          <svg viewBox="0 0 24 24" width="30" height="30"><circle cx="12" cy="12" r="10" fill="var(--accent)" /><path d="M2 12h20M12 2v20M5 5c3.8 3.6 3.8 10.4 0 14M19 5c-3.8 3.6-3.8 10.4 0 14" stroke="var(--bg)" strokeWidth="1.6" fill="none" /></svg>
-        </span>
+        <span className="wordmark">HOOPER.<br />RALLY.</span>
       </Link>
       <div className="app-nav-items">
         {items.map((it) => (
-          <NavLink key={it.to} to={it.to} end={it.end} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '') + (it.wideOnly ? ' wide-only' : '')}>
+          <NavLink key={it.to} to={it.to} end={it.end} aria-label={it.aria ?? it.label} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '') + (it.wideOnly ? ' wide-only' : '')}>
             {it.icon}
-            <span>{it.label}</span>
+            <span className="nav-label">{it.label}</span>
+            {!!it.badge && <span className="nav-badge" aria-hidden>{it.badge > 9 ? '9+' : it.badge}</span>}
           </NavLink>
         ))}
+        {me && (
+          <NavLink to="/me" end aria-label="個人檔案" className={({ isActive }) => 'nav-item nav-me' + (isActive ? ' active' : '')}>
+            <Avatar user={me} size={36} />
+            <span className="nav-label">{me.displayName}</span>
+          </NavLink>
+        )}
       </div>
-      {me && (
-        <Link to="/me" className="app-nav-user">
-          <Avatar user={me} size={36} />
-          <span className="app-nav-user-text">
-            <b>{me.displayName}</b>
-            <span>@{me.handle}</span>
-          </span>
-        </Link>
-      )}
     </nav>
+  )
+}
+
+/** Two-line Dela Gothic heading, e.g. HOOPER. / RALLY. or CREATE. / GAME. */
+export function PageHead({ lines, label, right }: { lines: [string, string]; label?: string; right?: ReactNode }) {
+  return (
+    <header className="page-head">
+      <h1 className="wordmark" aria-label={label}>
+        {lines[0]}
+        <br />
+        {lines[1]}
+      </h1>
+      {right}
+    </header>
+  )
+}
+
+export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="toggle-field">
+      <span>{label}</span>
+      <button type="button" role="switch" aria-checked={on} aria-label={label} className={'toggle' + (on ? ' on' : '')} onClick={() => onChange(!on)}>
+        <i />
+      </button>
+    </label>
   )
 }
 

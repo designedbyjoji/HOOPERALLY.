@@ -25,3 +25,7 @@ dist-ssr
 .vercel
 .env*
 !.env.example
+
+# Original font files (large); web fonts are generated into public/fonts by scripts/build-fonts.py
+fonts-src
+__pycache__/

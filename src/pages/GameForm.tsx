@@ -1,14 +1,52 @@
-import { useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import type { GameInput } from '../lib/store'
-import { dayOffset, distanceKm, formatKm, gameStart, INTENSITY_HINT, INTENSITY_LABEL } from '../lib/utils'
-import type { Intensity } from '../types'
-import { Empty, Logo, useUI } from '../components/ui'
+import { dayOffset, distanceKm, formatDotDate, formatKm, gameStart, INTENSITY_EN, INTENSITY_HINT, INTENSITY_LABEL } from '../lib/utils'
+import type { Court, Intensity } from '../types'
+import { Empty, PageHead, Toggle, useUI } from '../components/ui'
+import { CourtPickerMap } from '../components/CourtPickerMap'
+import { FigmaBill100, FigmaPerson, IconBill, IconCoin, IconPinSolid, IconStepArrow } from '../components/Icons'
 
+const STEPS = ['基本資料', '選擇地點', '成員設定', '確認資料']
 const INTENSITIES: Intensity[] = ['high', 'mid', 'low']
+const TITLE_MAX = 15
+const MIN_PLAYERS = 2
+/** The server's limit. "不限人數" is stored as this. */
+const MAX_PLAYERS = 30
+const DRAFT_KEY = 'hooperally.createDraft'
 
+interface Draft {
+  title: string
+  date: string
+  startTime: string
+  endTime: string
+  courtId: string
+  /** Text in the location box; matches the chosen court's name once one is picked. */
+  place: string
+  limit: boolean
+  capacity: number
+  paid: boolean
+  fee: string
+  intensity: Intensity
+}
+
+interface Saved {
+  f: Draft
+  step: number
+}
+
+function loadDraft(): Saved | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY)
+    return raw ? (JSON.parse(raw) as Saved) : null
+  } catch {
+    return null
+  }
+}
+
+/** Create (/create) or edit (/game/:id/edit) a game, in four steps. */
 export function GameForm() {
   const { id } = useParams()
   const { db, location, createGame, updateGame } = useStore()
@@ -22,52 +60,94 @@ export function GameForm() {
     [db.courts, location],
   )
 
-  const initial = {
-    title: editing?.title ?? '',
-    courtId: editing?.courtId ?? courts[0].id,
-    date: editing?.date ?? dayOffset(1),
-    startTime: editing?.startTime ?? '20:00',
-    endTime: editing?.endTime ?? '22:00',
-    intensity: editing?.intensity ?? ('mid' as Intensity),
-    capacity: String(editing?.capacity ?? 10),
-    paid: (editing?.fee ?? 0) > 0,
-    fee: String(editing?.fee || ''),
-    notes: editing?.notes ?? '',
-  }
-  const [f, setF] = useState(initial)
+  const [initial] = useState<Draft>(() => {
+    if (editing) {
+      return {
+        title: editing.title,
+        date: editing.date,
+        startTime: editing.startTime,
+        endTime: editing.endTime,
+        courtId: editing.courtId,
+        place: db.courts.find((c) => c.id === editing.courtId)?.name ?? '',
+        limit: editing.capacity < MAX_PLAYERS,
+        capacity: editing.capacity,
+        paid: editing.fee > 0,
+        fee: editing.fee ? String(editing.fee) : '',
+        intensity: editing.intensity,
+      }
+    }
+    return {
+      title: '',
+      date: dayOffset(1),
+      startTime: '20:00',
+      endTime: '22:00',
+      courtId: '',
+      place: '',
+      limit: true,
+      capacity: 10,
+      paid: false,
+      fee: '',
+      intensity: 'mid',
+    }
+  })
+  const [saved] = useState(() => (editing ? null : loadDraft()))
+  const [f, setF] = useState<Draft>(saved?.f ?? initial)
+  const [step, setStep] = useState(saved?.step ?? 0)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }))
-  const dirty = JSON.stringify(f) !== JSON.stringify(initial)
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setF((s) => ({ ...s, [k]: v }))
+
+  // Keep an unfinished new game when the user leaves and comes back (same tab).
+  useEffect(() => {
+    if (!editing) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ f, step } satisfies Saved))
+  }, [editing, f, step])
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 })
+  }, [step])
 
   if (id && !editing) return <Empty>找不到這個球局。</Empty>
   if (editing && editing.hostId !== me.id) return <Empty>只有發起人可以編輯這個球局。</Empty>
 
-  const onCancel = async () => {
-    if (dirty) {
-      const ok = await confirm({
-        title: editing ? '放棄這次的修改？' : '放棄建立球局？',
-        message: '已填寫的內容不會被儲存。',
-        confirmText: '放棄',
-        cancelText: '繼續編輯',
-        danger: true,
-      })
-      if (!ok) return
+  const court = db.courts.find((c) => c.id === f.courtId)
+  const titleMax = Math.max(TITLE_MAX, [...initial.title].length)
+
+  /** Checks one step; returns the problem to show, if any. */
+  const check = (s: number): string | null => {
+    if (s === 0) {
+      if (!f.title.trim()) return '請為這場球局命名'
+      if (!f.date) return '請選擇日期'
+      if (f.startTime === f.endTime) return '結束時間不能與開始時間相同'
+      if (gameStart(f).getTime() < Date.now() - 60_000) return '開始時間已經過了，請重新選擇'
     }
-    nav(-1)
+    if (s === 1 && !court) return '請從清單或地圖選擇一個球場'
+    if (s === 2) {
+      if (f.limit && !(f.capacity >= MIN_PLAYERS && f.capacity <= MAX_PLAYERS)) return `人數限制需在 ${MIN_PLAYERS}–${MAX_PLAYERS} 人之間`
+      const fee = Number(f.fee)
+      if (f.paid && !(fee > 0 && fee <= 5000)) return '請輸入 1–5000 元之間的費用'
+    }
+    return null
+  }
+
+  const go = (s: number) => {
+    setError('')
+    setStep(s)
   }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
+    if (step < 3) {
+      const problem = check(step)
+      return problem ? setError(problem) : go(step + 1)
+    }
     if (saving) return
-    const capacity = Number(f.capacity)
-    const fee = f.paid ? Number(f.fee) : 0
-    if (!f.title.trim()) return setError('請輸入球局名稱')
-    if (!(capacity >= 2 && capacity <= 30)) return setError('人數限制需在 2–30 人之間')
-    if (f.paid && !(fee > 0 && fee <= 5000)) return setError('請輸入 1–5000 之間的費用')
-    if (f.startTime === f.endTime) return setError('結束時間不能與開始時間相同')
-    if (gameStart(f).getTime() < Date.now() - 60_000) return setError('開始時間已經過了，請重新選擇')
-
+    for (const s of [0, 1, 2]) {
+      const problem = check(s)
+      if (problem) {
+        go(s)
+        return setError(problem)
+      }
+    }
     const input: GameInput = {
       title: f.title.trim(),
       courtId: f.courtId,
@@ -75,99 +155,416 @@ export function GameForm() {
       startTime: f.startTime,
       endTime: f.endTime,
       intensity: f.intensity,
-      capacity,
-      fee,
-      notes: f.notes.trim(),
+      capacity: f.limit ? f.capacity : MAX_PLAYERS,
+      fee: f.paid ? Number(f.fee) : 0,
+      notes: editing?.notes ?? '',
     }
     setSaving(true)
     const r = editing ? await updateGame(editing.id, input) : await createGame(input)
     setSaving(false)
     if (!r.ok) return setError(r.error)
-    toast(editing ? '球局已更新' : '球局已發布！')
+    if (!editing) sessionStorage.removeItem(DRAFT_KEY)
+    toast(editing ? '球局已更新' : '球局已建立！')
     nav(`/game/${editing ? editing.id : r.value}`, { replace: true })
   }
 
-  return (
-    <div className={'screen narrow' + (editing ? '' : ' with-nav')}>
-      <header className="form-head phone-only">
-        <Logo size={16} />
-      </header>
-      <h1 className="page-title">{editing ? '編輯球局' : '建立新球局'}</h1>
+  const onCancel = async () => {
+    if (JSON.stringify(f) !== JSON.stringify(initial)) {
+      const ok = await confirm({ title: '放棄這次的修改？', message: '已修改的內容不會被儲存。', confirmText: '放棄', cancelText: '繼續編輯', danger: true })
+      if (!ok) return
+    }
+    nav(-1)
+  }
 
-      <form className="stack" onSubmit={submit}>
-        <label className="field">
-          <span>球局名稱</span>
-          <input value={f.title} onChange={(e) => set('title', e.target.value)} maxLength={30} placeholder="例：週末晚上爽爽局 5 v 5" required />
-        </label>
-        <label className="field">
-          <span>日期</span>
-          <input type="date" value={f.date} min={dayOffset(0)} onChange={(e) => set('date', e.target.value)} required />
-        </label>
-        <div className="grid-2">
-          <label className="field">
-            <span>開始時間</span>
-            <input type="time" value={f.startTime} onChange={(e) => set('startTime', e.target.value)} required />
-          </label>
-          <label className="field">
-            <span>結束時間</span>
-            <input type="time" value={f.endTime} onChange={(e) => set('endTime', e.target.value)} required />
-          </label>
-        </div>
-        <label className="field">
-          <span>地點 <em className="muted small">（依距離排序，請先確認場地狀態）</em></span>
-          <select value={f.courtId} onChange={(e) => set('courtId', e.target.value)}>
-            {courts.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}（{c.indoor ? '室內' : '戶外'}・{formatKm(distanceKm(location, c))}）
-              </option>
-            ))}
-          </select>
-          <small className="muted">{db.courts.find((c) => c.id === f.courtId)?.address}</small>
-        </label>
-        <fieldset className="field">
-          <legend>競技強度</legend>
-          <div className="seg seg-intensity">
-            {INTENSITIES.map((i) => (
-              <button type="button" key={i} className={(f.intensity === i ? 'on ' : '') + `seg-${i}`} aria-pressed={f.intensity === i} onClick={() => set('intensity', i)}>
-                {INTENSITY_LABEL[i]}
-              </button>
-            ))}
-          </div>
-          <small className="muted">{INTENSITY_HINT[f.intensity]}</small>
-        </fieldset>
-        <div className="grid-2">
-          <label className="field">
-            <span>人數限制</span>
-            <input inputMode="numeric" value={f.capacity} onChange={(e) => set('capacity', e.target.value.replace(/\D/g, ''))} required />
-          </label>
-          <div className="field">
-            <span>收取費用</span>
-            <div className="fee-input">
+  const confirmBtn = (
+    <button type="submit" className="pill-btn" disabled={saving}>
+      {step < 3 ? '確認' : editing ? '儲存變更' : '建立球局'}
+    </button>
+  )
+
+  return (
+    <div className="page create">
+      <PageHead
+        lines={editing ? ['EDIT.', 'GAME.'] : ['CREATE.', 'GAME.']}
+        label={editing ? '編輯球局' : '建立球局'}
+        right={editing && <button type="button" className="text-btn" onClick={onCancel}>取消</button>}
+      />
+      <Stepper step={step} onBack={go} />
+
+      <form className="create-body" onSubmit={submit} noValidate>
+        {step === 0 && (
+          <>
+            <div className="title-field">
               <input
-                inputMode="numeric"
-                aria-label="每人費用"
-                value={f.paid ? f.fee : ''}
-                placeholder={f.paid ? '$ / 人' : '免費'}
-                disabled={!f.paid}
-                onChange={(e) => set('fee', e.target.value.replace(/\D/g, ''))}
+                className="title-input"
+                value={f.title}
+                onChange={(e) => set('title', [...e.target.value].slice(0, titleMax).join(''))}
+                placeholder="新球局"
+                aria-label="球局名稱"
+                autoComplete="off"
+                enterKeyHint="next"
+                style={{ width: `${Math.max(5, [...f.title].length + 1.2)}em` }}
               />
-              <button type="button" role="switch" aria-checked={f.paid} aria-label="是否收費" className={'switch ' + (f.paid ? 'on' : '')} onClick={() => set('paid', !f.paid)}>
-                <i />
-              </button>
+              <div className="title-meta">
+                <span>命名這場球局</span>
+                <span>({[...f.title].length} / {titleMax})</span>
+              </div>
             </div>
-          </div>
-        </div>
-        <label className="field">
-          <span>其他說明事項（選填）</span>
-          <textarea rows={5} value={f.notes} onChange={(e) => set('notes', e.target.value)} maxLength={500}
-            placeholder={'• 比賽規則（幾分、幾戰幾勝）\n• 服裝、球鞋要求\n• 其他注意事項'} />
-        </label>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="btn-pair">
-          <button type="button" className="btn btn-ghost" onClick={onCancel}>取消</button>
-          <button type="submit" className="btn btn-primary">{editing ? '儲存變更' : '開始招募'}</button>
-        </div>
+            <Card error={error} action={confirmBtn}>
+              <h3 className="card-label">日期</h3>
+              <NativePicker type="date" label="日期" value={f.date} min={editing ? undefined : dayOffset(0)} onChange={(v) => set('date', v)}>
+                <span className="white-box">{formatDotDate(f.date)}</span>
+              </NativePicker>
+              <h3 className="card-label">時間</h3>
+              <div className="white-box time-box">
+                <NativePicker type="time" label="開始時間" value={f.startTime} onChange={(v) => set('startTime', v)}>
+                  {f.startTime}
+                </NativePicker>
+                <span aria-hidden>-</span>
+                <NativePicker type="time" label="結束時間" value={f.endTime} onChange={(v) => set('endTime', v)}>
+                  {f.endTime}
+                </NativePicker>
+              </div>
+              {f.endTime < f.startTime && <p className="card-hint">結束時間早於開始時間，視為隔天結束。</p>}
+            </Card>
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <CourtPickerMap
+              courts={courts}
+              selectedId={f.courtId}
+              onSelect={(cid) => setF((s) => ({ ...s, courtId: cid, place: db.courts.find((c) => c.id === cid)?.name ?? s.place }))}
+            />
+            <Card error={error} action={confirmBtn}>
+              <h3 className="card-label">球局地點</h3>
+              <CourtSearch
+                courts={courts}
+                value={f.place}
+                selected={court}
+                onType={(v) => setF((s) => ({ ...s, place: v, courtId: courts.find((c) => c.name === v.trim())?.id ?? '' }))}
+                onPick={(c) => setF((s) => ({ ...s, place: c.name, courtId: c.id }))}
+              />
+              {court && (
+                <p className="card-hint">
+                  {court.address}・{court.indoor ? '室內' : '戶外'}・{formatKm(distanceKm(location, court))}
+                </p>
+              )}
+            </Card>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <Card title="人數限制" sub="容許加入球局的最多人數" toggle={<Toggle label="限制人數" on={f.limit} onChange={(v) => set('limit', v)} />}>
+              <div className={'big-value' + (f.limit ? '' : ' off')}>
+                {f.limit ? (
+                  <>
+                    <span className="num">{f.capacity}</span>
+                    <span className="unit">人</span>
+                    <span className="step-btns">
+                      <button type="button" aria-label="增加人數" disabled={f.capacity >= MAX_PLAYERS} onClick={() => set('capacity', Math.min(MAX_PLAYERS, f.capacity + 1))}>
+                        <IconStepArrow />
+                      </button>
+                      <button type="button" aria-label="減少人數" disabled={f.capacity <= MIN_PLAYERS} onClick={() => set('capacity', Math.max(MIN_PLAYERS, f.capacity - 1))}>
+                        <IconStepArrow down />
+                      </button>
+                    </span>
+                  </>
+                ) : (
+                  <span className="big-word">不限人數</span>
+                )}
+              </div>
+            </Card>
+
+            <Card title="收取費用" sub="向加入球友收取費用" toggle={<Toggle label="收取費用" on={f.paid} onChange={(v) => set('paid', v)} />}>
+              {f.paid ? (
+                <label className="big-value fee-value">
+                  <input
+                    className="num"
+                    inputMode="numeric"
+                    aria-label="每人費用（元）"
+                    value={f.fee}
+                    placeholder="0"
+                    onChange={(e) => set('fee', e.target.value.replace(/\D/g, '').slice(0, 4))}
+                    style={{ width: `${Math.max(1, f.fee.length) * 0.56 + 0.1}em` }}
+                  />
+                  <span className="unit">元 / 人</span>
+                </label>
+              ) : (
+                <div className="big-value off">
+                  <span className="big-word">免費</span>
+                </div>
+              )}
+            </Card>
+
+            <Card title="競技強度" sub="球局預估強度" error={error} action={confirmBtn}>
+              <div className="intensity-pick">
+                <div className={`intensity-block i-${f.intensity}`} aria-live="polite">
+                  <b>{INTENSITY_LABEL[f.intensity]}</b>
+                  <span>{INTENSITY_EN[f.intensity]}</span>
+                </div>
+                <div className="intensity-dots" role="radiogroup" aria-label="競技強度">
+                  {INTENSITIES.map((i) => (
+                    <button
+                      type="button"
+                      key={i}
+                      role="radio"
+                      aria-checked={f.intensity === i}
+                      aria-label={INTENSITY_LABEL[i]}
+                      className={`intensity-dot i-${i}` + (f.intensity === i ? ' on' : '')}
+                      onClick={() => set('intensity', i)}
+                    >
+                      {i === 'high' ? 'H' : i === 'mid' ? 'M' : 'L'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <p className="card-hint">{INTENSITY_HINT[f.intensity]}</p>
+            </Card>
+          </>
+        )}
+
+        {step === 3 && court && (
+          <Card error={error} action={confirmBtn} className="summary">
+            <div className="sum-row">
+              <div>
+                <h3 className="sum-label">人數限制</h3>
+                <div className="sum-value">
+                  {f.limit ? <><span className="num">{f.capacity}</span><span className="unit">人</span></> : <span className="sum-word">不限</span>}
+                </div>
+              </div>
+              {f.limit && (
+                <div className={'people' + (f.capacity > 10 ? ' many' : '')} aria-hidden>
+                  {Array.from({ length: f.capacity }, (_, i) => <FigmaPerson key={i} />)}
+                </div>
+              )}
+            </div>
+            <div className="sum-row">
+              <div>
+                <h3 className="sum-label">收取費用</h3>
+                <div className="sum-value">
+                  {f.paid ? <><span className="num">{Number(f.fee)}</span><span className="unit">元 / 人</span></> : <span className="sum-word">免費</span>}
+                </div>
+              </div>
+              {f.paid && <Money amount={Number(f.fee)} />}
+            </div>
+            <div>
+              <h3 className="sum-label">競技強度</h3>
+              <span className={`intensity-tag i-${f.intensity}`}>
+                <b>{INTENSITY_LABEL[f.intensity]}</b> {INTENSITY_EN[f.intensity]}
+              </span>
+            </div>
+            <h2 className="sum-title">{f.title.trim()}</h2>
+            <div className="sum-when">
+              <span>{formatDotDate(f.date)}&emsp;{f.startTime} - {f.endTime}</span>
+              <span className="sum-place"><IconPinSolid /> {court.name}</span>
+            </div>
+          </Card>
+        )}
       </form>
+    </div>
+  )
+}
+
+/* ---------- pieces ---------- */
+
+function Stepper({ step, onBack }: { step: number; onBack: (s: number) => void }) {
+  const last = step === STEPS.length - 1
+  // The last step (確認資料) only appears once you reach it, as in the design.
+  const shown = last ? STEPS : STEPS.slice(0, -1)
+  return (
+    <ol className={'stepper' + (last ? ' with-labels' : '')} aria-label={`第 ${step + 1} 步，共 ${STEPS.length} 步`}>
+      {shown.map((label, i) => (
+        <li key={label} className={'stepper-item' + (i < step ? ' done' : i === step ? ' current' : '')} aria-current={i === step ? 'step' : undefined}>
+          {i > 0 && <span className="stepper-line" aria-hidden />}
+          {i === step ? (
+            <span className="stepper-pill">{label}</span>
+          ) : i < step ? (
+            <button type="button" className="stepper-dot" onClick={() => onBack(i)} aria-label={`回到第 ${i + 1} 步：${label}`}>
+              {i + 1}
+              {last && <span className="stepper-label" aria-hidden>{label}</span>}
+            </button>
+          ) : (
+            <span className="stepper-dot" aria-label={`第 ${i + 1} 步：${label}`}>{i + 1}</span>
+          )}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+function Card({
+  title,
+  sub,
+  toggle,
+  action,
+  error,
+  className = '',
+  children,
+}: {
+  title?: string
+  sub?: string
+  toggle?: ReactNode
+  action?: ReactNode
+  error?: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <section className={'form-card ' + className}>
+      {title && (
+        <div className="form-card-head">
+          <h3>{title}</h3>
+          {sub && <span>{sub}</span>}
+        </div>
+      )}
+      {children}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <footer className="form-card-foot">
+        <span className="mini-mark" aria-hidden>HOOPERALLY.</span>
+        {toggle ?? action}
+      </footer>
+    </section>
+  )
+}
+
+/** A native date / time input laid invisibly over custom-formatted text, so the OS picker still opens. */
+function NativePicker({
+  type,
+  label,
+  value,
+  min,
+  onChange,
+  children,
+}: {
+  type: 'date' | 'time'
+  label: string
+  value: string
+  min?: string
+  onChange: (v: string) => void
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  return (
+    <span className="native-picker">
+      {children}
+      <input
+        ref={ref}
+        type={type}
+        aria-label={label}
+        value={value}
+        min={min}
+        required
+        onChange={(e) => e.target.value && onChange(e.target.value)}
+        onClick={() => {
+          try {
+            ref.current?.showPicker()
+          } catch {
+            /* the browser opens its own picker */
+          }
+        }}
+      />
+    </span>
+  )
+}
+
+function CourtSearch({
+  courts,
+  value,
+  selected,
+  onType,
+  onPick,
+}: {
+  courts: Court[]
+  value: string
+  selected?: Court
+  onType: (v: string) => void
+  onPick: (c: Court) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const q = value.trim().toLowerCase()
+  // Once a court is chosen, show the whole list again so it is easy to switch.
+  const matches = selected && selected.name === value ? courts : courts.filter((c) => !q || c.name.toLowerCase().includes(q) || c.address.includes(q))
+
+  const pick = (c: Court) => {
+    onPick(c)
+    setOpen(false)
+  }
+  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      setOpen(true)
+      setActive((a) => (matches.length ? (a + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length : 0))
+    } else if (e.key === 'Enter' && open && matches[active]) {
+      e.preventDefault()
+      pick(matches[active])
+    } else if (e.key === 'Escape') {
+      setOpen(false)
+    }
+  }
+
+  return (
+    <div className="combo">
+      <input
+        className="white-box"
+        value={value}
+        placeholder="搜尋球場"
+        aria-label="球局地點"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls="court-options"
+        aria-autocomplete="list"
+        aria-activedescendant={open && matches[active] ? `court-${matches[active].id}` : undefined}
+        autoComplete="off"
+        onChange={(e) => {
+          onType(e.target.value)
+          setActive(0)
+          setOpen(true)
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={onKey}
+      />
+      {open && (
+        <ul className="combo-list" id="court-options" role="listbox">
+          {matches.length === 0 && <li className="combo-empty">找不到這個球場</li>}
+          {matches.map((c, i) => (
+            <li
+              key={c.id}
+              id={`court-${c.id}`}
+              role="option"
+              aria-selected={c.id === selected?.id}
+              className={i === active ? 'active' : ''}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(c)}
+            >
+              <b>{c.name}</b>
+              <span>{c.address}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** The fee drawn as NT$ bills and coins (e.g. 200 → two 100s). */
+function Money({ amount }: { amount: number }) {
+  const parts: number[] = []
+  let left = amount
+  for (const d of [1000, 500, 100, 50, 10, 5, 1]) {
+    while (left >= d && parts.length < 6) {
+      parts.push(d)
+      left -= d
+    }
+  }
+  return (
+    <div className="money" aria-hidden>
+      {parts.map((d, i) => (d === 100 ? <FigmaBill100 key={i} /> : d > 100 ? <IconBill key={i} value={d} /> : <IconCoin key={i} value={d} />))}
+      {left > 0 && <span className="money-more">…</span>}
     </div>
   )
 }

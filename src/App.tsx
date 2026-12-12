@@ -6,13 +6,14 @@ import { resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
 import { AppNav, UIProvider } from './components/ui'
 import { Login, Splash, Welcome } from './pages/Auth'
 import { Home } from './pages/Home'
+import { Explore } from './pages/Explore'
 import { GameDetail } from './pages/GameDetail'
 import { GameForm } from './pages/GameForm'
 import { EditProfile, Friends, MyProfile, Records, UserProfile } from './pages/Profile'
 import { Chat, ChatList } from './pages/Chat'
 
 /** Pages that show the bottom tab bar on phones. Tablet / desktop always show the side nav. */
-const PHONE_TABS = ['/', '/create', '/me']
+const PHONE_TABS = ['/', '/explore', '/create', '/me']
 
 function RequireAuth() {
   const { me } = useStore()
@@ -87,6 +88,7 @@ function Root() {
           <Route path="/welcome" element={<Welcome />} />
           <Route element={<Shell />}>
             <Route path="/" element={<Home />} />
+            <Route path="/explore" element={<Explore />} />
             <Route path="/create" element={<GameForm />} />
             <Route path="/me" element={<MyProfile />} />
             <Route path="/game/:id" element={<GameDetail />} />

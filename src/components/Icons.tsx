@@ -1,4 +1,9 @@
 import type { SVGProps } from 'react'
+import scoreboardSvg from '../assets/icons/scoreboard.svg?raw'
+import tacticsSvg from '../assets/icons/tactics.svg?raw'
+import personSvg from '../assets/icons/person.svg?raw'
+import bill100Svg from '../assets/icons/bill-100.svg?raw'
+import courtPng from '../assets/icons/court.png'
 
 type P = SVGProps<SVGSVGElement>
 const base = (p: P) => ({
@@ -50,9 +55,6 @@ export const IconPlus = (p: P) => (
 export const IconCheck = (p: P) => (
   <svg {...base(p)}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
 )
-export const IconChat = (p: P) => (
-  <svg {...base(p)}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z" /></svg>
-)
 export const IconUserPlus = (p: P) => (
   <svg {...base(p)}><circle cx="9" cy="8" r="4" /><path d="M2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5M19 8v6M16 11h6" /></svg>
 )
@@ -65,3 +67,105 @@ export const IconLocate = (p: P) => (
 export const IconEdit = (p: P) => (
   <svg {...base(p)}><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></svg>
 )
+
+/* ---------- redesign (filled / illustrative) ---------- */
+
+const solid = (p: P) => ({ width: 24, height: 24, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true, ...p })
+
+export const IconHomeSolid = (p: P) => (
+  <svg {...solid(p)}><path d="M12 2.6 2.3 10.4a1.2 1.2 0 0 0 .7 2.1h1.3v7.8c0 .8.6 1.4 1.4 1.4h3.8v-5.6a2.5 2.5 0 0 1 5 0v5.6h3.8c.8 0 1.4-.6 1.4-1.4v-7.8H21a1.2 1.2 0 0 0 .7-2.1z" /></svg>
+)
+export const IconMapSolid = (p: P) => (
+  <svg {...solid(p)}><path d="M2.5 5.6c0-.5.3-.9.8-1.1L8.2 3v17l-4.6 1.4a.9.9 0 0 1-1.1-.9zM9.8 3l4.4 1.7v17L9.8 20zM15.8 4.6 20.4 3a.9.9 0 0 1 1.1.9v14.5c0 .5-.3.9-.8 1.1l-4.9 1.6z" /></svg>
+)
+export const IconBallPlus = (p: P) => (
+  <svg width={28} height={24} viewBox="0 0 28 24" aria-hidden {...p}>
+    <circle cx="11" cy="11" r="10" fill="currentColor" />
+    <path d="M1 11h20M11 1v20M4 4c3.6 3.6 3.6 10.4 0 14M18 4c-3.6 3.6-3.6 10.4 0 14" stroke="var(--icon-cut, #641919)" strokeWidth="1.5" fill="none" />
+    <path d="M23.5 16v7M20 19.5h7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+  </svg>
+)
+export const IconWalkie = (p: P) => (
+  <svg width={26} height={40} viewBox="0 0 26 40" aria-hidden {...p}>
+    <path d="M6 2v10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    <rect x="2" y="10" width="22" height="28" rx="7" fill="currentColor" />
+    <path d="M8 18.5h10M8 23h10" stroke="var(--icon-cut, #641919)" strokeWidth="2.4" strokeLinecap="round" />
+    <circle cx="13" cy="31" r="1.8" fill="var(--icon-cut, #641919)" />
+  </svg>
+)
+export const IconRecord = (p: P) => (
+  <svg width={52} height={40} viewBox="0 0 52 40" aria-hidden {...p}>
+    <path d="M3 9h30M3 20h30M3 31h30" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" />
+    <g fontSize="5.4" fontWeight="700" textAnchor="middle" fill="#fff" fontFamily="system-ui, sans-serif">
+      <circle cx="43" cy="5" r="4.4" fill="#2f9e4f" /><text x="43" y="7">W</text>
+      <circle cx="43" cy="20" r="4.4" fill="#d9413a" /><text x="43" y="22">L</text>
+      <circle cx="43" cy="35" r="4.4" fill="#2f9e4f" /><text x="43" y="37">W</text>
+    </g>
+  </svg>
+)
+export const IconBill = ({ value, ...p }: P & { value: number }) => (
+  <svg width={46} height={28} viewBox="0 0 46 28" aria-hidden {...p}>
+    <rect x="1.5" y="1.5" width="43" height="25" rx="1.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
+    <rect x="5" y="5" width="36" height="18" rx="9" fill="currentColor" />
+    <text x="23" y="18.6" textAnchor="middle" fontSize="12" fontWeight="800" fill="#161616" fontFamily="system-ui, sans-serif">{value}</text>
+  </svg>
+)
+export const IconCoin = ({ value, ...p }: P & { value: number }) => (
+  <svg width={28} height={28} viewBox="0 0 28 28" aria-hidden {...p}>
+    <circle cx="14" cy="14" r="12" fill="none" stroke="currentColor" strokeWidth="2.2" />
+    <circle cx="14" cy="14" r="8.6" fill="currentColor" />
+    <text x="14" y="18" textAnchor="middle" fontSize="10" fontWeight="800" fill="#161616" fontFamily="system-ui, sans-serif">{value}</text>
+  </svg>
+)
+export const IconPinSolid = (p: P) => (
+  <svg width={14} height={20} viewBox="0 0 14 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden {...p}>
+    <path d="M7 18.5S1.5 12.4 1.5 7.6a5.5 5.5 0 0 1 11 0C12.5 12.4 7 18.5 7 18.5z" />
+    <circle cx="7" cy="7.4" r="2" />
+  </svg>
+)
+export const IconArrowUpRight = (p: P) => (
+  <svg width={16} height={16} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}>
+    <path d="M4 12 12 4M5.5 4H12v6.5" />
+  </svg>
+)
+export const IconExpand = (p: P) => (
+  <svg width={22} height={22} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="square" aria-hidden {...p}>
+    <path d="M13 3h6v6M3 13v6h6" />
+  </svg>
+)
+export const IconCollapse = (p: P) => (
+  <svg width={22} height={22} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="square" aria-hidden {...p}>
+    <path d="M19 9h-6V3M9 19v-6H3" />
+  </svg>
+)
+export const IconStepArrow = ({ down, ...p }: P & { down?: boolean }) => (
+  <svg width={20} height={20} viewBox="0 0 20 20" aria-hidden {...p}>
+    <circle cx="10" cy="10" r="10" fill="currentColor" />
+    <path d={down ? 'M10 5v10M6 11l4 4 4-4' : 'M10 15V5M6 9l4-4 4 4'} fill="none" stroke="#161616" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+export const IconMusic = (p: P) => (
+  <svg {...base(p)}><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg>
+)
+
+/* ---------- icons from Figma (src/assets/icons) ----------
+   Drawn white in Figma; recoloured to currentColor so CSS sets the colour. Replace a file to update it. */
+
+
+const recolor = (svg: string) => svg.replace(/fill="white"/g, 'fill="currentColor"').replace(/\sfill-opacity="[^"]*"/g, '')
+
+function SvgFile({ svg, className = '', width, height }: { svg: string; className?: string; width?: number; height?: number }) {
+  return <span className={'svg-file ' + className} style={{ width, height }} aria-hidden dangerouslySetInnerHTML={{ __html: svg }} />
+}
+
+const SCOREBOARD = recolor(scoreboardSvg)
+const TACTICS = recolor(tacticsSvg)
+const PERSON = recolor(personSvg)
+const BILL_100 = recolor(bill100Svg)
+
+export const FigmaScoreboard = (p: { width?: number; height?: number }) => <SvgFile svg={SCOREBOARD} {...p} />
+export const FigmaTactics = (p: { width?: number; height?: number }) => <SvgFile svg={TACTICS} {...p} />
+export const FigmaPerson = (p: { width?: number; height?: number }) => <SvgFile svg={PERSON} {...p} />
+export const FigmaBill100 = (p: { width?: number; height?: number }) => <SvgFile svg={BILL_100} {...p} />
+/** Court illustration (a picture, not a vector, in the Figma file). */
+export const FigmaCourt = ({ width = 60 }: { width?: number }) => <img className="svg-file" src={courtPng} width={width} alt="" />

@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import { userOf } from '../lib/selectors'
 import { formatTime, threadKeyOf } from '../lib/utils'
+import { markThreadSeen } from '../lib/unread'
 import { Avatar, Empty, GameRow, TopBar, useUI } from '../components/ui'
 import { IconSend } from '../components/Icons'
 
@@ -23,6 +24,11 @@ export function Chat() {
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
   }, [messages.length])
+
+  const lastAt = messages.length ? messages[messages.length - 1].at : 0
+  useEffect(() => {
+    if (key && lastAt) markThreadSeen(me.id, key, lastAt)
+  }, [me.id, key, lastAt])
 
   if (!other) return <div className="screen"><TopBar /><Empty>找不到這位球友。</Empty></div>
 

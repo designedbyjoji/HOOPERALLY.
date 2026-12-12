@@ -85,3 +85,29 @@ export const GENDER_LABEL: Record<Gender, string> = {
 }
 
 export const threadKeyOf = (a: string, b: string) => [a, b].sort().join('|')
+
+/** "2026.12.31" */
+export function formatDotDate(iso: string): string {
+  return iso.replaceAll('-', '.')
+}
+
+/**
+ * Time until a game, for the big countdown on Home:
+ * days (calendar days) when it is on a later day, hours when it is today, or "live".
+ */
+export function countdown(g: { date: string; startTime: string; endTime: string }, now = new Date()):
+  | { kind: 'days' | 'hours'; n: number }
+  | { kind: 'live' } {
+  const start = gameStart(g)
+  if (start.getTime() <= now.getTime()) return { kind: 'live' }
+  const [y, m, d] = g.date.split('-').map(Number)
+  const days = Math.round((new Date(y, m - 1, d).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000)
+  if (days >= 1) return { kind: 'days', n: days }
+  return { kind: 'hours', n: Math.max(1, Math.ceil((start.getTime() - now.getTime()) / 3_600_000)) }
+}
+
+export const INTENSITY_EN: Record<Intensity, string> = {
+  high: 'HI-Intensity',
+  mid: 'MID-Intensity',
+  low: 'LOW-Intensity',
+}
