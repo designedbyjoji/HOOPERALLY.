@@ -2,10 +2,10 @@ import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
-import { friendsOf, friendStatus, gamesOf, incomingRequests, recruitingHostedBy, statsOf, userOf } from '../lib/selectors'
-import { gameStart, GENDER_LABEL, INTENSITY_LABEL, isPast } from '../lib/utils'
-import type { Gender, Intensity, Position, Result, User } from '../types'
-import { Avatar, Empty, GameRow, TopBar, useUI } from '../components/ui'
+import { friendsOf, friendStatus, incomingRequests, recruitingHostedBy, statsOf, userOf } from '../lib/selectors'
+import { GENDER_LABEL, INTENSITY_LABEL } from '../lib/utils'
+import type { Gender, Intensity, Position, User } from '../types'
+import { Avatar, Empty, TopBar, useUI } from '../components/ui'
 import { IconCheck, IconGear, IconLock, IconSearch, IconUserPlus } from '../components/Icons'
 
 /* ---------- shared pieces ---------- */
@@ -274,57 +274,6 @@ export function Friends() {
 }
 
 /* ---------- game records ---------- */
-
-export function Records() {
-  const { db, setResult } = useStore()
-  const me = useMe()
-  const { toast } = useUI()
-  const [q, setQ] = useState('')
-  const all = gamesOf(db, me.id)
-    .filter((g) => !q || g.title.includes(q) || db.courts.find((c) => c.id === g.courtId)?.name.includes(q))
-    .sort((a, b) => gameStart(b).getTime() - gameStart(a).getTime())
-  const resultOf = (gameId: string) => db.results.find((r) => r.userId === me.id && r.gameId === gameId)?.result
-
-  const toggle = async (gameId: string, r: Result) => {
-    const res = await setResult(gameId, resultOf(gameId) === r ? null : r)
-    if (!res.ok) toast(res.error)
-  }
-
-  return (
-    <div className="screen narrow">
-      <TopBar title={<>球局紀錄<div className="muted small">{gamesOf(db, me.id).length} 場</div></>} />
-      <label className="search">
-        <IconSearch width={16} height={16} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋球局或球場" aria-label="搜尋球局紀錄" />
-      </label>
-      <p className="muted small">勝敗採自主回報：球局結束後點選「勝」或「敗」記錄結果。</p>
-      <div className="stack-8">
-        {all.length === 0 && <Empty>還沒有球局紀錄。</Empty>}
-        {all.map((g) => {
-          const res = resultOf(g.id)
-          const past = isPast(g)
-          return (
-            <div key={g.id} className="record-item">
-              <GameRow game={g}>
-                {!past && <span className="tag-host">即將到來</span>}
-              </GameRow>
-              {past && (
-                <div className="wl" role="group" aria-label={`${g.title} 勝敗`}>
-                  <button className={'wl-btn win ' + (res === 'win' ? 'on' : '')} aria-pressed={res === 'win'} onClick={() => toggle(g.id, 'win')}>
-                    {res === 'win' && <IconCheck width={14} height={14} />} 勝
-                  </button>
-                  <button className={'wl-btn loss ' + (res === 'loss' ? 'on' : '')} aria-pressed={res === 'loss'} onClick={() => toggle(g.id, 'loss')}>
-                    {res === 'loss' && <IconCheck width={14} height={14} />} 敗
-                  </button>
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
 
 /* ---------- other player's profile ---------- */
 

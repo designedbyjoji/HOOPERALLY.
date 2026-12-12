@@ -111,3 +111,6 @@ export const INTENSITY_EN: Record<Intensity, string> = {
   mid: 'MID-Intensity',
   low: 'LOW-Intensity',
 }
+
+/** The glass chip on a game card someone could join: still recruiting, or full. */
+export const gameChip = (g: { playerIds: string[]; capacity: number }) => (g.playerIds.length >= g.capacity ? '已額滿' : '邀請中')

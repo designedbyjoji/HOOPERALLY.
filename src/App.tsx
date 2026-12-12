@@ -9,11 +9,12 @@ import { Home } from './pages/Home'
 import { Explore } from './pages/Explore'
 import { GameDetail } from './pages/GameDetail'
 import { GameForm } from './pages/GameForm'
-import { EditProfile, Friends, MyProfile, Records, UserProfile } from './pages/Profile'
+import { EditProfile, Friends, MyProfile, UserProfile } from './pages/Profile'
+import { Records } from './pages/Records'
 import { Chat, ChatList } from './pages/Chat'
 
 /** Pages that show the bottom tab bar on phones. Tablet / desktop always show the side nav. */
-const PHONE_TABS = ['/', '/explore', '/create', '/me']
+const PHONE_TABS = ['/', '/create', '/me', '/me/records']
 
 function RequireAuth() {
   const { me } = useStore()

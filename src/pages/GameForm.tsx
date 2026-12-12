@@ -191,7 +191,7 @@ export function GameForm() {
       />
       <Stepper step={step} onBack={go} />
 
-      <form className="create-body" onSubmit={submit} noValidate>
+      <form className={`create-body step-${step}`} onSubmit={submit} noValidate>
         {step === 0 && (
           <>
             <div className="title-field">
@@ -328,6 +328,7 @@ export function GameForm() {
 
         {step === 3 && court && (
           <Card error={error} action={confirmBtn} className="summary">
+            <div className="sum-facts">
             <div className="sum-row">
               <div>
                 <h3 className="sum-label">人數限制</h3>
@@ -356,10 +357,13 @@ export function GameForm() {
                 <b>{INTENSITY_LABEL[f.intensity]}</b> {INTENSITY_EN[f.intensity]}
               </span>
             </div>
+            </div>
+            <div className="sum-ident">
             <h2 className="sum-title">{f.title.trim()}</h2>
             <div className="sum-when">
               <span>{formatDotDate(f.date)}&emsp;{f.startTime} - {f.endTime}</span>
               <span className="sum-place"><IconPinSolid /> {court.name}</span>
+            </div>
             </div>
           </Card>
         )}

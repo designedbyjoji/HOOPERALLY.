@@ -1,13 +1,12 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
-import { courtOf, upcomingOf } from '../lib/selectors'
-import { countdown, formatDotDate } from '../lib/utils'
+import { upcomingOf } from '../lib/selectors'
 import { useUnreadCount } from '../lib/unread'
 import { PLAYLISTS, SPOTIFY_HOME } from '../lib/playlists'
-import type { Game } from '../types'
 import { PageHead, useUI } from '../components/ui'
-import { FigmaCourt, FigmaScoreboard, FigmaTactics, IconArrowUpRight, IconMusic, IconPinSolid, IconRecord, IconWalkie } from '../components/Icons'
+import { Countdown, GameTicket } from '../components/GameTicket'
+import { FigmaCourt, FigmaScoreboard, FigmaTactics, IconArrowUpRight, IconMusic, IconRecord, IconWalkie } from '../components/Icons'
 
 export function Home() {
   const { db } = useStore()
@@ -29,8 +28,10 @@ export function Home() {
         }
       />
 
+      <div className="home-layout">
+      <div className="home-col">
       <h2 className="home-hello">{me.displayName}，準備好上場了嗎？</h2>
-      {next ? <NextGameCard game={next} hosting={next.hostId === me.id} /> : <NoGameCard />}
+      {next ? <GameTicket game={next} chip={next.hostId === me.id ? '我發起的' : '已加入'} side={<Countdown game={next} />} /> : <NoGameCard />}
 
       <h2 className="home-title">打個球吧？</h2>
       <div className="quick-actions">
@@ -39,7 +40,9 @@ export function Home() {
         <QuickAction label="計分版" icon={<FigmaScoreboard width={34} height={29} />} onClick={() => toast('計分版即將推出')} />
         <QuickAction label="戰術版" icon={<FigmaTactics width={32} height={32} />} onClick={() => toast('戰術版即將推出')} />
       </div>
+      </div>
 
+      <div className="home-aside">
       <h2 className="home-title">打球怎麼能少了音樂</h2>
       <section className="music-card" aria-label="歌單">
         {PLAYLISTS.map((p) => (
@@ -60,48 +63,18 @@ export function Home() {
         ))}
         <a className="more-btn" href={SPOTIFY_HOME} target="_blank" rel="noreferrer">更多</a>
       </section>
+      </div>
+      </div>
     </div>
-  )
-}
-
-function NextGameCard({ game, hosting }: { game: Game; hosting: boolean }) {
-  const { db } = useStore()
-  const court = courtOf(db, game)
-  const left = countdown(game)
-  return (
-    <Link to={`/game/${game.id}`} className="next-card">
-      <div className="next-card-main">
-        <h3 className="next-card-title">{game.title}</h3>
-        <span className="glass-chip">{hosting ? '我發起的' : '已加入'}</span>
-      </div>
-      <div className="next-card-count" aria-label={left.kind === 'live' ? '進行中' : `${left.n} ${left.kind === 'days' ? '天' : '小時'}後`}>
-        {left.kind === 'live' ? (
-          <span className="next-card-unit">進行中</span>
-        ) : (
-          <>
-            <span className="num">{left.n}</span>
-            <span className="next-card-unit">{left.kind === 'days' ? '天後' : '小時後'}</span>
-          </>
-        )}
-      </div>
-      <div className="next-card-foot">
-        <span>
-          {formatDotDate(game.date)}&emsp;{game.startTime} ~ {game.endTime}
-        </span>
-        <span className="next-card-place">
-          <IconPinSolid width={12} height={17} /> {court.name}
-        </span>
-      </div>
-    </Link>
   )
 }
 
 function NoGameCard() {
   return (
-    <Link to="/explore" className="next-card next-card-empty">
-      <div className="next-card-main">
-        <h3 className="next-card-title">還沒有排定的球局</h3>
-        <span className="glass-chip">找附近的球局 →</span>
+    <Link to="/explore" className="ticket ticket-empty">
+      <div className="ticket-main">
+        <h3 className="ticket-title">還沒有排定的球局</h3>
+        <span className="glass-chip">找周邊的球局 →</span>
       </div>
     </Link>
   )

@@ -140,7 +140,7 @@ export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
   const unread = useUnreadCount(db, me?.id ?? '')
   const items = [
     { to: '/', label: '主頁面', icon: <IconHomeSolid width={30} height={30} />, end: true },
-    { to: '/explore', label: '附近球局', icon: <IconMapSolid width={32} height={32} /> },
+    { to: '/explore', label: '周邊球局', icon: <IconMapSolid width={32} height={32} /> },
     { to: '/create', label: '發起球局', icon: <IconBallPlus width={36} height={31} /> },
     { to: '/chats', label: '訊息', aria: unread ? `訊息，${unread} 則未讀` : undefined, icon: <IconWalkie width={20} height={31} />, wideOnly: true, badge: unread },
   ]
@@ -170,8 +170,16 @@ export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
 
 /** Two-line Dela Gothic heading, e.g. HOOPER. / RALLY. or CREATE. / GAME. */
 export function PageHead({ lines, label, right }: { lines: [string, string]; label?: string; right?: ReactNode }) {
+  // The fade under the heading only shows once content has scrolled under it.
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 0)
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 0)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
   return (
-    <header className="page-head">
+    <header className={'page-head' + (scrolled ? ' scrolled' : '')}>
       <h1 className="wordmark" aria-label={label}>
         {lines[0]}
         <br />
