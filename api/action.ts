@@ -87,6 +87,14 @@ const PROFILE_FIELDS: Record<string, (a: Args) => [string, unknown]> = {
   weight: (a) => ['weight', int(a, 'weight', 30, 200, '請輸入 30–200 之間的體重')],
   positions: (a) => ['positions', positions(a)],
   intensity: (a) => ['intensity', oneOf(a, 'intensity', INTENSITIES)],
+  // a photo picked on the device: the app shrinks it to a small JPEG data URL first
+  avatarUrl: (a) => {
+    const v = a.avatarUrl
+    if (typeof v !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) || v.length > 150_000) {
+      throw new Fail('大頭貼格式不正確或檔案太大')
+    }
+    return ['avatar_url', v]
+  },
   avatarHue: (a) => ['avatar_hue', int(a, 'avatarHue', 0, 359, '顏色不正確')],
   showBasicInfo: (a) => {
     if (typeof a.showBasicInfo !== 'boolean') throw new Fail('showBasicInfo 不正確')

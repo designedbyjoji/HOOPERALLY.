@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { PRESET_LOCATIONS, useMe, useStore } from '../lib/store'
+import { useMe, useStore } from '../lib/store'
+import { DistrictMenu } from '../components/DistrictMenu'
 import { courtOf } from '../lib/selectors'
 import { courtPhoto } from '../lib/courtPhotos'
 import { distanceKm, gameChip, gameStart, INTENSITY_EN, INTENSITY_LABEL, isPast } from '../lib/utils'
@@ -9,7 +10,7 @@ import type { Game } from '../types'
 import { CourtArt, useUI } from '../components/ui'
 import { GamesMap } from '../components/GamesMap'
 import { Countdown, GameTicket } from '../components/GameTicket'
-import { IconBack, IconLocate } from '../components/Icons'
+import { IconBack } from '../components/Icons'
 
 /**
  * 周邊球局 (GAME MAP): a full-screen map with a basketball on every court that has a game, and a sheet
@@ -143,14 +144,7 @@ function LocationPicker() {
         {location.label}
       </button>
       {pick && (
-        <div className="loc-menu">
-          <button onClick={useGPS}><IconLocate width={16} height={16} /> 使用目前位置</button>
-          {PRESET_LOCATIONS.map((l) => (
-            <button key={l.label} className={l.label === location.label ? 'on' : ''} onClick={() => { setLocation(l); setPick(false) }}>
-              {l.label}
-            </button>
-          ))}
-        </div>
+        <DistrictMenu current={location.label} onGPS={useGPS} onPick={(l) => { setLocation(l); setPick(false) }} />
       )}
     </div>
   )

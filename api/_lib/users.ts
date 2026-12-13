@@ -8,7 +8,7 @@ function handleBase(identity: VerifiedIdentity): string {
 
 /**
  * Find or create the account for a verified login. Returns the user id.
- * Returning users keep their own name and handle; photo and email follow the provider.
+ * Returning users keep their own name, handle and uploaded photo; otherwise photo and email follow the provider.
  */
 export async function upsertUser(identity: VerifiedIdentity): Promise<string> {
   const sql = db()
@@ -22,7 +22,9 @@ export async function upsertUser(identity: VerifiedIdentity): Promise<string> {
                 ${identity.name.slice(0, 20)}, ${identity.email ?? null}, ${identity.picture ?? null},
                 ${Math.floor(Math.random() * 360)})
         on conflict (provider, provider_id) do update set
-          avatar_url = coalesce(excluded.avatar_url, users.avatar_url),
+          -- a photo the player uploaded (data: URL) wins over the provider's
+          avatar_url = case when users.avatar_url like 'data:%' then users.avatar_url
+                            else coalesce(excluded.avatar_url, users.avatar_url) end,
           email      = coalesce(excluded.email, users.email)
         returning id`
       return rows[0].id as string

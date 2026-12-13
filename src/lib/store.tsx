@@ -8,6 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react'
 import type { DB, Game, Gender, Intensity, Message, Position, Result, User } from '../types'
 import { providerSignOut } from './auth'
+import { ALL_DISTRICTS } from './districts'
 
 const LOCATION_KEY = 'hooperally.location'
 
@@ -17,23 +18,22 @@ export interface UserLocation {
   lng: number
 }
 
-export const PRESET_LOCATIONS: UserLocation[] = [
-  { label: '大安區, 台北市', lat: 25.0264, lng: 121.5434 },
-  { label: '信義區, 台北市', lat: 25.033, lng: 121.5654 },
-  { label: '中山區, 台北市', lat: 25.0642, lng: 121.5332 },
-  { label: '萬華區, 台北市', lat: 25.0345, lng: 121.4997 },
-  { label: '文山區, 台北市', lat: 24.9896, lng: 121.5701 },
-  { label: '南港區, 台北市', lat: 25.0548, lng: 121.6066 },
-]
+/** All of Taipei and New Taipei's districts (see districts.ts). The first is not the default: 大安區 is. */
+export const PRESET_LOCATIONS: UserLocation[] = ALL_DISTRICTS
+const DEFAULT_LOCATION = ALL_DISTRICTS.find((l) => l.label.startsWith('大安區'))!
 
 function loadLocation(): UserLocation {
   try {
     const raw = localStorage.getItem(LOCATION_KEY)
-    if (raw) return JSON.parse(raw) as UserLocation
+    if (raw) {
+      const l = JSON.parse(raw) as UserLocation
+      // older saves spelled the city 台北市
+      return { ...l, label: l.label.replace('台北市', '臺北市') }
+    }
   } catch {
     /* ignore */
   }
-  return PRESET_LOCATIONS[0]
+  return DEFAULT_LOCATION
 }
 
 export interface ProfileInput {
@@ -69,7 +69,7 @@ interface Store {
   completeProfile: (input: ProfileInput) => Promise<Ok>
   logout: () => Promise<void>
   isHandleTaken: (handle: string) => boolean
-  updateMe: (patch: Partial<Omit<User, 'id' | 'provider' | 'providerId' | 'createdAt' | 'email' | 'avatarUrl' | 'profileComplete'>>) => Promise<Ok>
+  updateMe: (patch: Partial<Omit<User, 'id' | 'provider' | 'providerId' | 'createdAt' | 'email' | 'profileComplete'>>) => Promise<Ok>
   /** Resolves to the new game's id. */
   createGame: (input: GameInput) => Promise<Ok<string>>
   updateGame: (id: string, input: GameInput) => Promise<Ok>

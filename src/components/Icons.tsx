@@ -4,6 +4,11 @@ import tacticsSvg from '../assets/icons/tactics.svg?raw'
 import personSvg from '../assets/icons/person.svg?raw'
 import bill100Svg from '../assets/icons/bill-100.svg?raw'
 import courtPng from '../assets/icons/court.png'
+import gearSvg from '../assets/icons/gear.svg?raw'
+import cameraSvg from '../assets/icons/camera.svg?raw'
+import pinSvg from '../assets/icons/pin.svg?raw'
+import playlistSvg from '../assets/icons/playlist.svg?raw'
+import shoeSvg from '../assets/icons/shoe.svg?raw'
 
 type P = SVGProps<SVGSVGElement>
 const base = (p: P) => ({
@@ -117,12 +122,8 @@ export const IconCoin = ({ value, ...p }: P & { value: number }) => (
     <text x="14" y="18" textAnchor="middle" fontSize="10" fontWeight="800" fill="#161616" fontFamily="system-ui, sans-serif">{value}</text>
   </svg>
 )
-export const IconPinSolid = (p: P) => (
-  <svg width={14} height={20} viewBox="0 0 14 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden {...p}>
-    <path d="M7 18.5S1.5 12.4 1.5 7.6a5.5 5.5 0 0 1 11 0C12.5 12.4 7 18.5 7 18.5z" />
-    <circle cx="7" cy="7.4" r="2" />
-  </svg>
-)
+/** Location pin: the Figma file (src/assets/icons/pin.svg), used wherever a place is shown. */
+export const IconPinSolid = ({ width = 10, height = 16 }: { width?: number; height?: number }) => <SvgFile svg={PIN} width={width} height={height} />
 export const IconArrowUpRight = (p: P) => (
   <svg width={16} height={16} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}>
     <path d="M4 12 12 4M5.5 4H12v6.5" />
@@ -162,10 +163,20 @@ const SCOREBOARD = recolor(scoreboardSvg)
 const TACTICS = recolor(tacticsSvg)
 const PERSON = recolor(personSvg)
 const BILL_100 = recolor(bill100Svg)
+const GEAR = recolor(gearSvg)
+// drawn in #151515; paint it with the text color instead
+const CAMERA = cameraSvg.replace(/fill="#151515"/g, 'fill="currentColor"')
+const PIN = recolor(pinSvg)
+const PLAYLIST = recolor(playlistSvg)
+const SHOE = recolor(shoeSvg)
 
 export const FigmaScoreboard = (p: { width?: number; height?: number }) => <SvgFile svg={SCOREBOARD} {...p} />
 export const FigmaTactics = (p: { width?: number; height?: number }) => <SvgFile svg={TACTICS} {...p} />
 export const FigmaPerson = (p: { width?: number; height?: number }) => <SvgFile svg={PERSON} {...p} />
 export const FigmaBill100 = (p: { width?: number; height?: number }) => <SvgFile svg={BILL_100} {...p} />
+export const FigmaCamera = ({ width = 18, height = 16 }: { width?: number; height?: number }) => <SvgFile svg={CAMERA} width={width} height={height} />
+export const FigmaGear = ({ width = 24, height = 24 }: { width?: number; height?: number }) => <SvgFile svg={GEAR} width={width} height={height} />
+export const FigmaPlaylist = ({ width = 40, height = 40 }: { width?: number; height?: number }) => <SvgFile svg={PLAYLIST} width={width} height={height} />
+export const FigmaShoe = ({ width = 34, height = 34 }: { width?: number; height?: number }) => <SvgFile svg={SHOE} width={width} height={height} />
 /** Court illustration (a picture, not a vector, in the Figma file). */
 export const FigmaCourt = ({ width = 60 }: { width?: number }) => <img className="svg-file" src={courtPng} width={width} alt="" />

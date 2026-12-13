@@ -1,78 +1,78 @@
-import { useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import { useRef, useState } from 'react'
+import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { useMe, useStore } from '../lib/store'
+import { PRESET_LOCATIONS, useMe, useStore } from '../lib/store'
+import type { UserLocation } from '../lib/store'
 import { friendsOf, friendStatus, incomingRequests, recruitingHostedBy, statsOf, userOf } from '../lib/selectors'
-import { GENDER_LABEL, INTENSITY_LABEL } from '../lib/utils'
+import { GENDER_LABEL, INTENSITY_EN, INTENSITY_LABEL } from '../lib/utils'
+import { useUnreadCount } from '../lib/unread'
 import type { Gender, Intensity, Position, User } from '../types'
-import { Avatar, Empty, TopBar, useUI } from '../components/ui'
-import { IconCheck, IconGear, IconLock, IconSearch, IconUserPlus } from '../components/Icons'
+import { Avatar, Empty, PageHead, TopBar, useUI } from '../components/ui'
+import { DistrictMenu } from '../components/DistrictMenu'
+import { FigmaCamera, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconCheck, IconPinSolid, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 
 /* ---------- shared pieces ---------- */
 
-function ProfileHeader({ user, children }: { user: User; children?: ReactNode }) {
-  return (
-    <div className="profile-head">
-      <Avatar user={user} size={96} ring />
-      <h1>{user.displayName}</h1>
-      <div className="muted small">@{user.handle}</div>
-      {children}
-    </div>
-  )
-}
+const GENDER_EN: Record<Gender, string> = { male: 'Men', female: 'Women', other: 'Other' }
 
-function Tile({ label, value, to }: { label: string; value: ReactNode; to?: string }) {
+function Stat({ label, value, to }: { label: string; value: ReactNode; to?: string }) {
   return to ? (
-    <Link to={to} className="stat-tile"><span>{label}</span><b>{value}</b></Link>
+    <Link to={to} className="me-stat"><span>{label}</span><b>{value}</b></Link>
   ) : (
-    <div className="stat-tile"><span>{label}</span><b>{value}</b></div>
+    <div className="me-stat"><span>{label}</span><b>{value}</b></div>
   )
 }
 
-function StatTiles({ user, linkable }: { user: User; linkable: boolean }) {
+/** The dark card: avatar, name, stats, and the white strip of basic info when 顯示在個人檔案 is on. */
+function PlayerCard({ user, location, linkable = false, own = linkable, corner }: {
+  user: User
+  location?: string
+  linkable?: boolean
+  own?: boolean
+  corner?: ReactNode
+}) {
   const { db } = useStore()
-  const s = statsOf(db, user.id)
-  return (
-    <div className="stat-tiles">
-      <Tile label="好友" value={s.friends} to={linkable ? '/me/friends' : undefined} />
-      <Tile label="總約球局" value={s.games} to={linkable ? '/me/records' : undefined} />
-      <Tile label="勝場 / 敗場" value={`${s.wins} / ${s.losses}`} to={linkable ? '/me/records' : undefined} />
-    </div>
-  )
-}
+  const stats = statsOf(db, user.id)
 
-function BasicInfo({ user, hidden }: { user: User; hidden: boolean }) {
-  const rows: [string, string][] = [
-    ['身高', `${user.height} cm`],
-    ['體重', `${user.weight} kg`],
-    ['位置', user.positions.join(' / ')],
-    ['運動強度', INTENSITY_LABEL[user.intensity].replace('強度', '')],
-    ['性別', GENDER_LABEL[user.gender]],
-  ]
   return (
-    <div className={'info-table' + (hidden ? ' is-hidden' : '')}>
-      <div className="info-table-title">基本資料</div>
-      {hidden ? (
-        <div className="hidden-note"><IconLock width={16} height={16} /> 已隱藏基本資料</div>
-      ) : (
-        rows.map(([k, v]) => (
-          <div className="info-tr" key={k}>
-            <span>{k}</span>
-            <b>{v}</b>
-          </div>
-        ))
+    <section className="me-card" aria-label={own ? '我的資料' : `${user.displayName} 的資料`}>
+      <div className="me-top">
+        <Avatar user={user} size={132} />
+        <div className="me-ident">
+          <h2 className="me-name">
+            <span className="ellipsis">{user.displayName}</span>
+            <ProviderMark provider={user.provider} />
+          </h2>
+          <span className="me-handle ellipsis">@{user.handle}</span>
+          {location && <span className="me-loc"><IconPinSolid width={12} height={17} /> {location}</span>}
+        </div>
+        {corner}
+      </div>
+      <div className="me-stats">
+        <Stat label="好友" value={stats.friends} to={linkable ? '/me/friends' : undefined} />
+        <Stat label="總約局數" value={stats.games} to={linkable ? '/me/records' : undefined} />
+        <Stat label="勝場/敗場" value={`${stats.wins}/${stats.losses}`} to={linkable ? '/me/records' : undefined} />
+      </div>
+      {user.showBasicInfo && (
+        <div className="me-strip">
+          <span>{GENDER_EN[user.gender]}</span>
+          <span>{user.height}cm, {user.weight}kg</span>
+          <span>{user.positions.join(', ')}</span>
+          <span className={'me-int-' + user.intensity}>{INTENSITY_EN[user.intensity]}</span>
+        </div>
       )}
-    </div>
+    </section>
   )
 }
 
 /* ---------- my profile ---------- */
 
 export function MyProfile() {
-  const { logout, updateMe } = useStore()
+  const { db, logout, location } = useStore()
   const me = useMe()
   const nav = useNavigate()
   const { confirm, toast } = useUI()
+  const unread = useUnreadCount(db, me.id)
 
   const onLogout = async () => {
     if (await confirm({ title: '確定要登出？', confirmText: '登出', danger: true })) {
@@ -81,42 +81,76 @@ export function MyProfile() {
     }
   }
 
-  const providerLabel = { line: 'LINE', google: 'Google' }[me.provider]
-
   return (
-    <div className="screen with-nav wide">
-      <TopBar back={false} right={<Link to="/me/edit" className="icon-btn" aria-label="設定"><IconGear /></Link>} />
-      <div className="profile-layout">
-      <div className="profile-col">
-      <ProfileHeader user={me}>
-        <span className={'provider-chip provider-' + me.provider}>已透過 {providerLabel} 登入</span>
-      </ProfileHeader>
-      <StatTiles user={me} linkable />
-      </div>
-      <div className="profile-col">
-      <BasicInfo user={me} hidden={false} />
-      <div className="toggle-row">
-        <div>
-          <div>顯示基本資料</div>
-          <div className="muted small">關閉後，其他球友看不到你的身高、體重等資訊</div>
+    <div className="page">
+      <PageHead
+        lines={['HOOPER.', 'PROFILE.']}
+        label="個人檔案"
+        right={
+          <Link to="/chats" className="walkie phone-only" aria-label={unread ? `聊天室，${unread} 則未讀` : '聊天室'}>
+            <IconWalkie />
+            {unread > 0 && <span className="walkie-badge">{unread > 9 ? '9+' : unread}</span>}
+          </Link>
+        }
+      />
+
+      <div className="me-layout">
+        <PlayerCard
+          user={me}
+          location={location.label}
+          linkable
+          corner={<Link to="/me/edit" className="me-gear" aria-label="編輯個人檔案"><FigmaGear width={26} height={26} /></Link>}
+        />
+
+        <div className="me-menu">
+          <button className="me-item" onClick={() => toast('收藏球場即將推出')}>
+            <span className="me-item-icon"><FigmaCourt width={72} /></span>
+            收藏球場
+          </button>
+          <button className="me-item" onClick={() => toast('球局歌單即將推出')}>
+            <span className="me-item-icon"><FigmaPlaylist width={58} height={58} /></span>
+            球局歌單
+          </button>
+          <button className="me-item" onClick={() => toast('實戰球鞋櫃即將推出')}>
+            <span className="me-item-icon"><FigmaShoe width={54} height={54} /></span>
+            實戰球鞋櫃
+          </button>
+          <button className="me-logout" onClick={onLogout}>登出</button>
         </div>
-        <button role="switch" aria-checked={me.showBasicInfo} aria-label="顯示基本資料" className={'switch ' + (me.showBasicInfo ? 'on' : '')}
-          onClick={async () => {
-            const r = await updateMe({ showBasicInfo: !me.showBasicInfo })
-            if (!r.ok) toast(r.error)
-          }}>
-          <i />
-        </button>
-      </div>
-      <button className="btn btn-ghost btn-block danger-text" onClick={onLogout}>登出</button>
-      </div>
       </div>
     </div>
   )
 }
 
+/** Which login the account uses: Google's G or LINE's green badge. */
+function ProviderMark({ provider }: { provider: User['provider'] }) {
+  if (provider === 'google') {
+    return (
+      <svg className="me-provider" width="22" height="22" viewBox="0 0 48 48" role="img" aria-label="Google 帳號">
+        <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z" />
+        <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+        <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+        <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z" />
+      </svg>
+    )
+  }
+  return (
+    <svg className="me-provider" width="22" height="22" viewBox="0 0 48 48" role="img" aria-label="LINE 帳號">
+      <rect width="48" height="48" rx="11" fill="#06C755" />
+      <path fill="#fff" d="M24 11c-8.8 0-16 5.7-16 12.8 0 6.3 5.7 11.6 13.4 12.6.5.1 1.2.3 1.4.8.2.4.1 1 .1 1.4l-.2 1.4c-.1.4-.3 1.6 1.4.9s9.2-5.4 12.5-9.3c2.3-2.5 3.4-5.1 3.4-7.8C40 16.7 32.8 11 24 11z" />
+    </svg>
+  )
+}
+
+const INTENSITY_SCALE: { id: Intensity; dot: string; text: string }[] = [
+  { id: 'low', dot: 'LO', text: '純粹流汗、新手友善，節奏輕鬆無壓力' },
+  { id: 'mid', dot: 'M', text: '具備基礎觀念與跑位，講求團隊配合與節奏' },
+  { id: 'high', dot: 'HI', text: '系隊／校隊以上強度，高對抗、快節奏全力求勝' },
+]
+
+/** 基本資料 (HOOPER PROFILE): everything on the profile card, edited and saved together. */
 export function EditProfile() {
-  const { updateMe } = useStore()
+  const { updateMe, location, setLocation } = useStore()
   const me = useMe()
   const nav = useNavigate()
   const { toast, confirm } = useUI()
@@ -129,9 +163,15 @@ export function EditProfile() {
     intensity: me.intensity,
     gender: me.gender,
     avatarHue: me.avatarHue,
+    avatarUrl: me.avatarUrl,
+    showBasicInfo: me.showBasicInfo,
+    loc: location.label,
   }
   const [f, setF] = useState(initial)
+  const [pickLoc, setPickLoc] = useState(false)
+  const [gpsLoc, setGpsLoc] = useState<UserLocation | null>(null)
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }))
   const dirty = JSON.stringify(f) !== JSON.stringify(initial)
 
@@ -139,75 +179,186 @@ export function EditProfile() {
     e.preventDefault()
     const height = Number(f.height)
     const weight = Number(f.weight)
-    if (!f.displayName.trim()) return setError('請輸入名稱')
-    if (!/^[a-zA-Z0-9_.]{3,20}$/.test(f.handle)) return setError('用戶帳號需為 3–20 個英數字、底線或點')
+    if (!f.displayName.trim()) return setError('請輸入暱稱')
+    if (!/^[a-zA-Z0-9_.]{3,20}$/.test(f.handle)) return setError('用戶名稱需為 3–20 個英數字、底線或點')
     if (!(height >= 120 && height <= 230)) return setError('請輸入 120–230 之間的身高')
     if (!(weight >= 30 && weight <= 200)) return setError('請輸入 30–200 之間的體重')
-    if (f.positions.length === 0) return setError('請至少選擇一個位置')
-    const r = await updateMe({ ...f, displayName: f.displayName.trim(), handle: f.handle.trim(), height, weight })
+    if (f.positions.length === 0) return setError('請至少選擇一個場上位置')
+    setError('')
+    setSaving(true)
+    const { loc, avatarUrl, ...patch } = f
+    const r = await updateMe({ ...patch, ...(avatarUrl !== initial.avatarUrl ? { avatarUrl } : {}), displayName: f.displayName.trim(), handle: f.handle.trim(), height, weight })
+    setSaving(false)
     if (!r.ok) return setError(r.error)
+    const picked = gpsLoc?.label === loc ? gpsLoc : PRESET_LOCATIONS.find((l) => l.label === loc)
+    if (picked && loc !== location.label) setLocation(picked)
     toast('已儲存變更')
     nav('/me', { replace: true })
   }
 
-  const onCancel = async () => {
+  const back = async () => {
     if (!dirty || (await confirm({ title: '放棄這次的修改？', confirmText: '放棄', cancelText: '繼續編輯', danger: true }))) nav(-1)
   }
 
+  const useGPS = () => {
+    if (!navigator.geolocation) return toast('此瀏覽器不支援定位')
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        const l = { label: '目前位置', lat: p.coords.latitude, lng: p.coords.longitude }
+        setGpsLoc(l)
+        set('loc', l.label)
+        setPickLoc(false)
+      },
+      () => toast('無法取得定位，請改選地區'),
+      { timeout: 8000 },
+    )
+  }
+
+  const fileRef = useRef<HTMLInputElement>(null)
+  const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) return toast('請選擇圖片檔')
+    try {
+      set('avatarUrl', await squareJpeg(file, 320))
+    } catch {
+      toast('無法讀取這張圖片')
+    }
+  }
+
   return (
-    <div className="screen narrow">
-      <TopBar title="編輯個人檔案" />
-      <form className="stack" onSubmit={submit}>
-        <div className="profile-head">
-          <Avatar user={{ ...me, avatarHue: f.avatarHue, displayName: f.displayName || me.displayName }} size={84} ring />
-          {me.avatarUrl ? (
-            <span className="muted small">大頭貼與 {me.provider === 'line' ? 'LINE' : 'Google'} 同步</span>
-          ) : (
-            <button type="button" className="link-btn" onClick={() => set('avatarHue', Math.floor(Math.random() * 360))}>更換頭像顏色</button>
-          )}
-        </div>
-        <label className="field"><span>名稱</span><input value={f.displayName} maxLength={20} onChange={(e) => set('displayName', e.target.value)} /></label>
-        <label className="field"><span>用戶帳號</span><input value={f.handle} autoCapitalize="off" onChange={(e) => set('handle', e.target.value)} /></label>
-        <div className="grid-2">
-          <label className="field"><span>身高 (cm)</span><input inputMode="numeric" value={f.height} onChange={(e) => set('height', e.target.value.replace(/\D/g, ''))} /></label>
-          <label className="field"><span>體重 (kg)</span><input inputMode="numeric" value={f.weight} onChange={(e) => set('weight', e.target.value.replace(/\D/g, ''))} /></label>
-        </div>
-        <fieldset className="field">
-          <legend>位置（可複選）</legend>
-          <div className="seg">
-            {(['G', 'F', 'C'] as Position[]).map((p) => {
-              const on = f.positions.includes(p)
-              return (
-                <button type="button" key={p} className={on ? 'on' : ''} aria-pressed={on}
-                  onClick={() => set('positions', on ? f.positions.filter((x) => x !== p) : [...f.positions, p])}>{p}</button>
-              )
-            })}
+    <div className="set-page">
+      <header className="gmap-head set-head">
+        <button type="button" className="gmap-back" onClick={back} aria-label="返回"><IconBack width={26} height={26} /></button>
+        <h1 className="gmap-title">
+          <span className="wordmark">HOOPER PROFILE</span>
+          <span className="gmap-sub">基本資料</span>
+        </h1>
+      </header>
+
+      <form className="page set-body" onSubmit={submit} noValidate>
+        <div className="set-col">
+          <section className="set-card set-ident">
+            <div className="set-avatar">
+              <Avatar key={f.avatarUrl} user={{ ...me, avatarUrl: f.avatarUrl, displayName: f.displayName || me.displayName }} size={150} />
+              <button type="button" className="set-camera" onClick={() => fileRef.current?.click()} aria-label="上傳大頭貼">
+                <FigmaCamera width={22} height={20} />
+              </button>
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
+            </div>
+            <div className="set-two">
+              <label className="set-field">
+                <span>暱稱</span>
+                <input className="set-big" value={f.displayName} maxLength={20} onChange={(e) => set('displayName', e.target.value)} />
+              </label>
+              <label className="set-field">
+                <span>用戶名稱</span>
+                <input className="set-big set-handle" value={f.handle} autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={20} onChange={(e) => set('handle', e.target.value)} />
+              </label>
+            </div>
+          </section>
+
+          <section className="set-card">
+            <span className="set-label">主場區域</span>
+            <button type="button" className="set-loc" onClick={() => setPickLoc((v) => !v)} aria-expanded={pickLoc}>
+              {f.loc}
+              <span className={'set-chev' + (pickLoc ? ' open' : '')} aria-hidden>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+              </span>
+            </button>
+            {pickLoc && (
+              <DistrictMenu current={f.loc} onGPS={useGPS} onPick={(l) => { set('loc', l.label); setPickLoc(false) }} />
+            )}
+            <span className="set-hint">優先推薦你附近的球局</span>
+          </section>
+
+          <div className="set-foot">
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <button type="submit" className="set-save" disabled={saving}>{saving ? '儲存中…' : '儲存變更'}</button>
           </div>
-        </fieldset>
-        <fieldset className="field">
-          <legend>運動強度</legend>
-          <div className="seg">
-            {(['high', 'mid', 'low'] as Intensity[]).map((i) => (
-              <button type="button" key={i} className={f.intensity === i ? 'on' : ''} aria-pressed={f.intensity === i} onClick={() => set('intensity', i)}>{INTENSITY_LABEL[i]}</button>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset className="field">
-          <legend>性別</legend>
-          <div className="seg">
-            {(['male', 'female', 'other'] as Gender[]).map((g) => (
-              <button type="button" key={g} className={f.gender === g ? 'on' : ''} aria-pressed={f.gender === g} onClick={() => set('gender', g)}>{GENDER_LABEL[g]}</button>
-            ))}
-          </div>
-        </fieldset>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="btn-pair">
-          <button type="button" className="btn btn-ghost" onClick={onCancel}>取消</button>
-          <button type="submit" className="btn btn-primary">儲存變更</button>
         </div>
+
+        <section className="set-card set-basic">
+          <label className="set-show">
+            顯示在個人檔案
+            <button type="button" role="switch" aria-checked={f.showBasicInfo} className={'toggle' + (f.showBasicInfo ? ' on' : '')} onClick={() => set('showBasicInfo', !f.showBasicInfo)}>
+              <i />
+            </button>
+          </label>
+
+          <fieldset className="set-group">
+            <legend className="set-label">性別</legend>
+            <div className="set-choices">
+              {(['male', 'female', 'other'] as Gender[]).map((g) => (
+                <button type="button" key={g} className={'set-choice' + (f.gender === g ? ' on' : '')} aria-pressed={f.gender === g} onClick={() => set('gender', g)}>
+                  {g === 'other' ? '不願透露' : GENDER_LABEL[g]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          <div className="set-two set-body-size">
+            <label className="set-field set-unit">
+              <span>身高</span>
+              <span className="set-unit-row">
+                <input inputMode="numeric" maxLength={3} value={f.height} onChange={(e) => set('height', e.target.value.replace(/\D/g, ''))} style={{ width: `${Math.max(2, f.height.length) + 0.4}ch` }} />
+                <em>cm</em>
+              </span>
+            </label>
+            <label className="set-field set-unit">
+              <span>體重</span>
+              <span className="set-unit-row">
+                <input inputMode="numeric" maxLength={3} value={f.weight} onChange={(e) => set('weight', e.target.value.replace(/\D/g, ''))} style={{ width: `${Math.max(2, f.weight.length) + 0.4}ch` }} />
+                <em>kg</em>
+              </span>
+            </label>
+          </div>
+
+          <fieldset className="set-group">
+            <legend className="set-label">場上位置（可複選）</legend>
+            <div className="set-choices">
+              {(['G', 'F', 'C'] as Position[]).map((p) => {
+                const on = f.positions.includes(p)
+                return (
+                  <button type="button" key={p} className={'set-choice set-pos' + (on ? ' on' : '')} aria-pressed={on}
+                    onClick={() => set('positions', on ? f.positions.filter((x) => x !== p) : [...f.positions, p])}>{p}</button>
+                )
+              })}
+            </div>
+          </fieldset>
+
+          <fieldset className="set-group">
+            <legend className="set-label">競技強度</legend>
+            <div className="set-scale" role="radiogroup" aria-label="競技強度">
+              <span className="set-scale-line" aria-hidden />
+              {INTENSITY_SCALE.map((it) => (
+                <button type="button" key={it.id} role="radio" aria-checked={f.intensity === it.id} aria-label={INTENSITY_LABEL[it.id]}
+                  className={`set-level lv-${it.id}` + (f.intensity === it.id ? ' on' : '')} onClick={() => set('intensity', it.id)}>
+                  <span className="set-dot">{it.dot}</span>
+                  <span className="set-desc">{it.text}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        </section>
+
       </form>
     </div>
   )
+}
+
+/** Center-crop an image file to a size×size JPEG data URL, small enough to store with the profile. */
+async function squareJpeg(file: File, size: number): Promise<string> {
+  const img = await createImageBitmap(file)
+  const side = Math.min(img.width, img.height)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size)
+  img.close()
+  return canvas.toDataURL('image/jpeg', 0.82)
 }
 
 /* ---------- friends ---------- */
@@ -322,31 +473,33 @@ export function UserProfile() {
   }
 
   const friendBtn = {
-    none: { label: '加入好友', cls: 'btn-outline', icon: <IconUserPlus width={16} height={16} /> },
-    outgoing: { label: '已送出邀請', cls: 'btn-outline', icon: null },
-    incoming: { label: '接受邀請', cls: 'btn-primary', icon: null },
-    friends: { label: '好友', cls: 'btn-inverse', icon: <IconCheck width={16} height={16} /> },
+    none: { label: '加入好友', icon: <IconUserPlus width={18} height={18} /> },
+    outgoing: { label: '已送出邀請', icon: null },
+    incoming: { label: '接受邀請', icon: null },
+    friends: { label: '好友', icon: <IconCheck width={18} height={18} /> },
   }[status]
 
   return (
-    <div className="screen wide">
-      <TopBar right={<Link to={`/chat/${user.id}`} className="btn btn-small btn-ghost">私訊</Link>} />
-      <div className="profile-layout">
-      <div className="profile-col">
-      <ProfileHeader user={user} />
-      <StatTiles user={user} linkable={false} />
-      </div>
-      <div className="profile-col">
-      <div className="btn-pair">
-        <button className={'btn ' + friendBtn.cls} onClick={onFriend} disabled={status === 'outgoing'}>
-          {friendBtn.icon} {friendBtn.label}
-        </button>
-        <button className="btn btn-outline" onClick={onInvite}>
-          <IconUserPlus width={16} height={16} /> 邀請
-        </button>
-      </div>
-      <BasicInfo user={user} hidden={!user.showBasicInfo} />
-      </div>
+    <div className="set-page">
+      <header className="gmap-head set-head">
+        <button type="button" className="gmap-back" onClick={() => nav(-1)} aria-label="返回"><IconBack width={26} height={26} /></button>
+        <h1 className="gmap-title">
+          <span className="wordmark">HOOPER PROFILE</span>
+          <span className="gmap-sub">球友檔案</span>
+        </h1>
+      </header>
+
+      <div className="page me-layout up-layout">
+        <PlayerCard user={user} own={false} />
+        <div className="up-actions">
+          <button className={'up-btn' + (status === 'friends' || status === 'incoming' ? ' solid' : '')} onClick={onFriend} disabled={status === 'outgoing'}>
+            {friendBtn.icon} {friendBtn.label}
+          </button>
+          <button className="up-btn" onClick={onInvite}>
+            <IconUserPlus width={18} height={18} /> 邀請打球
+          </button>
+          <Link to={`/chat/${user.id}`} className="up-btn up-wide">傳訊息</Link>
+        </div>
       </div>
 
       {inviting && (
