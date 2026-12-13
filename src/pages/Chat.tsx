@@ -1,25 +1,151 @@
-import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
-import { userOf } from '../lib/selectors'
-import { formatTime, threadKeyOf } from '../lib/utils'
-import { markThreadSeen } from '../lib/unread'
-import { Avatar, Empty, GameRow, TopBar, useUI } from '../components/ui'
-import { IconSend } from '../components/Icons'
+import { statsOf, userOf } from '../lib/selectors'
+import { formatTime, gameChip, threadKeyOf, timeAgo } from '../lib/utils'
+import { markThreadSeen, seenAt, useSeen } from '../lib/unread'
+import type { DB, Game, Message, User } from '../types'
+import { Avatar, PageHead, useUI } from '../components/ui'
+import { Countdown, GameTicket } from '../components/GameTicket'
+import { IconBack, IconSearch, IconSend } from '../components/Icons'
+
+/**
+ * 聊天室 (CHAT. ROOM.): the list of conversations, and one conversation.
+ * Phones show one or the other; wide screens show the list beside the open conversation.
+ */
+
+export function ChatList() {
+  return (
+    <div className="chat-shell">
+      <ThreadPane />
+      <section className="chat-main chat-main-empty">
+        <p>選擇一個對話開始聊天</p>
+      </section>
+    </div>
+  )
+}
 
 export function Chat() {
   const { userId } = useParams()
+  return (
+    <div className="chat-shell has-thread">
+      <ThreadPane activeId={userId} />
+      {/* remount per person, so the unread line is worked out afresh for each conversation */}
+      <Conversation key={userId} userId={userId ?? ''} />
+    </div>
+  )
+}
+
+/* ---------- the list ---------- */
+
+interface Thread {
+  key: string
+  other: User
+  last: Message
+  /** newest message from the other person */
+  lastIn: number
+}
+
+function useThreads(): Thread[] {
+  const { db } = useStore()
+  const me = useMe()
+  const map = new Map<string, Thread>()
+  for (const m of db.messages) {
+    const [a, b] = m.threadKey.split('|')
+    if (a !== me.id && b !== me.id) continue
+    const other = userOf(db, a === me.id ? b : a)
+    if (!other) continue
+    const t = map.get(m.threadKey) ?? { key: m.threadKey, other, last: m, lastIn: 0 }
+    if (m.at >= t.last.at) t.last = m
+    if (m.fromId !== me.id) t.lastIn = Math.max(t.lastIn, m.at)
+    map.set(m.threadKey, t)
+  }
+  return [...map.values()].sort((x, y) => y.last.at - x.last.at)
+}
+
+/** "SHAI 邀請你加入球局" and the like, for a game card in a conversation. */
+function gameCaption(game: Game | undefined, mine: boolean, me: User, other: User): string {
+  if (!game) return '（球局已取消）'
+  if (mine) return game.hostId === me.id ? `你邀請 ${other.displayName} 加入球局` : '你詢問了這場球局'
+  return game.hostId === other.id ? `${other.displayName} 邀請你加入球局` : `${other.displayName} 分享了一場球局`
+}
+
+function preview(db: DB, me: User, other: User, m: Message): string {
+  if (m.kind === 'game') return gameCaption(db.games.find((g) => g.id === m.gameId), m.fromId === me.id, me, other)
+  return (m.fromId === me.id ? '你：' : '') + m.text
+}
+
+function ThreadPane({ activeId }: { activeId?: string }) {
+  const { db } = useStore()
+  const me = useMe()
+  const seen = useSeen(me.id)
+  const threads = useThreads()
+  const [q, setQ] = useState('')
+  const query = q.trim().toLowerCase()
+  const shown = query
+    ? threads.filter((t) => t.other.displayName.toLowerCase().includes(query) || (t.last.kind === 'text' && t.last.text.toLowerCase().includes(query)))
+    : threads
+
+  return (
+    <aside className="page chat-side">
+      <PageHead lines={['CHAT.', 'ROOM.']} label="聊天室" />
+      <label className="glass-search">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="查詢" aria-label="查詢對話" type="search" />
+        <IconSearch width={26} height={26} strokeWidth={2.2} />
+      </label>
+
+      {shown.length === 0 ? (
+        <p className="chat-empty">
+          {query ? '找不到符合的對話。' : <>還沒有對話。<br />在球局頁按「詢問細節」，或到好友頁私訊球友。</>}
+        </p>
+      ) : (
+        <div className="thread-cards">
+          {shown.map((t) => {
+            const unread = seen !== null && t.lastIn > (seen[t.key] ?? 0)
+            return (
+              <Link
+                key={t.key}
+                to={`/chat/${t.other.id}`}
+                className={'thread-card' + (unread ? ' unread' : '') + (t.other.id === activeId ? ' active' : '')}
+                aria-label={`${t.other.displayName}${unread ? '，有未讀訊息' : ''}`}
+              >
+                <Avatar user={t.other} size={56} />
+                <div className="thread-text">
+                  <b>
+                    <span className="ellipsis">{t.other.displayName}</span>
+                    {unread && <i className="unread-dot" aria-hidden />}
+                  </b>
+                  <span className="ellipsis">{preview(db, me, t.other, t.last)}</span>
+                </div>
+                <time dateTime={new Date(t.last.at).toISOString()}>{timeAgo(t.last.at)}</time>
+              </Link>
+            )
+          })}
+        </div>
+      )}
+    </aside>
+  )
+}
+
+/* ---------- one conversation ---------- */
+
+function Conversation({ userId }: { userId: string }) {
   const [params] = useSearchParams()
   const { db, sendMessage } = useStore()
   const me = useMe()
+  const nav = useNavigate()
   const { toast } = useUI()
   const [text, setText] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
-  const other = userId ? userOf(db, userId) : undefined
+  const other = userOf(db, userId)
   const aboutGame = db.games.find((g) => g.id === params.get('game'))
   const key = other ? threadKeyOf(me.id, other.id) : ''
   const messages = db.messages.filter((m) => m.threadKey === key)
+
+  // where the unread messages started when this conversation was opened (null: no tracking yet)
+  const [since] = useState(() => (key ? seenAt(me.id, key) : null))
+  const firstUnread = since === null ? -1 : messages.findIndex((m) => m.fromId !== me.id && m.at > since)
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
@@ -30,7 +156,16 @@ export function Chat() {
     if (key && lastAt) markThreadSeen(me.id, key, lastAt)
   }, [me.id, key, lastAt])
 
-  if (!other) return <div className="screen"><TopBar /><Empty>找不到這位球友。</Empty></div>
+  if (!other) {
+    return (
+      <section className="chat-main chat-main-empty">
+        <p>找不到這位球友。</p>
+      </section>
+    )
+  }
+
+  const stats = statsOf(db, other.id)
+  const askedAlready = !!aboutGame && messages.some((m) => m.kind === 'game' && m.gameId === aboutGame.id)
 
   const send = async (e: FormEvent) => {
     e.preventDefault()
@@ -38,7 +173,7 @@ export function Chat() {
     if (!t) return
     setText('')
     // First question about a game: attach the game card so the host knows which one.
-    if (aboutGame && !messages.some((m) => m.kind === 'game' && m.gameId === aboutGame.id)) {
+    if (aboutGame && !askedAlready) {
       const r = await sendMessage(other.id, { kind: 'game', text: '', gameId: aboutGame.id })
       if (!r.ok) {
         setText(t)
@@ -53,112 +188,92 @@ export function Chat() {
   }
 
   return (
-    <div className="screen chat-screen">
-      <div className="chat-split">
-      <aside className="chat-threads">
-        <h2 className="section-title">訊息</h2>
-        <ThreadList activeId={other.id} />
-      </aside>
-      <section className="chat-pane">
-      <TopBar
-        title={
-          <Link to={`/user/${other.id}`} className="chat-title">
-            <Avatar user={other} size={30} />
-            <span>{other.displayName}</span>
-          </Link>
-        }
-      />
-      {aboutGame && (
-        <div className="chat-context">
-          <div className="muted small">詢問球局</div>
-          <GameRow game={aboutGame} />
-        </div>
-      )}
-      <div className="chat-log" aria-live="polite">
-        {messages.length === 0 && <Empty>和 {other.displayName} 打聲招呼吧！</Empty>}
-        {messages.map((m) => {
+    <section className="chat-main">
+      <header className="cv-head">
+        <button className="cv-back" onClick={() => (history.length > 1 ? nav(-1) : nav('/chats'))} aria-label="返回">
+          <IconBack width={28} height={28} />
+        </button>
+        <Link to={`/user/${other.id}`} className="cv-who">
+          <span className="cv-name">
+            <Avatar user={other} size={52} />
+            <b className="ellipsis">{other.displayName}</b>
+          </span>
+          <span className="cv-stats">
+            累積 {stats.games} 場球局，{stats.wins} W {stats.losses} L
+          </span>
+        </Link>
+      </header>
+
+      <div className="cv-log" aria-live="polite">
+        {aboutGame && !askedAlready && (
+          <div className="cv-about">
+            <span>你正在詢問這場球局</span>
+            <GameTicket game={aboutGame} chip={gameChip(aboutGame)} side={<Countdown game={aboutGame} />} className="ticket-chat" />
+          </div>
+        )}
+        {messages.length === 0 && !aboutGame && <p className="chat-empty">和 {other.displayName} 打聲招呼吧！</p>}
+        {messages.map((m, i) => {
           const mine = m.fromId === me.id
-          const game = m.gameId ? db.games.find((g) => g.id === m.gameId) : undefined
+          const unreadLine = i === firstUnread
+          const prev = messages[i - 1]
+          // a run of messages from one person gets their picture once, at the top
+          const startsRun = !prev || prev.fromId !== m.fromId || unreadLine
+          // their messages after the unread line are light, like mine (as in the design)
+          const light = mine || (firstUnread !== -1 && i >= firstUnread)
           return (
-            <div key={m.id} className={'msg ' + (mine ? 'mine' : 'theirs')}>
-              {m.kind === 'game' ? (
-                game ? (
-                  <div className="msg-game">
-                    <div className="small muted">{mine
-                        ? game.hostId === me.id ? `你邀請 ${other.displayName} 加入球局` : '你詢問了這場球局'
-                        : game.hostId === other.id ? `${other.displayName} 邀請你加入球局` : `${other.displayName} 分享了一場球局`}</div>
-                    <GameRow game={game} />
-                  </div>
-                ) : (
-                  <div className="bubble muted">（球局已取消）</div>
-                )
-              ) : (
-                <div className="bubble">{m.text}</div>
+            <Fragment key={m.id}>
+              {unreadLine && (
+                <div className="cv-unread" role="separator">
+                  <span>以下是未讀取的訊息</span>
+                </div>
               )}
-              <time className="msg-time">{formatTime(m.at)}</time>
-            </div>
+              {m.kind === 'game' ? (
+                <GameMessage mine={mine} me={me} other={other} game={db.games.find((g) => g.id === m.gameId)} />
+              ) : (
+                <>
+                  {startsRun && <RunHead user={mine ? me : other} mine={mine} />}
+                  <div className={'cv-msg ' + (mine ? 'mine' : 'theirs')}>
+                    <span className={'cv-bubble' + (light ? ' light' : '')} title={formatTime(m.at)}>{m.text}</span>
+                  </div>
+                </>
+              )}
+            </Fragment>
           )
         })}
         <div ref={endRef} />
       </div>
-      <form className="chat-input" onSubmit={send}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={aboutGame ? '想問發起人什麼？' : '輸入訊息'} aria-label="訊息" />
-        <button className="send-btn" type="submit" aria-label="送出" disabled={!text.trim()}>
-          <IconSend width={18} height={18} />
+
+      <form className="cv-input glass-search" onSubmit={send}>
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={aboutGame && !askedAlready ? '想問發起人什麼？' : '請輸入訊息'} aria-label="訊息" enterKeyHint="send" />
+        <button className="cv-send glass-circle" type="submit" aria-label="送出" disabled={!text.trim()}>
+          <IconSend width={22} height={22} />
         </button>
       </form>
-      </section>
-      </div>
+    </section>
+  )
+}
+
+function RunHead({ user, mine, children }: { user: User; mine: boolean; children?: ReactNode }) {
+  return (
+    <div className={'cv-run ' + (mine ? 'mine' : 'theirs')}>
+      <Avatar user={user} size={36} />
+      {children}
     </div>
   )
 }
 
-function ThreadList({ activeId }: { activeId?: string }) {
-  const { db } = useStore()
-  const me = useMe()
-  const threads = new Map<string, { otherId: string; last: (typeof db.messages)[number] }>()
-  for (const m of db.messages) {
-    const [a, b] = m.threadKey.split('|')
-    if (a !== me.id && b !== me.id) continue
-    threads.set(m.threadKey, { otherId: a === me.id ? b : a, last: m })
-  }
-  const list = [...threads.values()].sort((x, y) => y.last.at - x.last.at)
-
-  if (list.length === 0) return <Empty>還沒有對話。在球局頁按「詢問細節」，或到好友頁私訊球友。</Empty>
+/** "SHAI 邀請你加入球局" + the game's ticket. */
+function GameMessage({ mine, me, other, game }: { mine: boolean; me: User; other: User; game: Game | undefined }) {
   return (
-    <div className="thread-list">
-      {list.map(({ otherId, last }) => {
-        const u = userOf(db, otherId)
-        if (!u) return null
-        return (
-          <Link key={otherId} to={`/chat/${otherId}`} className={'person-row' + (otherId === activeId ? ' active' : '')}>
-            <div className="person-main">
-              <Avatar user={u} size={44} />
-              <div className="grow ellipsis">
-                <b>{u.displayName}</b>
-                <div className="muted small ellipsis">{last.kind === 'game' ? '[球局]' : (last.fromId === me.id ? '你：' : '') + last.text}</div>
-              </div>
-            </div>
-            <time className="muted small">{formatTime(last.at)}</time>
-          </Link>
-        )
-      })}
-    </div>
-  )
-}
-
-export function ChatList() {
-  return (
-    <div className="screen chat-screen">
-      <div className="chat-split">
-        <aside className="chat-threads chat-threads-only">
-          <TopBar title="訊息" />
-          <ThreadList />
-        </aside>
-        <section className="chat-pane chat-pane-empty">
-          <Empty>選擇左側的對話開始聊天</Empty>
-        </section>
-      </div>
-    </div>
+    <>
+      <RunHead user={mine ? me : other} mine={mine}>
+        <b className="cv-caption">{gameCaption(game, mine, me, other)}</b>
+      </RunHead>
+      {game && (
+        <div className={'cv-msg cv-game ' + (mine ? 'mine' : 'theirs')}>
+          <GameTicket game={game} chip={gameChip(game)} side={<Countdown game={game} />} className="ticket-chat" />
+        </div>
+      )}
+    </>
   )
 }

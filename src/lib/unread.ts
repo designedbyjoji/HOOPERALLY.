@@ -67,3 +67,23 @@ export function markThreadSeen(meId: string, threadKey: string, at: number) {
   if ((seen[threadKey] ?? 0) >= at) return
   write(meId, { ...seen, [threadKey]: at })
 }
+
+/**
+ * When the user last saw each thread (newest message time), or null on a device that has never
+ * tracked it yet (then everything counts as read).
+ */
+export function useSeen(meId: string): Seen | null {
+  const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(keyFor(meId)))
+  if (raw === null) return null
+  try {
+    return JSON.parse(raw) as Seen
+  } catch {
+    return {}
+  }
+}
+
+/** Read once, e.g. to remember where the unread messages started when a thread was opened. */
+export function seenAt(meId: string, threadKey: string): number | null {
+  const seen = read(meId)
+  return seen ? (seen[threadKey] ?? 0) : null
+}

@@ -16,7 +16,7 @@ import { Scoreboard } from './pages/Scoreboard'
 import { Clipboard } from './pages/Clipboard'
 
 /** Pages that show the bottom tab bar on phones. Tablet / desktop always show the side nav. */
-const PHONE_TABS = ['/', '/create', '/me', '/me/records']
+const PHONE_TABS = ['/', '/create', '/me', '/me/records', '/chats']
 
 function RequireAuth() {
   const { me } = useStore()

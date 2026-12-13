@@ -114,3 +114,17 @@ export const INTENSITY_EN: Record<Intensity, string> = {
 
 /** The glass chip on a game card someone could join: still recruiting, or full. */
 export const gameChip = (g: { playerIds: string[]; capacity: number }) => (g.playerIds.length >= g.capacity ? '已額滿' : '邀請中')
+
+/** "Just now" / "5m ago" / "1h ago" / "3d. ago" / "1w. ago", then the date, for chat lists. */
+export function timeAgo(at: number, now = Date.now()): string {
+  const min = Math.floor((now - at) / 60_000)
+  if (min < 1) return 'Just now'
+  if (min < 60) return `${min}m ago`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `${h}h ago`
+  const d = Math.floor(h / 24)
+  if (d < 7) return `${d}d. ago`
+  const w = Math.floor(d / 7)
+  if (w < 9) return `${w}w. ago`
+  return formatDotDate(toISODate(new Date(at)))
+}
