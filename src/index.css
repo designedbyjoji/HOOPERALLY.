@@ -1889,8 +1889,10 @@ img.svg-file { height: auto; }
     bottom: calc(max(10px, var(--safe-b) - 12px) + var(--nav-h) + 14px);
     padding: 10px 34px; font-size: 18px; white-space: nowrap;
     box-shadow: 0 8px 20px rgb(0 0 0 / .5);
+    animation: set-save-in .22s ease-out;
   }
 }
+@keyframes set-save-in { from { opacity: 0; transform: translateY(12px); } }
 
 @media (min-width: 1024px) {
   .set-head { padding-top: 22px; }

@@ -276,7 +276,8 @@ export function EditProfile() {
 
           <div className="set-foot">
             {error && <p className="form-error" role="alert">{error}</p>}
-            <button type="submit" className="set-save" disabled={saving}>{saving ? '儲存中…' : '儲存變更'}</button>
+            {/* only once something has changed */}
+            {(dirty || saving) && <button type="submit" className="set-save" disabled={saving}>{saving ? '儲存中…' : '儲存變更'}</button>}
           </div>
         </div>
 
