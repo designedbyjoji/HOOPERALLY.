@@ -14,8 +14,7 @@ import type { TacticLine, Tool } from '../lib/tactics'
  * (phones); on wide screens the court lies on its side and they are turned with it.
  */
 
-// keep in step with index.css: wide screens, and phones lying sideways
-const WIDE = '(min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px)'
+const WIDE = '(min-width: 1024px)'
 function useWide(): boolean {
   return useSyncExternalStore(
     (cb) => {
