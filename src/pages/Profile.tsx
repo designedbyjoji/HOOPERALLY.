@@ -37,7 +37,7 @@ function PlayerCard({ user, location, linkable = false, own = linkable, corner }
   return (
     <section className="me-card" aria-label={own ? '我的資料' : `${user.displayName} 的資料`}>
       <div className="me-top">
-        <Avatar user={user} size={132} />
+        <Avatar user={user} size={96} />
         <div className="me-ident">
           <h2 className="me-name">
             <span className="ellipsis">{user.displayName}</span>
@@ -99,20 +99,20 @@ export function MyProfile() {
           user={me}
           location={location.label}
           linkable
-          corner={<Link to="/me/edit" className="me-gear" aria-label="編輯個人檔案"><FigmaGear width={26} height={26} /></Link>}
+          corner={<Link to="/me/edit" className="me-gear" aria-label="編輯個人檔案"><FigmaGear width={20} height={20} /></Link>}
         />
 
         <div className="me-menu">
           <Link to="/me/courts" className="me-item">
-            <span className="me-item-icon"><FigmaCourt width={72} /></span>
+            <span className="me-item-icon"><FigmaCourt width={58} /></span>
             收藏球場
           </Link>
           <Link to="/me/playlists" className="me-item">
-            <span className="me-item-icon"><FigmaPlaylist width={58} height={58} /></span>
+            <span className="me-item-icon"><FigmaPlaylist width={44} height={44} /></span>
             球局歌單
           </Link>
           <Link to="/me/shoes" className="me-item">
-            <span className="me-item-icon"><FigmaShoe width={54} height={54} /></span>
+            <span className="me-item-icon"><FigmaShoe width={40} height={40} /></span>
             實戰球鞋櫃
           </Link>
           <button className="me-logout" onClick={onLogout}>登出</button>

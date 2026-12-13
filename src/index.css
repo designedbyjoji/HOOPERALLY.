@@ -164,7 +164,8 @@ body { background: var(--bg); }
 
 /* phone: floating glass tab bar (icons only) */
 .app-nav {
-  position: fixed; left: 8px; right: 8px; bottom: calc(10px + var(--safe-b));
+  /* sits into the home-indicator area (like iOS's own tab bar) instead of fully above it */
+  position: fixed; left: 8px; right: 8px; bottom: max(10px, calc(var(--safe-b) - 12px));
   height: var(--nav-h); padding: 6px; border-radius: 999px;
   z-index: 20;
 }
@@ -1046,7 +1047,8 @@ img.svg-file { height: auto; }
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) 48px;
   align-items: center;
-  padding: calc(var(--safe-t) + 12px) 12px 12px;
+  /* extra room under the status bar: iOS Safari blurs and tints the strip just below it */
+  padding: calc(var(--safe-t) + 24px) 12px 12px;
   background: var(--bg);
   border-bottom: 1px solid rgb(255 255 255 / .08);
   box-shadow: 0 6px 16px rgb(0 0 0 / .35);
@@ -1515,7 +1517,7 @@ img.svg-file { height: auto; }
 .cv-head {
   position: relative; z-index: 2; flex: none;
   display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; align-items: center;
-  padding: calc(var(--safe-t) + 18px) 12px 20px;
+  padding: calc(var(--safe-t) + 26px) 12px 20px;
   background: var(--bg); box-shadow: 0 8px 16px rgb(0 0 0 / .35);
 }
 .cv-back { display: grid; place-items: center; width: 48px; height: 48px; color: rgb(255 255 255 / .6); }
@@ -1570,38 +1572,39 @@ img.svg-file { height: auto; }
 
 .me-layout { display: flex; flex-direction: column; gap: 24px; margin-top: 30px; }
 .me-card { border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: 0 10px 22px rgb(0 0 0 / .4); }
-.me-top { position: relative; display: flex; align-items: center; gap: 22px; padding: 22px 20px 8px 22px; }
+.me-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 18px 16px 4px; }
 .me-top .avatar { flex: none; }
-.me-ident { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-right: 30px; }
-.me-name { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 27px; font-weight: 900; letter-spacing: .06em; line-height: 1.2; min-width: 0; }
-.me-provider { flex: none; }
-.me-handle { font-size: 15px; font-weight: 500; color: rgb(255 255 255 / .5); }
-.me-loc { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 500; color: rgb(255 255 255 / .7); }
-.me-loc svg { color: rgb(255 255 255 / .6); }
-.me-gear { position: absolute; top: 22px; right: 16px; display: grid; place-items: center; width: 40px; height: 40px; color: rgb(255 255 255 / .55); }
+.me-ident { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.me-name { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 21px; font-weight: 900; letter-spacing: .06em; line-height: 1.2; min-width: 0; }
+.me-provider { flex: none; width: 18px; height: 18px; }
+.me-handle { font-size: 12.5px; font-weight: 500; color: rgb(255 255 255 / .5); }
+.me-loc { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; font-weight: 500; color: rgb(255 255 255 / .7); white-space: nowrap; }
+.me-loc svg { flex: none; width: 10px; height: 14px; color: rgb(255 255 255 / .6); }
+/* the gear sits in its own column, level with the name (the avatar is taller, so the row is centred on it) */
+.me-gear { align-self: start; display: grid; place-items: center; width: 36px; height: 36px; margin: 14px -8px 0 0; color: rgb(255 255 255 / .55); }
 .me-gear:hover { color: #fff; }
 
-.me-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px 0 18px; }
-.me-stat { display: flex; flex-direction: column; gap: 4px; padding: 0 18px; }
+.me-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px 0 16px; }
+.me-stat { display: flex; flex-direction: column; gap: 2px; padding: 0 16px; }
 .me-stat + .me-stat { border-left: 2px solid rgb(255 255 255 / .55); }
-.me-stat span { font-size: 13px; font-weight: 700; letter-spacing: .04em; }
-.me-stat b { align-self: flex-end; font-family: var(--font-num); font-weight: 300; font-size: 46px; line-height: 1.05; letter-spacing: -.03em; }
+.me-stat span { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; }
+.me-stat b { align-self: flex-end; font-family: var(--font-num); font-weight: 300; font-size: 34px; line-height: 1.1; letter-spacing: -.02em; }
 
 .me-strip {
   display: grid; grid-template-columns: auto auto auto auto; justify-content: space-between; align-items: center; gap: 8px;
-  padding: 9px 22px; background: #fff; color: #161616;
-  font-family: var(--font-display); font-size: 13px; letter-spacing: .01em; white-space: nowrap;
+  padding: 8px 18px; background: #fff; color: #161616;
+  font-family: var(--font-display); font-size: 11.5px; letter-spacing: .01em; white-space: nowrap;
 }
 .me-int-high { color: var(--high); }
 .me-int-mid { color: #c98200; }
 .me-int-low { color: var(--low); }
 
-.me-menu { display: flex; flex-direction: column; gap: 22px; }
+.me-menu { display: flex; flex-direction: column; gap: 18px; }
 .me-item {
   position: relative; isolation: isolate;
   display: flex; align-items: center; gap: 22px;
-  height: 108px; padding: 0 24px; border-radius: 14px;
-  font-size: 23px; font-weight: 900; letter-spacing: .1em; color: #fff; text-align: left;
+  height: 76px; padding: 0 20px; border-radius: 14px;
+  font-size: 18px; font-weight: 900; letter-spacing: .1em; color: #fff; text-align: left;
   background: linear-gradient(140deg, rgb(255 255 255 / .07), rgb(255 255 255 / .02) 45%, rgb(0 0 0 / .06));
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .28), inset 0 -1px 2px rgb(0 0 0 / .25), 3px 8px 16px rgb(0 0 0 / .4);
   transition: transform .12s;
@@ -1613,12 +1616,12 @@ img.svg-file { height: auto; }
   pointer-events: none;
 }
 .me-item:active { transform: scale(.99); }
-.me-item-icon { flex: none; display: grid; place-items: center; width: 72px; color: rgb(255 255 255 / .5); }
+.me-item-icon { flex: none; display: grid; place-items: center; width: 60px; color: rgb(255 255 255 / .5); }
 .me-item-icon img { opacity: .55; }
 
 .me-logout {
-  align-self: center; margin-top: 2px; padding: 12px 64px; border-radius: 999px;
-  background: #b5403b; color: #fff; font-size: 21px; font-weight: 900; letter-spacing: .4em; text-indent: .4em;
+  align-self: center; margin-top: 2px; padding: 8px 54px; border-radius: 999px;
+  background: #b5403b; color: #fff; font-size: 16px; font-weight: 900; letter-spacing: .4em; text-indent: .4em;
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), 3px 6px 12px rgb(0 0 0 / .45);
 }
 .me-logout:active { transform: translateY(1px); }

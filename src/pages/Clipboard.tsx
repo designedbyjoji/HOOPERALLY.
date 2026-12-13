@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useUI } from '../components/ui'
+import { useLightChrome, useUI } from '../components/ui'
 import { IconBack } from '../components/Icons'
 import { DrawPad, LinesLayer, PenPill } from '../components/TacticLines'
 import type { TacticLine, Tool } from '../lib/tactics'
@@ -77,6 +77,7 @@ interface Drag {
 }
 
 export function Clipboard() {
+  useLightChrome()
   const nav = useNavigate()
   const { confirm } = useUI()
   const [{ board, open, lines }, setState] = useState(load)

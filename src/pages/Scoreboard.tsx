@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useUI } from '../components/ui'
+import { useLightChrome, useUI } from '../components/ui'
 import { IconBack } from '../components/Icons'
 
 /**
@@ -71,6 +71,7 @@ function parseClock(text: string): number | null {
 }
 
 export function Scoreboard() {
+  useLightChrome()
   const nav = useNavigate()
   const { toast, confirm } = useUI()
   const [st, setSt] = useState<Saved>(load)

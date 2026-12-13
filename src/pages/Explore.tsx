@@ -1,7 +1,9 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
+import type { UserLocation } from '../lib/store'
+import { currentPosition, mayAskForPosition } from '../lib/geo'
 import { DistrictMenu } from '../components/DistrictMenu'
 import { courtOf } from '../lib/selectors'
 import { courtPhoto } from '../lib/courtPhotos'
@@ -23,15 +25,31 @@ export function Explore() {
   const nav = useNavigate()
   const [courtId, setCourtId] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
+  // where the map centres and the list sorts from: the device's position when we may have it,
+  // otherwise (or once a district is picked below) the saved district
+  const [here, setHere] = useState<UserLocation>(location)
+  const picked = useRef(false)
+
+  useEffect(() => {
+    let live = true
+    mayAskForPosition().then((ok) => {
+      if (!ok) return
+      currentPosition().then(
+        (l) => { if (live && !picked.current) setHere(l) },
+        () => { /* refused or unavailable: stay on the saved district */ },
+      )
+    })
+    return () => { live = false }
+  }, [])
 
   const games = useMemo(
     () =>
       db.games
         .filter((g) => !isPast(g) && !g.playerIds.includes(me.id))
-        .map((g) => ({ g, d: distanceKm(location, courtOf(db, g)) }))
+        .map((g) => ({ g, d: distanceKm(here, courtOf(db, g)) }))
         .sort((a, b) => a.d - b.d || gameStart(a.g).getTime() - gameStart(b.g).getTime())
         .map(({ g }) => g),
-    [db, me.id, location],
+    [db, me.id, here],
   )
 
   return (
@@ -47,9 +65,9 @@ export function Explore() {
       </header>
 
       <div className="gmap-body">
-        <GamesMap games={games} selectedCourtId={courtId} onSelect={(id) => { setCourtId(id); if (id) setOpen(false) }} />
+        <GamesMap here={here} games={games} selectedCourtId={courtId} onSelect={(id) => { setCourtId(id); if (id) setOpen(false) }} />
         <Sheet open={open} setOpen={setOpen} title={`${me.displayName}，探索你附近的球局`}>
-          <LocationPicker />
+          <LocationPicker here={here} onChange={(l) => { picked.current = true; setHere(l) }} />
           {games.length === 0 ? (
             <p className="gmap-empty">
               附近暫時沒有球局。
@@ -120,20 +138,15 @@ function Sheet({ open, setOpen, title, children }: { open: boolean; setOpen: (v:
 }
 
 /** 準備上場 + the area the list is sorted around, with a menu of districts and GPS. */
-function LocationPicker() {
-  const { location, setLocation } = useStore()
+function LocationPicker({ here, onChange }: { here: UserLocation; onChange: (l: UserLocation) => void }) {
+  const { setLocation } = useStore()
   const { toast } = useUI()
   const [pick, setPick] = useState(false)
 
   const useGPS = () => {
-    if (!navigator.geolocation) return toast('此瀏覽器不支援定位')
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        setLocation({ label: '目前位置', lat: p.coords.latitude, lng: p.coords.longitude })
-        setPick(false)
-      },
-      () => toast('無法取得定位，請改選地區'),
-      { timeout: 8000 },
+    currentPosition().then(
+      (l) => { onChange(l); setPick(false) },
+      () => toast(navigator.geolocation ? '無法取得定位，請到瀏覽器設定允許位置存取，或改選地區' : '此瀏覽器不支援定位'),
     )
   }
 
@@ -141,10 +154,10 @@ function LocationPicker() {
     <div className="gmap-loc">
       <span className="gmap-loc-label">準備上場</span>
       <button className="gmap-loc-btn" onClick={() => setPick((v) => !v)} aria-expanded={pick}>
-        {location.label}
+        {here.label}
       </button>
       {pick && (
-        <DistrictMenu current={location.label} onGPS={useGPS} onPick={(l) => { setLocation(l); setPick(false) }} />
+        <DistrictMenu current={here.label} onGPS={useGPS} onPick={(l) => { setLocation(l); onChange(l); setPick(false) }} />
       )}
     </div>
   )

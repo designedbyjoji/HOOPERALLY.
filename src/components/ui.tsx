@@ -388,3 +388,23 @@ export function useUI(): UIApi {
   if (!u) throw new Error('useUI must be used inside <UIProvider>')
   return u
 }
+
+/**
+ * For pages with a white header: paints the page behind the status bar white while mounted, so the
+ * browser's top bar (and iOS Safari's blurred edge under it) doesn't tint the header dark red.
+ */
+export function useLightChrome() {
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    const prev = { root: root.style.background, body: document.body.style.background, theme: meta?.content }
+    root.style.background = '#fff'
+    document.body.style.background = '#fff'
+    if (meta) meta.content = '#ffffff'
+    return () => {
+      root.style.background = prev.root
+      document.body.style.background = prev.body
+      if (meta && prev.theme) meta.content = prev.theme
+    }
+  }, [])
+}

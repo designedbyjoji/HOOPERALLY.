@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { AdvancedMarker, APIProvider, APILoadingStatus, ColorScheme, Map, useApiLoadingStatus, useMap } from '@vis.gl/react-google-maps'
 import type { Court, Game } from '../types'
 import { useStore } from '../lib/store'
+import type { UserLocation } from '../lib/store'
 import { courtOf } from '../lib/selectors'
 import { gameChip } from '../lib/utils'
 import { IconLocate } from './Icons'
@@ -18,6 +19,8 @@ interface CourtPin {
 }
 
 interface Props {
+  /** the map's centre and the blue dot */
+  here: UserLocation
   games: Game[]
   selectedCourtId: string | null
   onSelect: (courtId: string | null) => void
@@ -40,8 +43,8 @@ export function GamesMap(props: Props) {
   )
 }
 
-function MapView({ games, selectedCourtId, onSelect }: Props) {
-  const { db, location } = useStore()
+function MapView({ here, games, selectedCourtId, onSelect }: Props) {
+  const { db } = useStore()
   const status = useApiLoadingStatus()
 
   const pins = useMemo<CourtPin[]>(() => {
@@ -71,14 +74,14 @@ function MapView({ games, selectedCourtId, onSelect }: Props) {
       <Map
         mapId={MAP_ID}
         colorScheme={ColorScheme.DARK}
-        defaultCenter={location}
+        defaultCenter={here}
         defaultZoom={14}
         gestureHandling="greedy"
         disableDefaultUI
         clickableIcons={false}
         onClick={() => onSelect(null)}
       >
-        <AdvancedMarker position={location} zIndex={1} title="你的位置">
+        <AdvancedMarker position={here} zIndex={1} title="你的位置">
           <span className="map-me" aria-label="你的位置" />
         </AdvancedMarker>
         {pins.map(({ court, games: gs }) => {
@@ -108,7 +111,7 @@ function MapView({ games, selectedCourtId, onSelect }: Props) {
             </div>
           </AdvancedMarker>
         )}
-        <FollowMap selected={selected?.court ?? null} />
+        <FollowMap here={here} selected={selected?.court ?? null} />
       </Map>
     </div>
   )
@@ -125,12 +128,12 @@ function BallMark() {
 }
 
 /** Recentres on the chosen location, brings a tapped court into view, and offers a button back to you. */
-function FollowMap({ selected }: { selected: Court | null }) {
+function FollowMap({ here, selected }: { here: UserLocation; selected: Court | null }) {
   const map = useMap()
-  const { location } = useStore()
+  const { lat, lng } = here
   useEffect(() => {
-    map?.panTo(location)
-  }, [map, location])
+    map?.panTo({ lat, lng })
+  }, [map, lat, lng])
   useEffect(() => {
     // leave room above the ball for the card
     if (map && selected) {
@@ -139,7 +142,7 @@ function FollowMap({ selected }: { selected: Court | null }) {
     }
   }, [map, selected])
   return (
-    <button className="map-recenter gmap-recenter" onClick={() => { map?.panTo(location); map?.setZoom(14) }} aria-label="回到我的位置">
+    <button className="map-recenter gmap-recenter" onClick={() => { map?.panTo(here); map?.setZoom(14) }} aria-label="回到我的位置">
       <IconLocate width={20} height={20} />
     </button>
   )
