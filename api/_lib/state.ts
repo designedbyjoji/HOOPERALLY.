@@ -20,11 +20,19 @@ export interface State {
   friendships: unknown[]
   messages: unknown[]
   results: unknown[]
+  /** Only the signed-in user's own playlists. */
+  playlists: unknown[]
+  /** Only the signed-in user's own saved courts. */
+  favoriteCourts: unknown[]
+  /** Only the signed-in user's own shoes (photos are served separately by /api/shoe-photo). */
+  shoes: unknown[]
+  /** Brand + model pairs players have added, most common first: suggestions when adding shoes. */
+  shoeModels: unknown[]
 }
 
 export async function loadState(me: string): Promise<State | null> {
   const sql = db()
-  const [users, courts, games, friendships, messages, results] = await sql.transaction(
+  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, shoeModels] = await sql.transaction(
     [
       sql.query(
         `select id, handle, display_name as "displayName", provider,
@@ -39,7 +47,7 @@ export async function loadState(me: string): Promise<State | null> {
          from users`,
         [me],
       ),
-      sql.query(`select id, name, address, lat, lng, indoor, hue from courts order by name`),
+      sql.query(`select id, name, address, lat, lng, indoor, hue, place_id as "placeId" from courts order by name`),
       sql.query(
         `select g.id, g.title, g.host_id as "hostId", g.court_id as "courtId", g.date,
                 g.start_time as "startTime", g.end_time as "endTime", g.intensity, g.capacity, g.fee, g.notes,
@@ -59,11 +67,35 @@ export async function loadState(me: string): Promise<State | null> {
         [me],
       ),
       sql.query(`select user_id as "userId", game_id as "gameId", result from results`),
+      sql.query(
+        `select id, service, kind, url, title, cover_url as "coverUrl", is_default as "isDefault",
+                ${MS('created_at')} as "createdAt"
+         from playlists where user_id = $1 order by is_default desc, created_at`,
+        [me],
+      ),
+      sql.query(
+        `select court_id as "courtId", is_default as "isDefault", ${MS('created_at')} as "createdAt"
+         from favorite_courts where user_id = $1 order by is_default desc, created_at`,
+        [me],
+      ),
+      sql.query(
+        `select id, brand, model, case when photo is null then null else '/api/shoe-photo?id=' || id || '&v=' || photo_v end as "photoUrl",
+                is_default as "isDefault", ${MS('created_at')} as "createdAt"
+         from shoes where user_id = $1 order by is_default desc, created_at`,
+        [me],
+      ),
+      sql.query(
+        `select min(brand) as brand, min(model) as model from shoes
+         group by lower(brand), lower(model) order by count(*) desc, min(model) limit 400`,
+      ),
     ],
     { readOnly: true },
   )
 
   if (!users.some((u) => (u as { id: string }).id === me)) return null // account no longer exists
   for (const m of messages as { gameId: string | null }[]) if (m.gameId === null) delete (m as { gameId?: string }).gameId
-  return { me, users, courts, games, friendships, messages, results }
+  for (const c of courts as { placeId: string | null }[]) if (c.placeId === null) delete (c as { placeId?: string }).placeId
+  for (const p of playlists as { coverUrl: string | null }[]) if (p.coverUrl === null) delete (p as { coverUrl?: string }).coverUrl
+  for (const s of shoes as { photoUrl: string | null }[]) if (s.photoUrl === null) delete (s as { photoUrl?: string }).photoUrl
+  return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, shoeModels }
 }

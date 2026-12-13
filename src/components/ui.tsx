@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import type { Court, Game, Intensity, User } from '../types'
 import { useStore } from '../lib/store'
 import { courtOf, userOf } from '../lib/selectors'
@@ -144,12 +144,58 @@ export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
     { to: '/create', label: '發起球局', icon: <IconBallPlus width={36} height={31} /> },
     { to: '/chats', label: '聊天室', aria: unread ? `聊天室，${unread} 則未讀` : undefined, icon: <IconWalkie width={20} height={31} />, wideOnly: true, badge: unread },
   ]
+  // One glass pill that slides to whichever item is active, instead of each item drawing its own.
+  const { pathname } = useLocation()
+  const listRef = useRef<HTMLDivElement>(null)
+  const pillRef = useRef<HTMLSpanElement>(null)
+  const placed = useRef(false)
+  const place = useCallback((animate: boolean) => {
+    const list = listRef.current
+    const pill = pillRef.current
+    if (!list || !pill) return
+    const el = list.querySelector<HTMLElement>('.nav-item.active')
+    if (!el || !el.offsetWidth) {
+      pill.style.opacity = '0'
+      placed.current = false
+      return
+    }
+    // the first placement (and resizes) jump straight there; route changes glide
+    const glide = animate && placed.current
+    if (!glide) pill.style.transition = 'none'
+    pill.style.opacity = '1'
+    pill.style.width = el.offsetWidth + 'px'
+    pill.style.height = el.offsetHeight + 'px'
+    pill.style.transform = `translate(${el.offsetLeft}px, ${el.offsetTop}px)`
+    if (!glide) {
+      void pill.offsetWidth
+      pill.style.transition = ''
+    }
+    placed.current = true
+  }, [])
+  useLayoutEffect(() => place(true), [pathname, me?.id, place])
+  // Re-place without animating only when the menu itself changes size (window resize, breakpoint).
+  // ResizeObserver also fires once right after observe(): that first call must not cut a glide short.
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    let last = ''
+    const ro = new ResizeObserver(() => {
+      const size = `${list.offsetWidth}x${list.offsetHeight}`
+      if (size === last) return
+      const first = last === ''
+      last = size
+      if (!first) place(false)
+    })
+    ro.observe(list)
+    return () => ro.disconnect()
+  }, [place])
   return (
     <nav className={'app-nav' + (hideOnPhone ? ' phone-hidden' : '')} aria-label="主選單">
       <Link to="/" className="app-nav-brand" aria-label="HOOPERALLY 首頁">
         <span className="wordmark">HOOPER.<br />RALLY.</span>
       </Link>
-      <div className="app-nav-items">
+      <div className="app-nav-items" ref={listRef}>
+        <span className="nav-pill" ref={pillRef} aria-hidden />
         {items.map((it) => (
           <NavLink key={it.to} to={it.to} end={it.end} aria-label={it.aria ?? it.label} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '') + (it.wideOnly ? ' wide-only' : '')}>
             {it.icon}

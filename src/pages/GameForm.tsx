@@ -7,7 +7,9 @@ import { dayOffset, distanceKm, formatDotDate, formatKm, gameStart, INTENSITY_EN
 import type { Court, Intensity } from '../types'
 import { Empty, PageHead, Toggle, useUI } from '../components/ui'
 import { CourtPickerMap } from '../components/CourtPickerMap'
-import { FigmaBill100, FigmaPerson, IconBill, IconCoin, IconPinSolid, IconStepArrow } from '../components/Icons'
+import { FigmaBill100, FigmaPerson, IconBill, IconCoin, IconMapsPin, IconPinSolid, IconStepArrow } from '../components/Icons'
+import { placesConfigured, usePlaceSearch } from '../lib/places'
+import type { PlaceSuggestion } from '../lib/places'
 
 const STEPS = ['基本資料', '選擇地點', '成員設定', '確認資料']
 const INTENSITIES: Intensity[] = ['high', 'mid', 'low']
@@ -120,7 +122,7 @@ export function GameForm() {
       if (f.startTime === f.endTime) return '結束時間不能與開始時間相同'
       if (gameStart(f).getTime() < Date.now() - 60_000) return '開始時間已經過了，請重新選擇'
     }
-    if (s === 1 && !court) return '請從清單或地圖選擇一個球場'
+    if (s === 1 && !court) return '請從清單、地圖或 Google 搜尋結果選擇一個地點'
     if (s === 2) {
       if (f.limit && !(f.capacity >= MIN_PLAYERS && f.capacity <= MAX_PLAYERS)) return `人數限制需在 ${MIN_PLAYERS}–${MAX_PLAYERS} 人之間`
       const fee = Number(f.fee)
@@ -244,7 +246,7 @@ export function GameForm() {
                 value={f.place}
                 selected={court}
                 onType={(v) => setF((s) => ({ ...s, place: v, courtId: courts.find((c) => c.name === v.trim())?.id ?? '' }))}
-                onPick={(c) => setF((s) => ({ ...s, place: c.name, courtId: c.id }))}
+                onPick={(id, name) => setF((s) => ({ ...s, place: name, courtId: id }))}
               />
               {court && (
                 <p className="card-hint">
@@ -474,6 +476,13 @@ function NativePicker({
   )
 }
 
+type Option = { kind: 'court'; court: Court } | { kind: 'place'; place: PlaceSuggestion }
+const optionId = (o: Option) => (o.kind === 'court' ? `court-${o.court.id}` : `place-${o.place.placeId}`)
+
+/**
+ * The location box: our courts first, then (once two characters are typed) any place on Google Maps.
+ * Picking a Google place saves it as a court, so the player can play wherever they really play.
+ */
 function CourtSearch({
   courts,
   value,
@@ -485,44 +494,74 @@ function CourtSearch({
   value: string
   selected?: Court
   onType: (v: string) => void
-  onPick: (c: Court) => void
+  onPick: (courtId: string, name: string) => void
 }) {
+  const { location, addPlace } = useStore()
+  const { toast } = useUI()
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const chosen = !!selected && selected.name === value
   const q = value.trim().toLowerCase()
-  // Once a court is chosen, show the whole list again so it is easy to switch.
-  const matches = selected && selected.name === value ? courts : courts.filter((c) => !q || c.name.toLowerCase().includes(q) || c.address.includes(q))
+  const google = usePlaceSearch(chosen ? '' : value, location)
 
-  const pick = (c: Court) => {
-    onPick(c)
+  // Once a court is chosen, show the whole list again so it is easy to switch.
+  const local = chosen ? courts : courts.filter((c) => !q || c.name.toLowerCase().includes(q) || c.address.includes(q))
+  const byPlace = new Map(courts.filter((c) => c.placeId).map((c) => [c.placeId!, c]))
+  const known = google.results.flatMap((p) => {
+    const c = byPlace.get(p.placeId)
+    return c && !local.includes(c) ? [c] : []
+  })
+  const options: Option[] = [
+    ...[...local, ...known].map((court) => ({ kind: 'court' as const, court })),
+    ...google.results.filter((p) => !byPlace.has(p.placeId)).map((place) => ({ kind: 'place' as const, place })),
+  ]
+  const firstPlace = options.findIndex((o) => o.kind === 'place')
+
+  const pick = async (o: Option) => {
     setOpen(false)
+    if (o.kind === 'court') return onPick(o.court.id, o.court.name)
+    if (busy) return
+    setBusy(true)
+    try {
+      const place = await google.take(o.place)
+      const r = await addPlace(place)
+      if (r.ok) onPick(r.value, place.name)
+      else toast(r.error)
+    } catch (e) {
+      toast((e as Error).message)
+    }
+    setBusy(false)
   }
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       setOpen(true)
-      setActive((a) => (matches.length ? (a + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length : 0))
-    } else if (e.key === 'Enter' && open && matches[active]) {
+      setActive((a) => (options.length ? (a + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length : 0))
+    } else if (e.key === 'Enter' && open && options[active]) {
       e.preventDefault()
-      pick(matches[active])
+      pick(options[active])
     } else if (e.key === 'Escape') {
       setOpen(false)
     }
   }
 
+  const searching = !chosen && placesConfigured && [...q].length >= 2
+
   return (
     <div className="combo">
       <input
         className="white-box"
-        value={value}
-        placeholder="搜尋球場"
+        value={busy ? '儲存地點中…' : value}
+        placeholder="搜尋球場或任何地點"
         aria-label="球局地點"
         role="combobox"
         aria-expanded={open}
         aria-controls="court-options"
         aria-autocomplete="list"
-        aria-activedescendant={open && matches[active] ? `court-${matches[active].id}` : undefined}
+        aria-activedescendant={open && options[active] ? optionId(options[active]) : undefined}
         autoComplete="off"
+        disabled={busy}
         onChange={(e) => {
           onType(e.target.value)
           setActive(0)
@@ -534,21 +573,33 @@ function CourtSearch({
       />
       {open && (
         <ul className="combo-list" id="court-options" role="listbox">
-          {matches.length === 0 && <li className="combo-empty">找不到這個球場</li>}
-          {matches.map((c, i) => (
+          {options.length === 0 && !searching && <li className="combo-empty">找不到這個球場{placesConfigured && [...q].length < 2 ? '，再多打一個字搜尋 Google 地圖' : ''}</li>}
+          {options.map((o, i) => (
             <li
-              key={c.id}
-              id={`court-${c.id}`}
+              key={optionId(o)}
+              id={optionId(o)}
               role="option"
-              aria-selected={c.id === selected?.id}
-              className={i === active ? 'active' : ''}
+              aria-selected={o.kind === 'court' && o.court.id === selected?.id}
+              className={(i === active ? 'active' : '') + (i === firstPlace ? ' combo-first-place' : '')}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pick(c)}
+              onClick={() => pick(o)}
             >
-              <b>{c.name}</b>
-              <span>{c.address}</span>
+              {o.kind === 'court' ? (
+                <>
+                  <b>{o.court.name}</b>
+                  <span>{o.court.address}</span>
+                </>
+              ) : (
+                <>
+                  <b className="combo-place"><IconMapsPin width={11} height={16} /> {o.place.name}</b>
+                  <span>{o.place.detail}</span>
+                </>
+              )}
             </li>
           ))}
+          {searching && google.loading && firstPlace < 0 && <li className="combo-empty" role="presentation">搜尋 Google 地圖中…</li>}
+          {searching && google.error && <li className="combo-empty" role="presentation">{google.error}</li>}
+          {searching && !google.loading && !google.error && options.length === 0 && <li className="combo-empty" role="presentation">Google 地圖上也找不到這個地點</li>}
         </ul>
       )}
     </div>

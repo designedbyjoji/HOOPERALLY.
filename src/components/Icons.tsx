@@ -57,6 +57,9 @@ export const IconSearch = (p: P) => (
 export const IconPlus = (p: P) => (
   <svg {...base(p)}><path d="M12 5v14M5 12h14" /></svg>
 )
+export const IconMore = (p: P) => (
+  <svg width={20} height={20} viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+)
 export const IconCheck = (p: P) => (
   <svg {...base(p)}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
 )
@@ -143,6 +146,22 @@ export const IconStepArrow = ({ down, ...p }: P & { down?: boolean }) => (
   <svg width={20} height={20} viewBox="0 0 20 20" aria-hidden {...p}>
     <circle cx="10" cy="10" r="10" fill="currentColor" />
     <path d={down ? 'M10 5v10M6 11l4 4 4-4' : 'M10 15V5M6 9l4-4 4 4'} fill="none" stroke="#161616" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+export const IconListSolid = (p: P) => (
+  <svg {...solid(p)}>
+    <circle cx="4" cy="6" r="1.8" /><circle cx="4" cy="12" r="1.8" /><circle cx="4" cy="18" r="1.8" />
+    <rect x="8" y="4.8" width="14" height="2.4" rx="1.2" /><rect x="8" y="10.8" width="14" height="2.4" rx="1.2" /><rect x="8" y="16.8" width="14" height="2.4" rx="1.2" />
+  </svg>
+)
+/** The four-colour map pin: "open in Google Maps". */
+export const IconMapsPin = (p: P) => (
+  <svg width={18} height={26} viewBox="0 0 18 26" aria-hidden {...p}>
+    <path d="M9 0a9 9 0 0 0-6.9 14.8L9 7.6V0z" fill="#4285F4" />
+    <path d="M9 0v7.6l6.9 7.2A9 9 0 0 0 9 0z" fill="#EA4335" />
+    <path d="M2.1 14.8C4.6 17.9 7.6 20.6 9 26V7.6z" fill="#34A853" />
+    <path d="M15.9 14.8 9 7.6V26c1.4-5.4 4.4-8.1 6.9-11.2z" fill="#FBBC04" />
+    <circle cx="9" cy="9" r="3.3" fill="#fff" />
   </svg>
 )
 export const IconMusic = (p: P) => (

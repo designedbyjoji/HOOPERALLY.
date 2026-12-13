@@ -9,6 +9,7 @@ import type { ReactNode } from 'react'
 import type { DB, Game, Gender, Intensity, Message, Position, Result, User } from '../types'
 import { providerSignOut } from './auth'
 import { ALL_DISTRICTS } from './districts'
+import type { PlaceDetails } from './places'
 
 const LOCATION_KEY = 'hooperally.location'
 
@@ -49,7 +50,7 @@ export type GameInput = Omit<Game, 'id' | 'hostId' | 'playerIds' | 'createdAt'>
 
 export type Ok<T = undefined> = { ok: true; value: T } | { ok: false; error: string }
 
-const EMPTY_DB: DB = { users: [], courts: [], games: [], friendships: [], messages: [], results: [] }
+const EMPTY_DB: DB = { users: [], courts: [], games: [], friendships: [], messages: [], results: [], playlists: [], favoriteCourts: [], shoes: [], shoeModels: [] }
 
 /** How often to pull fresh data (new players, messages…) while the page is visible. */
 const POLL_MS = 5000
@@ -81,6 +82,27 @@ interface Store {
   acceptFriend: (fromId: string) => Promise<Ok>
   removeFriend: (otherId: string) => Promise<Ok>
   sendMessage: (toId: string, msg: Pick<Message, 'kind' | 'text' | 'gameId'>) => Promise<Ok>
+  /** Import a Spotify / Apple Music / YouTube Music playlist or album from its link. Resolves to the new playlist's id. */
+  addPlaylist: (url: string) => Promise<Ok<string>>
+  setDefaultPlaylist: (id: string) => Promise<Ok>
+  removePlaylist: (id: string) => Promise<Ok>
+  /** Save a Google Maps place as a court (or find the one already saved). Resolves to its court id. */
+  addPlace: (place: PlaceDetails) => Promise<Ok<string>>
+  addFavoriteCourt: (courtId: string) => Promise<Ok>
+  setDefaultFavoriteCourt: (courtId: string) => Promise<Ok>
+  removeFavoriteCourt: (courtId: string) => Promise<Ok>
+  /** Add a pair to 實戰球鞋櫃. photo is a JPEG data URL. Resolves to the new shoe's id. */
+  addShoe: (shoe: ShoeInput) => Promise<Ok<string>>
+  /** photo: a new data URL, null to remove it, or left out to keep it. */
+  updateShoe: (id: string, shoe: { brand: string; model: string; photo?: string | null }) => Promise<Ok>
+  setDefaultShoe: (id: string) => Promise<Ok>
+  removeShoe: (id: string) => Promise<Ok>
+}
+
+export interface ShoeInput {
+  brand: string
+  model: string
+  photo?: string
 }
 
 interface ServerState extends DB {
@@ -216,6 +238,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     acceptFriend: (fromId) => act('acceptFriend', { fromId }),
     removeFriend: (otherId) => act('removeFriend', { otherId }),
     sendMessage: (toId, msg) => act('sendMessage', { toId, ...msg }),
+    addPlaylist: (url) => act<string>('addPlaylist', { url }),
+    setDefaultPlaylist: (id) => act('setDefaultPlaylist', { id }),
+    removePlaylist: (id) => act('removePlaylist', { id }),
+    addPlace: (place) => act<string>('addPlace', { ...place }),
+    addFavoriteCourt: (courtId) => act('addFavoriteCourt', { courtId }),
+    setDefaultFavoriteCourt: (courtId) => act('setDefaultFavoriteCourt', { courtId }),
+    removeFavoriteCourt: (courtId) => act('removeFavoriteCourt', { courtId }),
+    addShoe: (shoe) => act<string>('addShoe', { ...shoe }),
+    updateShoe: (id, shoe) => act('updateShoe', { id, ...shoe }),
+    setDefaultShoe: (id) => act('setDefaultShoe', { id }),
+    removeShoe: (id) => act('removeShoe', { id }),
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

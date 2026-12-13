@@ -35,6 +35,8 @@ export interface Court {
   lng: number
   indoor: boolean
   hue: number
+  /** Set for courts a player added from Google Maps. */
+  placeId?: string
 }
 
 export interface Game {
@@ -82,6 +84,48 @@ export interface GameResult {
   result: Result
 }
 
+export type MusicService = 'spotify' | 'apple' | 'youtube'
+
+/** 球局歌單: a playlist or album the signed-in user imported by pasting its link. */
+export interface Playlist {
+  id: string
+  service: MusicService
+  kind: 'playlist' | 'album'
+  /** Link to open it in the service. */
+  url: string
+  title: string
+  coverUrl?: string
+  isDefault: boolean
+  createdAt: number
+}
+
+/** 收藏球場: a court the signed-in user saved. */
+export interface FavoriteCourt {
+  courtId: string
+  isDefault: boolean
+  createdAt: number
+}
+
+/** 實戰球鞋櫃: a pair of shoes the signed-in user plays in. */
+export interface Shoe {
+  id: string
+  /** As the player picked or typed it, e.g. "Nike". */
+  brand: string
+  /** The model / colourway name, e.g. "Book 2 EP". */
+  model: string
+  /** The player's own photo of the pair, served by /api/shoe-photo. */
+  photoUrl?: string
+  /** The 主戰球鞋, shown first. */
+  isDefault: boolean
+  createdAt: number
+}
+
+/** A brand + model some player has already added: suggestions when adding shoes. */
+export interface ShoeModel {
+  brand: string
+  model: string
+}
+
 export interface DB {
   users: User[]
   courts: Court[]
@@ -89,4 +133,12 @@ export interface DB {
   friendships: Friendship[]
   messages: Message[]
   results: GameResult[]
+  /** Only the signed-in user's own. */
+  playlists: Playlist[]
+  /** Only the signed-in user's own, the default first. */
+  favoriteCourts: FavoriteCourt[]
+  /** Only the signed-in user's own, the default first. */
+  shoes: Shoe[]
+  /** Models players have added, most common first. */
+  shoeModels: ShoeModel[]
 }

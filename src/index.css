@@ -169,7 +169,13 @@ body { background: var(--bg); }
   z-index: 20;
 }
 .app-nav-brand { display: none; }
-.app-nav-items { display: flex; align-items: center; height: 100%; }
+.app-nav-items { display: flex; align-items: center; height: 100%; position: relative; }
+/* the active item's glass pill: one element that glides between items (sized and moved from AppNav) */
+.nav-pill {
+  position: absolute; top: 0; left: 0; width: 0; height: 0; opacity: 0;
+  border-radius: 999px; pointer-events: none;
+  transition: transform .45s cubic-bezier(.3, 1.25, .45, 1), width .45s cubic-bezier(.3, 1.25, .45, 1), height .45s cubic-bezier(.3, 1.25, .45, 1), opacity .2s;
+}
 .nav-item {
   flex: 1; height: 100%; display: flex; align-items: center; justify-content: center;
   border-radius: 999px; color: #fff; position: relative;
@@ -190,6 +196,7 @@ body { background: var(--bg); }
   .app-nav-brand .wordmark { font-size: 9px; line-height: 1.9; text-align: center; }
   .app-nav-items { flex-direction: column; gap: 8px; height: auto; width: 100%; flex: 1; }
   .nav-item { flex: none; width: 100%; height: 64px; border-radius: 20px; }
+  .nav-pill { border-radius: 20px; }
   .nav-me { margin-top: auto; }
 }
 
@@ -551,8 +558,8 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 /* ---------- glass ---------- */
 
 /* (each of these sets its own position: the rim below is absolutely placed inside it) */
-.nav-item.active, .glass-circle, .glass-chip, .glass-search { position: relative; }
-.app-nav, .nav-item.active, .glass-circle, .glass-chip, .glass-search {
+.glass-circle, .glass-chip, .glass-search, .view-switch, .fc-add-glass { position: relative; } /* .nav-pill, .view-switch-pill are absolute */
+.app-nav, .nav-pill, .glass-circle, .glass-chip, .glass-search, .view-switch, .view-switch-pill, .fc-add-glass {
   isolation: isolate;
   background: linear-gradient(140deg, rgb(255 255 255 / .13), rgb(255 255 255 / .03) 40%, rgb(0 0 0 / .08) 72%, rgb(255 255 255 / .05));
   -webkit-backdrop-filter: blur(18px) saturate(160%);
@@ -563,7 +570,8 @@ a.stat-tile:hover { border-color: #4a4a4a; }
     0 10px 24px rgb(0 0 0 / .35);
 }
 /* the bright rim: light on the top-left edge, fading out, a little back on the bottom-right */
-.app-nav::before, .nav-item.active::before, .glass-circle::before, .glass-chip::before, .glass-search::before {
+.app-nav::before, .nav-pill::before, .glass-circle::before, .glass-chip::before, .glass-search::before,
+.view-switch::before, .view-switch-pill::before, .fc-add-glass::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -577,7 +585,7 @@ a.stat-tile:hover { border-color: #4a4a4a; }
   pointer-events: none;
 }
 .app-nav { background-color: rgb(100 25 25 / .55); }
-.nav-item.active { background-color: rgb(100 25 25 / .5); box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), 4px 6px 14px rgb(0 0 0 / .4); }
+.nav-pill { background-color: rgb(100 25 25 / .5); box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), 4px 6px 14px rgb(0 0 0 / .4); }
 @media (hover: hover) { .nav-item:not(.active):hover { background: rgb(255 255 255 / .06); } }
 
 /* ---------- page frame ---------- */
@@ -693,36 +701,39 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 .quick-label { font-size: 13.5px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
 
 .music-card {
-  display: flex; flex-direction: column; gap: 10px;
-  padding: 10px 8px 14px;
+  display: flex; flex-direction: column;
+  padding: 26px 22px 20px;
   background: var(--surface);
-  border-radius: 24px;
+  border-radius: 28px;
   box-shadow: 0 10px 22px rgb(0 0 0 / .35);
 }
-.playlist {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  grid-template-areas: 'cover text' 'cover btn';
-  column-gap: 8px;
-  row-gap: 4px;
-  padding: 10px;
-  border-radius: 18px;
-  border: 1px solid rgb(255 255 255 / .22);
+.mc-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px; align-items: start; }
+.mc-cover { width: 100%; aspect-ratio: 1; border-radius: 4px; object-fit: cover; box-shadow: 0 6px 14px rgb(0 0 0 / .4); }
+.mc-cover-empty { display: grid; place-items: center; background: linear-gradient(140deg, #3b3b3b, #1f1f1f); color: #bdbdbd; }
+.mc-info { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; padding-top: 4px; }
+.mc-title {
+  font-size: 28px; font-weight: 900; line-height: 1.2; letter-spacing: .02em; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
-.playlist-cover { grid-area: cover; width: 58px; height: 58px; border-radius: 3px; object-fit: cover; }
-.playlist-cover-empty { display: grid; place-items: center; background: linear-gradient(140deg, #3b3b3b, #1f1f1f); color: #bdbdbd; }
-.playlist-text { grid-area: text; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.playlist-text b { font-size: 17px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.playlist-text span { font-size: 9.5px; font-weight: 500; }
+.mc-sub { font-size: 13px; font-weight: 700; letter-spacing: .04em; }
+.spotify-btn.mc-btn { margin-top: 10px; height: 30px; padding: 0 14px; font-size: 13px; }
+.mc-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 56px; }
+.mc-tagline { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 15px; line-height: 1.75; letter-spacing: .02em; color: #fff; }
+.mc-foot .more-btn { margin: 0; flex: none; }
 .spotify-btn {
   grid-area: btn; justify-self: end; align-self: end;
-  display: inline-flex; align-items: center; gap: 6px;
+  flex: none; display: inline-flex; align-items: center; gap: 6px;
   height: 22px; padding: 0 10px; border-radius: 999px;
   background: #5fd27a; color: #161616;
   font-size: 11px; font-weight: 600; letter-spacing: .04em;
 }
 .spotify-btn:hover { background: #74dc8b; }
-.more-btn { align-self: flex-end; margin: 18px 10px 0; padding: 3px 10px; border-radius: 999px; background: #fff; color: #161616; font-size: 11px; font-weight: 700; }
+/* the 「在 … 打開」 button takes the service's colour */
+.spotify-btn.svc-apple { background: #fa2d48; color: #fff; }
+.spotify-btn.svc-apple:hover { background: #ff4a62; }
+.spotify-btn.svc-youtube { background: #ff0033; color: #fff; }
+.spotify-btn.svc-youtube:hover { background: #ff3358; }
+.more-btn { align-self: flex-end; margin: 14px 0 0; padding: 3px 10px; border-radius: 999px; background: #fff; color: #161616; font-size: 11px; font-weight: 700; }
 
 /* ---------- create game ---------- */
 
@@ -821,6 +832,9 @@ input.white-box:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .combo-list li.active, .combo-list li:hover { background: #f3ede3; }
 .combo-list li[aria-selected='true'] b::after { content: ' ✓'; color: var(--high); }
 .combo-empty { color: #888; font-size: 13px; cursor: default !important; }
+.combo-list li.combo-first-place { border-top: 1px solid #e6e0d6; }
+.combo-list li.combo-first-place::before { content: 'Google 地圖上的地點'; margin-bottom: 4px; font-size: 11px; color: #999; letter-spacing: .06em; }
+.combo-place { display: inline-flex; align-items: center; gap: 5px; }
 
 .pick-map {
   position: relative; height: 254px; overflow: hidden;
@@ -981,7 +995,15 @@ img.svg-file { height: auto; }
 
 @media (min-width: 1024px) {
   /* Home: main column + music */
-  .home-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 0 48px; align-items: start; }
+  .home-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(360px, 1fr); gap: 0 clamp(48px, 6vw, 104px); align-items: start; }
+  .music-card { padding: 34px 32px 26px; border-radius: 34px; }
+  .mc-top { gap: 32px; }
+  .mc-title { font-size: clamp(32px, 2.8vw, 46px); }
+  .mc-sub { font-size: 17px; }
+  .spotify-btn.mc-btn { margin-top: 26px; height: 40px; padding: 0 20px; font-size: 17px; }
+  .mc-foot { margin-top: clamp(64px, 8vw, 130px); }
+  .mc-tagline { font-size: clamp(16px, 1.4vw, 21px); }
+  .more-btn { padding: 8px 16px; font-size: 16px; }
   .home-aside .home-title { margin-top: 28px; margin-bottom: 18px; }
   .quick-actions { gap: 16px; }
   .glass-circle { width: 84px; }
@@ -1606,6 +1628,141 @@ img.svg-file { height: auto; }
   .me-menu { gap: 20px; }
 }
 
+/* ---------- 球局歌單 (GAME PLAYLISTS) ---------- */
+
+.pl-body { display: flex; flex-direction: column; gap: 22px; padding-top: 30px; max-width: 640px; margin: 0 auto; }
+.pl-list { display: flex; flex-direction: column; gap: 22px; }
+.pl-rule { width: calc(100% - 32px); margin: 8px auto; border: 0; border-top: 2px solid rgb(255 255 255 / .9); }
+/* On phones the rule separates the default from the others, so it's only needed when there are others. */
+.pl-rule.wide-rule { display: none; }
+/* On phones the divider already says it; the label is for the two-column layout. */
+.pl-others-label { display: none; }
+
+.pl-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  grid-template-areas: 'cover text' 'cover btn';
+  column-gap: 14px; row-gap: 6px;
+  padding: 20px 18px 16px 20px;
+  border-radius: 24px;
+  background: var(--surface);
+  border: 1px solid rgb(255 255 255 / .22);
+  box-shadow: 0 10px 22px rgb(0 0 0 / .35);
+}
+.pl-cover { grid-area: cover; width: 110px; height: 110px; border-radius: 4px; object-fit: cover; }
+.pl-cover-empty { display: grid; place-items: center; background: linear-gradient(140deg, #3b3b3b, #1f1f1f); color: #bdbdbd; }
+.pl-text { grid-area: text; display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-right: 26px; }
+.pl-text b { font-size: 24px; font-weight: 900; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.pl-text span { font-size: 13px; font-weight: 700; }
+.pl-more { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: rgb(255 255 255 / .6); }
+.pl-more:hover { background: rgb(255 255 255 / .08); color: #fff; }
+.pl-open { height: 30px; padding: 0 14px; font-size: 13.5px; }
+
+.pl-card.big { grid-template-columns: 188px minmax(0, 1fr); column-gap: 28px; padding: 38px 28px 34px 24px; }
+.pl-card.big .pl-cover { width: 188px; height: 188px; }
+.pl-card.big .pl-text { gap: 16px; padding-top: 12px; }
+.pl-card.big .pl-text b { font-size: 40px; }
+.pl-card.big .pl-text span { font-size: 18px; }
+@media (max-width: 420px) {
+  .pl-card { grid-template-columns: 90px minmax(0, 1fr); padding: 16px 14px 14px 16px; }
+  .pl-cover { width: 90px; height: 90px; }
+  .pl-text b { font-size: 20px; }
+  .pl-card.big { grid-template-columns: 130px minmax(0, 1fr); column-gap: 18px; padding: 26px 18px 22px 18px; }
+  .pl-card.big .pl-cover { width: 130px; height: 130px; }
+  .pl-card.big .pl-text { gap: 10px; padding-top: 4px; }
+  .pl-card.big .pl-text b { font-size: 28px; }
+  .pl-card.big .pl-text span { font-size: 15px; }
+}
+
+.pl-add {
+  display: flex; align-items: center; justify-content: space-between;
+  height: 134px; padding: 0 30px 0 28px; border-radius: 24px;
+  background: var(--surface); border: 1px solid rgb(255 255 255 / .22);
+  box-shadow: 0 10px 22px rgb(0 0 0 / .35);
+  font-size: 26px; font-weight: 900; letter-spacing: .06em; color: #fff;
+}
+.pl-add:active { transform: scale(.99); }
+
+@media (min-width: 1024px) {
+  /* Desktop: default + 新增歌單 on the left, the rest in a column on the right. */
+  .pl-body {
+    display: grid; max-width: 1240px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'main others' 'rule others' 'add others' '. others';
+    grid-template-rows: auto auto auto 1fr;
+    gap: 0 48px; align-items: start; padding-top: 40px;
+  }
+  .pl-main { grid-area: main; }
+  .pl-rule, .pl-rule.wide-rule { display: block; grid-area: rule; width: 100%; margin: 38px 0; }
+  .pl-add { grid-area: add; height: 120px; }
+  .pl-others { grid-area: others; }
+  .pl-others-label { display: block; }
+  .pl-empty { padding-top: 10px; }
+  .pl-empty + .pl-add { margin-top: 30px; }
+  .pl-card.big { grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); }
+  .pl-card.big .pl-cover { width: 100%; height: auto; aspect-ratio: 1; }
+  .pl-card.big .pl-text b { font-size: clamp(32px, 2.8vw, 44px); }
+  .pl-card .pl-cover { width: 100px; height: 100px; }
+  .pl-card { grid-template-columns: 100px minmax(0, 1fr); }
+}
+.pl-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 30px 20px 6px; text-align: center; color: rgb(255 255 255 / .6); font-size: 14.5px; line-height: 1.7; }
+.pl-hint { line-height: 1.6; }
+.pl-input { display: flex; align-items: center; gap: 8px; }
+.pl-input input { flex: 1; min-width: 0; }
+.pl-error { margin: -4px 0 0; color: #ff8f86; font-size: 13.5px; }
+.pl-danger { color: #ff8f86; }
+
+/* ---------- 實戰球鞋櫃 (SHOE CABINET): same layout as 球局歌單, cards with the player's shoe photo ---------- */
+.sh-card {
+  position: relative;
+  display: grid; grid-template-columns: 148px minmax(0, 1fr); align-items: center;
+  column-gap: 20px; padding: 18px 44px 18px 18px;
+  border-radius: 24px; background: var(--surface);
+  border: 1px solid rgb(255 255 255 / .22); box-shadow: 0 10px 22px rgb(0 0 0 / .35);
+}
+.sh-photo { width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; object-fit: cover; background: #1b1b1b; }
+.sh-photo-empty { display: grid; place-items: center; background: linear-gradient(140deg, #3b3b3b, #1f1f1f); color: #8d8d8d; }
+.sh-text { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sh-text b { font-size: 30px; font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sh-text span { font-size: 15px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.sh-card.big { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 22px; padding: 28px 44px 28px 22px; }
+.sh-card.big .sh-text { gap: 16px; }
+.sh-card.big .sh-text b { font-size: 40px; }
+.sh-card.big .sh-text span { font-size: 18px; }
+@media (max-width: 420px) {
+  .sh-card { grid-template-columns: 112px minmax(0, 1fr); column-gap: 14px; padding: 14px 40px 14px 14px; }
+  .sh-text b { font-size: 24px; }
+  .sh-text span { font-size: 13px; }
+  .sh-card.big { grid-template-columns: 140px minmax(0, 1fr); padding: 22px 40px 22px 16px; }
+  .sh-card.big .sh-text b { font-size: 30px; }
+  .sh-card.big .sh-text span { font-size: 15px; }
+}
+@media (min-width: 1024px) {
+  /* The 主戰球鞋 stacks photo over name in the wide left column. */
+  .sh-card.big { grid-template-columns: 1fr; row-gap: 22px; padding: 26px; }
+  .sh-card.big .sh-text b { font-size: clamp(32px, 2.8vw, 44px); }
+}
+
+.sh-sheet { max-height: calc(100dvh - 40px); overflow-y: auto; }
+.sh-pick { display: flex; flex-direction: column; gap: 10px; }
+.sh-pick-box {
+  width: 100%; aspect-ratio: 4 / 3; max-height: 240px; border-radius: 16px; overflow: hidden;
+  background: var(--surface-2); border: 1.5px dashed rgb(255 255 255 / .25);
+}
+.sh-pick-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sh-pick-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; height: 100%; color: var(--muted); font-size: 14px; }
+.sh-pick-actions { display: flex; gap: 8px; justify-content: center; }
+.sh-field { border: 0; padding: 0; margin: 0; min-width: 0; }
+.sh-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sh-chip {
+  padding: 8px 14px; border-radius: 999px; background: var(--surface-2); border: 1.5px solid transparent;
+  color: var(--text); font-size: 14px; font-weight: 700;
+}
+.sh-chip:hover { background: #353535; }
+.sh-chip.on { background: var(--accent); color: var(--on-accent); }
+.sh-suggest .sh-chip { font-weight: 600; font-size: 13.5px; padding: 6px 12px; border-color: rgb(255 255 255 / .14); background: transparent; }
+
 /* ---------- 基本資料 (HOOPER PROFILE settings) ---------- */
 
 .set-head { position: sticky; top: 0; z-index: 10; }
@@ -1718,3 +1875,124 @@ img.svg-file { height: auto; }
 .up-btn.solid { background: #fff; color: #161616; }
 .up-btn:disabled { opacity: .55; }
 .up-wide { grid-column: 1 / -1; background: rgb(255 255 255 / .08); border-color: transparent; }
+
+/* ---------- 收藏球場 (HOOP COURT) ---------- */
+
+/* list / map switch: a glass pill; the lit segment is a second glass pill that slides */
+.view-switch {
+  display: inline-grid; grid-template-columns: 1fr 1fr; flex: none;
+  padding: 4px; border-radius: 999px;
+  background-color: rgb(60 14 14 / .35);
+}
+.view-switch button {
+  position: relative; z-index: 1;
+  display: grid; place-items: center; width: 64px; height: 36px; border-radius: 999px;
+  color: rgb(255 255 255 / .75); transition: color .2s;
+}
+.view-switch button[aria-pressed='true'] { color: #fff; }
+.view-switch button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.view-switch-pill {
+  position: absolute; top: 4px; left: 4px; width: 64px; height: 36px; border-radius: 999px;
+  background-color: rgb(100 25 25 / .55);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), 3px 5px 12px rgb(0 0 0 / .45);
+  transition: transform .32s cubic-bezier(.2, .8, .2, 1);
+}
+.view-switch-pill.right { transform: translateX(100%); }
+@media (prefers-reduced-motion: reduce) { .view-switch-pill { transition: none; } }
+
+/* the switch sits in the header, opposite the back button */
+.fc-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.fc-head .gmap-back { justify-self: start; }
+.fc-head .view-switch { justify-self: end; }
+@media (max-width: 480px) {
+  .fc-head .view-switch button, .fc-head .view-switch-pill { width: 46px; height: 32px; }
+  .fc-head .view-switch svg { width: 19px; height: 19px; }
+}
+
+.fc-card {
+  position: relative;
+  display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; column-gap: 20px;
+  padding: 24px 18px 24px 20px; border-radius: 24px;
+  background: var(--surface); border: 1px solid rgb(255 255 255 / .22);
+  box-shadow: 0 10px 22px rgb(0 0 0 / .35);
+}
+.fc-photo { width: 150px; height: 94px !important; border-radius: 4px; object-fit: cover; }
+.fc-photo .court-tag { display: none; }
+.fc-mapimg { position: relative; display: block; overflow: hidden; background: #1f1f1f; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); }
+.fc-mapimg img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* the court: a small dark-red ball like the map markers, on the centre of the picture */
+.fc-mapimg-pin {
+  position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
+  background: radial-gradient(circle at 32% 26%, #b84040, #7a1f1f 60%, #4a1010);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 7px rgb(181 64 59 / .3), 0 3px 8px rgb(0 0 0 / .6);
+}
+.fc-card.big .fc-mapimg-pin { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
+.fc-text { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-right: 22px; }
+.fc-text h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 24px; font-weight: 900; line-height: 1.25; }
+.fc-text h3 > span { min-width: 0; overflow-wrap: anywhere; }
+.fc-text > span { font-size: 15px; font-weight: 700; }
+.fc-maps { flex: none; display: grid; place-items: center; min-width: 32px; min-height: 36px; margin: -6px -4px; border-radius: 8px; }
+.fc-maps:hover { background: rgb(255 255 255 / .08); }
+
+.fc-card.big { grid-template-columns: 188px minmax(0, 1fr); column-gap: 26px; padding: 34px 24px 40px 22px; }
+.fc-card.big .fc-photo { width: 188px; height: 188px !important; }
+.fc-card.big .fc-text { gap: 22px; padding-bottom: 32px; }
+.fc-card.big .fc-text h3 { font-size: 30px; }
+.fc-card.big .fc-text > span { font-size: 17px; }
+@media (max-width: 420px) {
+  .fc-card { grid-template-columns: 112px minmax(0, 1fr); column-gap: 14px; padding: 18px 12px 18px 14px; }
+  .fc-photo { width: 112px; height: 70px !important; }
+  .fc-text { gap: 8px; }
+  .fc-text h3 { font-size: 19px; }
+  .fc-text > span { font-size: 13px; }
+  .fc-card.big { grid-template-columns: 100px minmax(0, 1fr); column-gap: 14px; padding: 22px 12px 22px 14px; }
+  .fc-card.big .fc-photo { width: 100px; height: 100px !important; }
+  .fc-card.big .fc-text { gap: 12px; padding-bottom: 14px; }
+  .fc-card.big .fc-text h3 { font-size: 21px; }
+  .fc-card.big .fc-text > span { font-size: 14px; }
+}
+.fc-add { height: 116px; }
+@media (min-width: 1024px) {
+  /* 常去球場 gets the wider column so its name stays on one line */
+  .fc-body { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+  .fc-card.big { grid-template-columns: 200px minmax(0, 1fr); }
+  .fc-card.big .fc-photo { width: 200px; height: 200px !important; }
+  .fc-card.big .fc-text h3 { font-size: clamp(26px, 2.3vw, 32px); white-space: nowrap; }
+  .fc-card.big .fc-text h3 > span { overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* map view: the switch and 新增球場 float over the map as glass */
+.fc-map-page .gmap-body { isolation: isolate; }
+.fc-add-glass {
+  position: absolute; top: 16px; left: 16px; z-index: 4;
+  display: flex; align-items: center; gap: 28px;
+  height: 52px; padding: 0 16px 0 18px; border-radius: 16px;
+  background-color: rgb(20 20 20 / .3);
+  font-size: 15px; font-weight: 700; letter-spacing: .06em; color: #fff;
+}
+.fc-add-glass:active { transform: scale(.98); }
+
+.fc-pin { width: 60px; height: 60px; }
+.fc-pin img { width: 40px; opacity: 1; }
+.fc-pop {
+  display: flex; align-items: center; gap: 14px;
+  width: 240px; margin-bottom: 46px; padding: 16px 12px 16px 18px; border-radius: 14px;
+  background: var(--surface); cursor: default;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .18), 0 0 0 1px rgb(255 255 255 / .1), 0 12px 26px rgb(0 0 0 / .55);
+}
+.fc-pop-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.fc-pop-text b { font-size: 18px; font-weight: 900; }
+.fc-pop-text span { font-size: 11.5px; color: rgb(255 255 255 / .8); }
+.fc-pop .fc-maps { margin: 0; }
+
+/* add sheet */
+.fc-sheet { max-height: min(78dvh, 640px); }
+.fc-search {
+  display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 46px; border-radius: 12px;
+  background: var(--surface-2); color: rgb(255 255 255 / .55);
+}
+.fc-search input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; padding: 0; color: #fff; font: inherit; outline: none; }
+.fc-pick-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.fc-pick-empty { padding: 18px 0; text-align: center; }
+.fc-pick-head { margin: 10px 2px 0; font-size: 12.5px; font-weight: 500; letter-spacing: .06em; color: rgb(255 255 255 / .55); }
+.fc-place b { display: inline-flex; align-items: center; gap: 6px; }

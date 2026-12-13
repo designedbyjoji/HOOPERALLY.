@@ -87,6 +87,73 @@ create table if not exists results (
   primary key (user_id, game_id)
 );
 
+-- 球局歌單: playlists / albums a user imported by pasting a Spotify, Apple Music or YouTube Music link.
+-- Title and cover are read from the service (oEmbed or page meta tags) when the link is added.
+create table if not exists playlists (
+  id          text primary key,
+  user_id     text not null references users (id) on delete cascade,
+  service     text not null,
+  kind        text not null check (kind in ('playlist', 'album')),
+  external_id text not null,
+  url         text not null,
+  title       text not null,
+  cover_url   text,
+  is_default  boolean not null default false,
+  created_at  timestamptz not null default now()
+);
+-- Upgrade from the first, Spotify-only version (spotify_id, no service / url).
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_name = 'playlists' and column_name = 'spotify_id') then
+    alter table playlists rename column spotify_id to external_id;
+  end if;
+end $$;
+alter table playlists add column if not exists service text not null default 'spotify';
+alter table playlists alter column service drop default;
+alter table playlists add column if not exists url text;
+update playlists set url = 'https://open.spotify.com/' || kind || '/' || external_id where url is null and service = 'spotify';
+alter table playlists alter column url set not null;
+alter table playlists drop constraint if exists playlists_user_id_kind_spotify_id_key;
+alter table playlists drop constraint if exists playlists_service_check;
+alter table playlists add constraint playlists_service_check check (service in ('spotify', 'apple', 'youtube'));
+create unique index if not exists playlists_user_item on playlists (user_id, service, external_id);
+create index if not exists playlists_user on playlists (user_id, created_at);
+-- at most one default per user
+create unique index if not exists playlists_one_default on playlists (user_id) where is_default;
+
+-- Courts players added themselves from Google Maps: the Google place id (one court per place) and who added it.
+alter table courts add column if not exists place_id text;
+alter table courts add column if not exists created_by text references users (id) on delete set null;
+alter table courts add column if not exists created_at timestamptz not null default now();
+create unique index if not exists courts_place_id on courts (place_id);
+
+-- 收藏球場: courts a user saved. One of them can be the default (shown first).
+create table if not exists favorite_courts (
+  user_id    text not null references users (id) on delete cascade,
+  court_id   text not null references courts (id) on delete cascade,
+  is_default boolean not null default false,
+  created_at timestamptz not null default now(),
+  primary key (user_id, court_id)
+);
+create index if not exists favorite_courts_user on favorite_courts (user_id, created_at);
+-- at most one default per user
+create unique index if not exists favorite_courts_one_default on favorite_courts (user_id) where is_default;
+
+-- 實戰球鞋櫃: shoes a user plays in. Brand and model are free text (picked from suggestions or typed);
+-- the photo is the player's own, a small JPEG data URL served by /api/shoe-photo (photo_v busts the cache).
+create table if not exists shoes (
+  id         text primary key,
+  user_id    text not null references users (id) on delete cascade,
+  brand      text not null,
+  model      text not null,
+  photo      text,
+  photo_v    text,
+  is_default boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists shoes_user on shoes (user_id, created_at);
+-- at most one default per user
+create unique index if not exists shoes_one_default on shoes (user_id) where is_default;
+
 -- Courts (Taipei). Update with: insert … on conflict (id) do update.
 insert into courts (id, name, address, lat, lng, indoor, hue) values
   ('c-daan', '大安運動中心', '台北市大安區辛亥路三段55號', 25.0207, 121.5456, true, 18),

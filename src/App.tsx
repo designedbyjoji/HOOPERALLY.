@@ -14,9 +14,12 @@ import { Records } from './pages/Records'
 import { Chat, ChatList } from './pages/Chat'
 import { Scoreboard } from './pages/Scoreboard'
 import { Clipboard } from './pages/Clipboard'
+import { Playlists } from './pages/Playlists'
+import { FavoriteCourts } from './pages/FavoriteCourts'
+import { ShoeCabinet } from './pages/ShoeCabinet'
 
 /** Pages that show the bottom tab bar on phones. Tablet / desktop always show the side nav. */
-const PHONE_TABS = ['/', '/create', '/me', '/me/records', '/chats', '/me/edit']
+const PHONE_TABS = ['/', '/create', '/me', '/me/records', '/me/courts', '/me/shoes', '/chats', '/me/edit']
 
 function RequireAuth() {
   const { me } = useStore()
@@ -99,6 +102,9 @@ function Root() {
             <Route path="/me/edit" element={<EditProfile />} />
             <Route path="/me/friends" element={<Friends />} />
             <Route path="/me/records" element={<Records />} />
+            <Route path="/me/playlists" element={<Playlists />} />
+            <Route path="/me/courts" element={<FavoriteCourts />} />
+            <Route path="/me/shoes" element={<ShoeCabinet />} />
             <Route path="/user/:id" element={<UserProfile />} />
             <Route path="/chats" element={<ChatList />} />
             <Route path="/scoreboard" element={<Scoreboard />} />

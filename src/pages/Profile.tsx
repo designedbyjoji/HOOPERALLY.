@@ -71,7 +71,7 @@ export function MyProfile() {
   const { db, logout, location } = useStore()
   const me = useMe()
   const nav = useNavigate()
-  const { confirm, toast } = useUI()
+  const { confirm } = useUI()
   const unread = useUnreadCount(db, me.id)
 
   const onLogout = async () => {
@@ -103,18 +103,18 @@ export function MyProfile() {
         />
 
         <div className="me-menu">
-          <button className="me-item" onClick={() => toast('收藏球場即將推出')}>
+          <Link to="/me/courts" className="me-item">
             <span className="me-item-icon"><FigmaCourt width={72} /></span>
             收藏球場
-          </button>
-          <button className="me-item" onClick={() => toast('球局歌單即將推出')}>
+          </Link>
+          <Link to="/me/playlists" className="me-item">
             <span className="me-item-icon"><FigmaPlaylist width={58} height={58} /></span>
             球局歌單
-          </button>
-          <button className="me-item" onClick={() => toast('實戰球鞋櫃即將推出')}>
+          </Link>
+          <Link to="/me/shoes" className="me-item">
             <span className="me-item-icon"><FigmaShoe width={54} height={54} /></span>
             實戰球鞋櫃
-          </button>
+          </Link>
           <button className="me-logout" onClick={onLogout}>登出</button>
         </div>
       </div>

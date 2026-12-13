@@ -9,6 +9,7 @@
 import { db, isUniqueViolation, newId, threadKeyOf } from './_lib/db.js'
 import { json, readSession } from './_lib/session.js'
 import { loadState } from './_lib/state.js'
+import { MusicLinkError, resolveMusicLink } from './_lib/music.js'
 
 class Fail extends Error {
   status: number
@@ -37,6 +38,12 @@ function str(a: Args, k: string, { min = 0, max = 200, trim = true } = {}): stri
 function int(a: Args, k: string, min: number, max: number, message: string): number {
   const v = a[k]
   if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) throw new Fail(message)
+  return v
+}
+
+function num(a: Args, k: string, min: number, max: number): number {
+  const v = a[k]
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw new Fail(`${k} 不正確`)
   return v
 }
 
@@ -103,6 +110,25 @@ const PROFILE_FIELDS: Record<string, (a: Args) => [string, unknown]> = {
 }
 
 /* ---------------- actions ---------------- */
+
+const MAX_PLAYLISTS = 30
+const MAX_FAVORITE_COURTS = 50
+const MAX_SHOES = 30
+/** A shoe photo after the app shrank it (640×480 JPEG): ~60 KB, so this leaves plenty of room. */
+const MAX_SHOE_PHOTO = 400_000
+
+function shoePhoto(a: Args): string {
+  const v = a.photo
+  if (typeof v !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) || v.length > MAX_SHOE_PHOTO) {
+    throw new Fail('照片格式不正確或檔案太大')
+  }
+  return v
+}
+
+/** Collapse runs of spaces so "Book  2" and "Book 2" are the same model. */
+const tidy = (v: string) => v.replace(/\s+/g, ' ')
+/** Places one player can add as new courts per day. */
+const MAX_NEW_PLACES_PER_DAY = 30
 
 type Handler = (me: string, a: Args) => Promise<unknown>
 
@@ -259,6 +285,180 @@ const actions: Record<string, Handler> = {
     await db()`
       insert into messages (id, thread_key, from_id, to_id, kind, text, game_id)
       values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, ${kind}, ${text}, ${gameId})`
+  },
+
+  /** 球局歌單: import a Spotify / Apple Music / YouTube Music playlist or album from its link. The first one becomes the default. */
+  async addPlaylist(me, a) {
+    const link = str(a, 'url', { min: 1, max: 500 })
+    let item
+    try {
+      item = await resolveMusicLink(link)
+    } catch (e) {
+      if (e instanceof MusicLinkError) throw new Fail(e.message)
+      throw e
+    }
+    const sql = db()
+    const [{ count }] = await sql`select count(*)::int as count from playlists where user_id = ${me}`
+    if (count >= MAX_PLAYLISTS) throw new Fail(`最多只能加入 ${MAX_PLAYLISTS} 個歌單`)
+    const id = newId('pl')
+    try {
+      await sql`
+        insert into playlists (id, user_id, service, kind, external_id, url, title, cover_url, is_default)
+        values (${id}, ${me}, ${item.service}, ${item.kind}, ${item.id}, ${item.url}, ${item.title}, ${item.cover ?? null},
+                not exists(select 1 from playlists where user_id = ${me} and is_default))`
+    } catch (e) {
+      if (isUniqueViolation(e, 'playlists_user_item')) throw new Fail('這個歌單已經在你的列表裡了')
+      throw e
+    }
+    return id
+  },
+
+  async setDefaultPlaylist(me, a) {
+    const id = str(a, 'id')
+    const sql = db()
+    const [, rows] = await sql.transaction([
+      sql`update playlists set is_default = false
+          where user_id = ${me} and is_default and id <> ${id}
+            and exists(select 1 from playlists where id = ${id} and user_id = ${me})`,
+      sql`update playlists set is_default = true where id = ${id} and user_id = ${me} returning id`,
+    ])
+    if (!rows.length) throw new Fail('找不到這個歌單', 404)
+  },
+
+  async removePlaylist(me, a) {
+    const id = str(a, 'id')
+    const sql = db()
+    // Removing the default hands it to the oldest remaining playlist.
+    await sql.transaction([
+      sql`delete from playlists where id = ${id} and user_id = ${me}`,
+      sql`update playlists set is_default = true
+          where id = (select id from playlists where user_id = ${me} order by created_at limit 1)
+            and not exists(select 1 from playlists where user_id = ${me} and is_default)`,
+    ])
+  },
+
+  /**
+   * Save a place the player picked on Google Maps as a court, so games and 收藏球場 can use it.
+   * One court per Google place: picking a place someone already added returns that court.
+   */
+  async addPlace(me, a) {
+    const placeId = str(a, 'placeId', { min: 1, max: 300 })
+    const name = str(a, 'name', { min: 1, max: 60 })
+    const address = str(a, 'address', { max: 200 })
+    const lat = num(a, 'lat', -90, 90)
+    const lng = num(a, 'lng', -180, 180)
+    const sql = db()
+    const [existing] = await sql`select id from courts where place_id = ${placeId}`
+    if (existing) return existing.id as string
+    const [{ count }] = await sql`
+      select count(*)::int as count from courts where created_by = ${me} and created_at > now() - interval '1 day'`
+    if (count >= MAX_NEW_PLACES_PER_DAY) throw new Fail('今天新增的地點太多了，明天再試')
+    // Halls and sports centres are indoors; anything else is taken as an outdoor court.
+    const indoor = /館|運動中心|中心|室內|gym/i.test(name)
+    const hue = Math.floor(Math.random() * 360)
+    const [row] = await sql`
+      insert into courts (id, name, address, lat, lng, indoor, hue, place_id, created_by)
+      values (${newId('c')}, ${name}, ${address}, ${lat}, ${lng}, ${indoor}, ${hue}, ${placeId}, ${me})
+      on conflict (place_id) do update set name = courts.name
+      returning id`
+    return row.id as string
+  },
+
+  /** 收藏球場: save a court. The first one becomes the default. Saving one twice is a no-op. */
+  async addFavoriteCourt(me, a) {
+    const courtId = str(a, 'courtId')
+    const sql = db()
+    const [court] = await sql`select 1 from courts where id = ${courtId}`
+    if (!court) throw new Fail('找不到這個球場', 404)
+    const [{ count }] = await sql`select count(*)::int as count from favorite_courts where user_id = ${me}`
+    if (count >= MAX_FAVORITE_COURTS) throw new Fail(`最多只能收藏 ${MAX_FAVORITE_COURTS} 個球場`)
+    await sql`
+      insert into favorite_courts (user_id, court_id, is_default)
+      values (${me}, ${courtId}, not exists(select 1 from favorite_courts where user_id = ${me} and is_default))
+      on conflict (user_id, court_id) do nothing`
+  },
+
+  async setDefaultFavoriteCourt(me, a) {
+    const courtId = str(a, 'courtId')
+    const sql = db()
+    const [, rows] = await sql.transaction([
+      sql`update favorite_courts set is_default = false
+          where user_id = ${me} and is_default and court_id <> ${courtId}
+            and exists(select 1 from favorite_courts where user_id = ${me} and court_id = ${courtId})`,
+      sql`update favorite_courts set is_default = true where user_id = ${me} and court_id = ${courtId} returning court_id`,
+    ])
+    if (!rows.length) throw new Fail('找不到這個球場', 404)
+  },
+
+  async removeFavoriteCourt(me, a) {
+    const courtId = str(a, 'courtId')
+    const sql = db()
+    // Removing the default hands it to the oldest remaining one.
+    await sql.transaction([
+      sql`delete from favorite_courts where user_id = ${me} and court_id = ${courtId}`,
+      sql`update favorite_courts set is_default = true
+          where user_id = ${me}
+            and court_id = (select court_id from favorite_courts where user_id = ${me} order by created_at limit 1)
+            and not exists(select 1 from favorite_courts where user_id = ${me} and is_default)`,
+    ])
+  },
+
+  /** 實戰球鞋櫃: add a pair. The first one becomes the 主戰球鞋. */
+  async addShoe(me, a) {
+    const brand = tidy(str(a, 'brand', { min: 1, max: 24 }))
+    const model = tidy(str(a, 'model', { min: 1, max: 40 }))
+    const photo = a.photo == null ? null : shoePhoto(a)
+    const sql = db()
+    const [{ count }] = await sql`select count(*)::int as count from shoes where user_id = ${me}`
+    if (count >= MAX_SHOES) throw new Fail(`球鞋櫃最多放 ${MAX_SHOES} 雙鞋`)
+    const id = newId('sh')
+    await sql`
+      insert into shoes (id, user_id, brand, model, photo, photo_v, is_default)
+      values (${id}, ${me}, ${brand}, ${model}, ${photo}, ${photo ? newId('v') : null},
+              not exists(select 1 from shoes where user_id = ${me} and is_default))`
+    return id
+  },
+
+  /** Change brand / model, and the photo: a new one, null to remove it, or left out to keep it. */
+  async updateShoe(me, a) {
+    const id = str(a, 'id')
+    const brand = tidy(str(a, 'brand', { min: 1, max: 24 }))
+    const model = tidy(str(a, 'model', { min: 1, max: 40 }))
+    const sql = db()
+    let rows
+    if (a.photo === undefined) {
+      rows = await sql`update shoes set brand = ${brand}, model = ${model} where id = ${id} and user_id = ${me} returning id`
+    } else {
+      const photo = a.photo === null ? null : shoePhoto(a)
+      rows = await sql`
+        update shoes set brand = ${brand}, model = ${model}, photo = ${photo}, photo_v = ${photo ? newId('v') : null}
+        where id = ${id} and user_id = ${me} returning id`
+    }
+    if (!rows.length) throw new Fail('找不到這雙鞋', 404)
+  },
+
+  async setDefaultShoe(me, a) {
+    const id = str(a, 'id')
+    const sql = db()
+    const [, rows] = await sql.transaction([
+      sql`update shoes set is_default = false
+          where user_id = ${me} and is_default and id <> ${id}
+            and exists(select 1 from shoes where id = ${id} and user_id = ${me})`,
+      sql`update shoes set is_default = true where id = ${id} and user_id = ${me} returning id`,
+    ])
+    if (!rows.length) throw new Fail('找不到這雙鞋', 404)
+  },
+
+  async removeShoe(me, a) {
+    const id = str(a, 'id')
+    const sql = db()
+    // Removing the 主戰球鞋 hands it to the oldest remaining pair.
+    await sql.transaction([
+      sql`delete from shoes where id = ${id} and user_id = ${me}`,
+      sql`update shoes set is_default = true
+          where id = (select id from shoes where user_id = ${me} order by created_at limit 1)
+            and not exists(select 1 from shoes where user_id = ${me} and is_default)`,
+    ])
   },
 }
 
