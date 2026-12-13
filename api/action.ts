@@ -10,6 +10,7 @@ import { db, isUniqueViolation, newId, threadKeyOf } from './_lib/db.js'
 import { json, readSession } from './_lib/session.js'
 import { loadState } from './_lib/state.js'
 import { MusicLinkError, resolveMusicLink } from './_lib/music.js'
+import { pushTo } from './_lib/push.js'
 
 class Fail extends Error {
   status: number
@@ -288,13 +289,41 @@ const actions: Record<string, Handler> = {
     const kind = oneOf(a, 'kind', ['text', 'game'])
     const text = kind === 'text' ? str(a, 'text', { min: 1, max: 1000 }) : ''
     const gameId = kind === 'game' ? str(a, 'gameId', { min: 1 }) : null
+    let gameTitle = ''
     if (gameId) {
-      const rows = await db()`select id from games where id = ${gameId}`
+      const rows = await db()`select title from games where id = ${gameId}`
       if (!rows.length) throw new Fail('找不到這個球局', 404)
+      gameTitle = (rows[0] as { title: string }).title
     }
     await db()`
       insert into messages (id, thread_key, from_id, to_id, kind, text, game_id)
       values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, ${kind}, ${text}, ${gameId})`
+
+    // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
+    const [sender] = (await db()`select display_name from users where id = ${me}`) as { display_name: string }[]
+    await pushTo(to, {
+      title: sender?.display_name ?? 'HOOPERALLY.',
+      body: kind === 'game' ? `邀請你加入球局：${gameTitle}` : [...text].length > 120 ? [...text].slice(0, 120).join('') + '…' : text,
+      url: `/#/chat/${me}`,
+      tag: `chat-${me}`,
+    })
+  },
+
+  /** This browser turned notifications on (or is confirming it still has them): remember it for this user. */
+  async savePushSubscription(me, a) {
+    const endpoint = str(a, 'endpoint', { min: 1, max: 1000 })
+    if (!/^https:\/\//.test(endpoint)) throw new Fail('endpoint 不正確')
+    const p256dh = str(a, 'p256dh', { min: 1, max: 200 })
+    const auth = str(a, 'auth', { min: 1, max: 100 })
+    await db()`
+      insert into push_subscriptions (endpoint, user_id, p256dh, auth) values (${endpoint}, ${me}, ${p256dh}, ${auth})
+      on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`
+  },
+
+  /** Notifications turned off on this browser, or signing out of it. */
+  async removePushSubscription(me, a) {
+    const endpoint = str(a, 'endpoint', { min: 1, max: 1000 })
+    await db()`delete from push_subscriptions where endpoint = ${endpoint} and user_id = ${me}`
   },
 
   /** 球局歌單: import a Spotify / Apple Music / YouTube Music playlist or album from its link. The first one becomes the default. */

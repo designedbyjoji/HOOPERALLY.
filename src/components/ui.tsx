@@ -347,6 +347,8 @@ interface ConfirmOptions {
   confirmText?: string
   cancelText?: string
   danger?: boolean
+  /** Information only: one button (confirmText), no cancel. */
+  alert?: boolean
 }
 
 interface UIApi {
@@ -396,9 +398,11 @@ export function UIProvider({ children }: { children: ReactNode }) {
             {dialog.message && <p>{dialog.message}</p>}
             {/* Cancel left, confirm right — per user-test feedback. */}
             <div className="btn-pair">
-              <button className="btn btn-ghost" onClick={() => close(false)}>
-                {dialog.cancelText ?? '取消'}
-              </button>
+              {!dialog.alert && (
+                <button className="btn btn-ghost" onClick={() => close(false)}>
+                  {dialog.cancelText ?? '取消'}
+                </button>
+              )}
               <button ref={confirmBtn} className={'btn ' + (dialog.danger ? 'btn-danger' : 'btn-primary')} onClick={() => close(true)}>
                 {dialog.confirmText ?? '確認'}
               </button>

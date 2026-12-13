@@ -6,11 +6,12 @@ import type { UserLocation } from '../lib/store'
 import { friendsOf, friendStatus, incomingRequests, recruitingHostedBy, statsOf, userOf } from '../lib/selectors'
 import { GENDER_LABEL, INTENSITY_EN, INTENSITY_LABEL } from '../lib/utils'
 import { useUnreadCount } from '../lib/unread'
+import { pushSupport } from '../lib/push'
 import type { Gender, Intensity, Position, Shoe, User } from '../types'
 import { ShoeCard } from './ShoeCabinet'
 import { Avatar, Empty, PageHead, TopBar, useUI } from '../components/ui'
 import { DistrictMenu } from '../components/DistrictMenu'
-import { FigmaCamera, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconCheck, IconPinSolid, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
+import { FigmaCamera, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconCheck, IconPinSolid, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 
 /* ---------- shared pieces ---------- */
 
@@ -116,10 +117,57 @@ export function MyProfile() {
             <span className="me-item-icon"><FigmaShoe width={40} height={40} /></span>
             實戰球鞋櫃
           </Link>
+          <NotificationsItem />
           <button className="me-logout" onClick={onLogout}>登出</button>
         </div>
       </div>
     </div>
+  )
+}
+
+/** 訊息通知: chat notifications on this device. iPhones need the app on the home screen first. */
+function NotificationsItem() {
+  const { pushOn, enablePush, disablePush } = useStore()
+  const { confirm, toast } = useUI()
+  const [busy, setBusy] = useState(false)
+
+  const onTap = async () => {
+    const support = pushSupport()
+    if (support === 'ios-install') {
+      await confirm({
+        alert: true,
+        title: '先把 HOOPERALLY. 加入主畫面',
+        message: 'iPhone 需要從主畫面打開才能收到通知：\n1. 用 Safari 開啟本網站，點下方的「分享」按鈕\n2. 選「加入主畫面」\n3. 從主畫面打開 HOOPERALLY.，再回到這裡開啟通知',
+        confirmText: '知道了',
+      })
+      return
+    }
+    if (support === 'in-app') {
+      await confirm({
+        alert: true,
+        title: '請用瀏覽器開啟',
+        message: 'LINE 等 App 內建的瀏覽器無法接收通知。請點右上角選單，改用 Safari 或 Chrome 開啟 HOOPERALLY. 再開啟通知。',
+        confirmText: '知道了',
+      })
+      return
+    }
+    if (support === 'unsupported') {
+      toast('這個瀏覽器不支援推播通知')
+      return
+    }
+    setBusy(true)
+    const r = pushOn ? await disablePush() : await enablePush()
+    setBusy(false)
+    if (!r.ok) toast(r.error)
+    else toast(pushOn ? '已關閉訊息通知' : '已開啟訊息通知')
+  }
+
+  return (
+    <button type="button" className="me-item" onClick={onTap} disabled={busy} role="switch" aria-checked={pushOn}>
+      <span className="me-item-icon"><IconBell /></span>
+      訊息通知
+      <span className={'toggle' + (pushOn ? ' on' : '')} aria-hidden><i /></span>
+    </button>
   )
 }
 

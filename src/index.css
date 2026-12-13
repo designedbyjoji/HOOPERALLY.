@@ -146,6 +146,7 @@ body { background: var(--bg); }
 .btn-small { height: 32px; padding: 0 14px; font-size: 13px; }
 /* cancel on the left, confirm on the right */
 .btn-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.btn-pair > :only-child { grid-column: 1 / -1; }
 .link-btn { color: var(--accent); font-size: 13px; font-weight: 600; }
 
 .icon-btn {
@@ -1622,6 +1623,8 @@ img.svg-file { height: auto; }
 .me-item:active { transform: scale(.99); }
 .me-item-icon { flex: none; display: grid; place-items: center; width: 60px; color: rgb(255 255 255 / .5); }
 .me-item-icon img { opacity: .55; }
+.me-item .toggle { margin-left: auto; }
+.me-item:disabled { cursor: progress; }
 
 .me-logout {
   align-self: center; margin-top: 2px; padding: 8px 54px; border-radius: 999px;

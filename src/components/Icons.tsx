@@ -93,6 +93,14 @@ export const IconBallPlus = (p: P) => (
     <path d="M23.5 16v7M20 19.5h7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
   </svg>
 )
+/** Notifications (訊息通知). */
+export const IconBell = (p: P) => (
+  <svg width={34} height={38} viewBox="0 0 34 38" aria-hidden {...p}>
+    <path d="M17 3a11 11 0 0 0-11 11v8.5L3 28v1.5h28V28l-3-5.5V14A11 11 0 0 0 17 3Z" fill="currentColor" />
+    <path d="M12.5 32.5a4.5 4.5 0 0 0 9 0Z" fill="currentColor" />
+  </svg>
+)
+
 export const IconWalkie = (p: P) => (
   <svg width={26} height={40} viewBox="0 0 26 40" aria-hidden {...p}>
     <path d="M6 2v10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />

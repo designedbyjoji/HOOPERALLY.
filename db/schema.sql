@@ -156,6 +156,17 @@ create unique index if not exists shoes_one_default on shoes (user_id) where is_
 -- Whether other players see your 實戰球鞋櫃 on your Hooper Profile.
 alter table users add column if not exists show_shoes boolean not null default true;
 
+-- Web Push: one row per browser / device that turned on notifications. The endpoint is unique to that
+-- browser; signing in as someone else on it moves the row to them. Dead endpoints are removed when a push fails.
+create table if not exists push_subscriptions (
+  endpoint   text primary key,
+  user_id    text not null references users (id) on delete cascade,
+  p256dh     text not null,
+  auth       text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user on push_subscriptions (user_id);
+
 -- Courts (Taipei). Update with: insert … on conflict (id) do update.
 insert into courts (id, name, address, lat, lng, indoor, hue) values
   ('c-daan', '大安運動中心', '台北市大安區辛亥路三段55號', 25.0207, 121.5456, true, 18),

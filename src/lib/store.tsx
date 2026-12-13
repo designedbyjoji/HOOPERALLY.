@@ -10,6 +10,7 @@ import type { DB, Game, Gender, Intensity, Message, Position, Result, User } fro
 import { providerSignOut } from './auth'
 import { ALL_DISTRICTS } from './districts'
 import type { PlaceDetails } from './places'
+import { existingSubscription, isPushOn, subscribePush, unsubscribePush } from './push'
 
 const LOCATION_KEY = 'hooperally.location'
 
@@ -97,6 +98,10 @@ interface Store {
   updateShoe: (id: string, shoe: { brand: string; model: string; photo?: string | null }) => Promise<Ok>
   setDefaultShoe: (id: string) => Promise<Ok>
   removeShoe: (id: string) => Promise<Ok>
+  /** Chat notifications on this device (see lib/push.ts). */
+  pushOn: boolean
+  enablePush: () => Promise<Ok>
+  disablePush: () => Promise<Ok>
 }
 
 export interface ShoeInput {
@@ -199,6 +204,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const me = useMemo(() => db.users.find((u) => u.id === meId) ?? null, [db.users, meId])
 
+  // Notifications: after signing in, tie this browser's subscription (if it has one) to the account.
+  const [pushOn, setPushOn] = useState(false)
+  useEffect(() => {
+    if (!meId) return
+    let live = true
+    isPushOn().then((on) => live && setPushOn(on)).catch(() => {})
+    existingSubscription()
+      .then((sub) => sub && act('savePushSubscription', { ...sub }))
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [meId, act])
+
+  const enablePush = async (): Promise<Ok> => {
+    const sub = await subscribePush()
+    if (!sub.ok) return sub
+    const saved = await act('savePushSubscription', { ...sub.value })
+    if (saved.ok) setPushOn(true)
+    return saved
+  }
+
+  const disablePush = async (): Promise<Ok> => {
+    const endpoint = await unsubscribePush()
+    setPushOn(false)
+    return endpoint ? act('removePushSubscription', { endpoint }) : { ok: true, value: undefined }
+  }
+
   const setLocation = useCallback((l: UserLocation) => {
     setLocationState(l)
     localStorage.setItem(LOCATION_KEY, JSON.stringify(l))
@@ -211,6 +244,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     const provider = me?.provider
+    // Whoever signs in next on this device must not get this account's messages.
+    const endpoint = await unsubscribePush().catch(() => null)
+    if (endpoint) await act('removePushSubscription', { endpoint })
+    setPushOn(false)
     seq.current++
     apply(seq.current, null)
     if (provider) await providerSignOut(provider)
@@ -249,6 +286,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateShoe: (id, shoe) => act('updateShoe', { id, ...shoe }),
     setDefaultShoe: (id) => act('setDefaultShoe', { id }),
     removeShoe: (id) => act('removeShoe', { id }),
+    pushOn,
+    enablePush,
+    disablePush,
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
