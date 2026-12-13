@@ -3,7 +3,7 @@
  * Browsers that turned notifications on are stored in push_subscriptions (see db/schema.sql);
  * public/sw.js shows what we send here.
  */
-import webpush from 'web-push'
+import * as webpush from 'web-push'
 import { db } from './db.js'
 
 let configured: boolean | null = null
