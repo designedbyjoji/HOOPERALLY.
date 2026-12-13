@@ -48,21 +48,49 @@ export function suggestModels(brand: string, query: string, fromPlayers: ShoeMod
   return out
 }
 
-/** Center-crop an image file to a 4:3 JPEG data URL (640×480), small enough to store. */
-export async function shoeJpeg(file: File): Promise<string> {
-  const W = 640
-  const H = 480
+/** A photo ready to upload: a data URL, and whether it has a transparent background. */
+export interface ShoePhoto {
+  dataUrl: string
+  cut: boolean
+}
+
+/** Longest side of a stored photo. */
+const MAX_SIDE = 800
+
+/**
+ * Shrink a photo of a pair for upload, keeping all of it (no cropping). A photo the player already cut out
+ * (transparent PNG / WebP) keeps its transparency and is shown like the default shoe; anything else becomes a JPEG.
+ */
+export async function prepareShoePhoto(file: File): Promise<ShoePhoto> {
   const img = await createImageBitmap(file)
-  const scale = Math.max(W / img.width, H / img.height)
-  const w = img.width * scale
-  const h = img.height * scale
-  const canvas = document.createElement('canvas')
-  canvas.width = W
-  canvas.height = H
-  const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#1b1b1b'
-  ctx.fillRect(0, 0, W, H)
-  ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h)
-  img.close()
-  return canvas.toDataURL('image/jpeg', 0.8)
+  try {
+    const encode = (side: number): ShoePhoto => {
+      const k = Math.min(1, side / Math.max(img.width, img.height))
+      const c = document.createElement('canvas')
+      c.width = Math.max(1, Math.round(img.width * k))
+      c.height = Math.max(1, Math.round(img.height * k))
+      const ctx = c.getContext('2d', { willReadFrequently: true })!
+      ctx.drawImage(img, 0, 0, c.width, c.height)
+      if (!hasTransparency(ctx.getImageData(0, 0, c.width, c.height).data)) {
+        return { dataUrl: c.toDataURL('image/jpeg', 0.85), cut: false }
+      }
+      // WebP keeps transparency at a fraction of PNG's size; browsers that can't make WebP give PNG instead.
+      const webp = c.toDataURL('image/webp', 0.88)
+      return { dataUrl: webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png'), cut: true }
+    }
+    let photo = encode(MAX_SIDE)
+    // A big PNG can pass the server's limit (api/action.ts MAX_SHOE_PHOTO): try smaller.
+    for (const side of [640, 480]) if (photo.dataUrl.length > 880_000) photo = encode(side)
+    if (photo.dataUrl.length > 880_000) throw new Error('photo too large')
+    return photo
+  } finally {
+    img.close()
+  }
+}
+
+/** Whether a meaningful part of the picture is see-through (not just an anti-aliased edge pixel here and there). */
+function hasTransparency(px: Uint8ClampedArray): boolean {
+  let clear = 0
+  for (let i = 3; i < px.length; i += 4) if (px[i] < 250) clear++
+  return clear > px.length / 4 / 100
 }

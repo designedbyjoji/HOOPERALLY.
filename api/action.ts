@@ -102,6 +102,10 @@ const PROFILE_FIELDS: Record<string, (a: Args) => [string, unknown]> = {
     }
     return ['avatar_url', v]
   },
+  showShoes: (a) => {
+    if (typeof a.showShoes !== 'boolean') throw new Fail('showShoes 不正確')
+    return ['show_shoes', a.showShoes]
+  },
   avatarHue: (a) => ['avatar_hue', int(a, 'avatarHue', 0, 359, '顏色不正確')],
   showBasicInfo: (a) => {
     if (typeof a.showBasicInfo !== 'boolean') throw new Fail('showBasicInfo 不正確')
@@ -114,8 +118,8 @@ const PROFILE_FIELDS: Record<string, (a: Args) => [string, unknown]> = {
 const MAX_PLAYLISTS = 30
 const MAX_FAVORITE_COURTS = 50
 const MAX_SHOES = 30
-/** A shoe photo after the app shrank it (640×480 JPEG): ~60 KB, so this leaves plenty of room. */
-const MAX_SHOE_PHOTO = 400_000
+/** A shoe photo after the app shrank it (≤ 800 px): a JPEG, or a cut-out WebP / PNG (PNG can be a few hundred KB). */
+const MAX_SHOE_PHOTO = 900_000
 
 function shoePhoto(a: Args): string {
   const v = a.photo
@@ -124,6 +128,12 @@ function shoePhoto(a: Args): string {
   }
   return v
 }
+
+/**
+ * The photo's version, which busts its cache. Cut-out photos (the player uploaded one with a transparent
+ * background: WebP / PNG) get a 'cut' prefix, which the state turns into Shoe.photoCut. Plain photos are JPEGs.
+ */
+const photoVersion = (photo: string | null) => (photo ? newId(/^data:image\/(png|webp);/.test(photo) ? 'cut' : 'v') : null)
 
 /** Collapse runs of spaces so "Book  2" and "Book 2" are the same model. */
 const tidy = (v: string) => v.replace(/\s+/g, ' ')
@@ -414,7 +424,7 @@ const actions: Record<string, Handler> = {
     const id = newId('sh')
     await sql`
       insert into shoes (id, user_id, brand, model, photo, photo_v, is_default)
-      values (${id}, ${me}, ${brand}, ${model}, ${photo}, ${photo ? newId('v') : null},
+      values (${id}, ${me}, ${brand}, ${model}, ${photo}, ${photoVersion(photo)},
               not exists(select 1 from shoes where user_id = ${me} and is_default))`
     return id
   },
@@ -431,7 +441,7 @@ const actions: Record<string, Handler> = {
     } else {
       const photo = a.photo === null ? null : shoePhoto(a)
       rows = await sql`
-        update shoes set brand = ${brand}, model = ${model}, photo = ${photo}, photo_v = ${photo ? newId('v') : null}
+        update shoes set brand = ${brand}, model = ${model}, photo = ${photo}, photo_v = ${photoVersion(photo)}
         where id = ${id} and user_id = ${me} returning id`
     }
     if (!rows.length) throw new Fail('找不到這雙鞋', 404)

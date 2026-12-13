@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { PRESET_LOCATIONS, useMe, useStore } from '../lib/store'
@@ -6,7 +6,8 @@ import type { UserLocation } from '../lib/store'
 import { friendsOf, friendStatus, incomingRequests, recruitingHostedBy, statsOf, userOf } from '../lib/selectors'
 import { GENDER_LABEL, INTENSITY_EN, INTENSITY_LABEL } from '../lib/utils'
 import { useUnreadCount } from '../lib/unread'
-import type { Gender, Intensity, Position, User } from '../types'
+import type { Gender, Intensity, Position, Shoe, User } from '../types'
+import { ShoeCard } from './ShoeCabinet'
 import { Avatar, Empty, PageHead, TopBar, useUI } from '../components/ui'
 import { DistrictMenu } from '../components/DistrictMenu'
 import { FigmaCamera, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconCheck, IconPinSolid, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
@@ -428,6 +429,34 @@ export function Friends() {
 
 /* ---------- other player's profile ---------- */
 
+/** Another player's 實戰球鞋櫃, fetched when their profile opens. Nothing shows until they've added a pair. */
+function PlayerShoes({ userId }: { userId: string }) {
+  // Tagged with whose they are, so moving to another profile never shows the previous player's shoes.
+  const [loaded, setLoaded] = useState<{ userId: string; shoes: Shoe[] } | null>(null)
+  const shoes = loaded?.userId === userId ? loaded.shoes : null
+
+  useEffect(() => {
+    let live = true
+    fetch(`/api/shoes?user=${encodeURIComponent(userId)}`, { credentials: 'same-origin' })
+      .then((r) => (r.ok ? (r.json() as Promise<{ shoes: Shoe[] }>) : { shoes: [] }))
+      .then((d) => live && setLoaded({ userId, shoes: d.shoes }))
+      .catch(() => live && setLoaded({ userId, shoes: [] }))
+    return () => {
+      live = false
+    }
+  }, [userId])
+
+  if (!shoes?.length) return null
+  const [main, ...rest] = shoes
+  return (
+    <section className="up-shoes" aria-labelledby="up-shoes-title">
+      <h2 id="up-shoes-title" className="set-label">實戰球鞋櫃</h2>
+      <ShoeCard s={main} big />
+      {rest.map((s) => <ShoeCard key={s.id} s={s} />)}
+    </section>
+  )
+}
+
 export function UserProfile() {
   const { id } = useParams()
   const { db, sendFriendRequest, acceptFriend, removeFriend, sendMessage } = useStore()
@@ -491,6 +520,7 @@ export function UserProfile() {
 
       <div className="page me-layout up-layout">
         <PlayerCard user={user} own={false} />
+        <div className="up-side">
         <div className="up-actions">
           <button className={'up-btn' + (status === 'friends' || status === 'incoming' ? ' solid' : '')} onClick={onFriend} disabled={status === 'outgoing'}>
             {friendBtn.icon} {friendBtn.label}
@@ -499,6 +529,8 @@ export function UserProfile() {
             <IconUserPlus width={18} height={18} /> 邀請打球
           </button>
           <Link to={`/chat/${user.id}`} className="up-btn up-wide">傳訊息</Link>
+        </div>
+        <PlayerShoes userId={user.id} />
         </div>
       </div>
 

@@ -23,6 +23,8 @@ export interface User {
   positions: Position[]
   intensity: Intensity
   showBasicInfo: boolean
+  /** Whether other players see the 實戰球鞋櫃 on this player's profile. */
+  showShoes: boolean
   avatarHue: number
   createdAt: number
 }
@@ -115,6 +117,8 @@ export interface Shoe {
   model: string
   /** The player's own photo of the pair, served by /api/shoe-photo. */
   photoUrl?: string
+  /** The photo is a cut-out (transparent background), so it sits straight on the card. */
+  photoCut?: boolean
   /** The 主戰球鞋, shown first. */
   isDefault: boolean
   createdAt: number

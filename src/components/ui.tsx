@@ -5,8 +5,8 @@ import type { Court, Game, Intensity, User } from '../types'
 import { useStore } from '../lib/store'
 import { courtOf, userOf } from '../lib/selectors'
 import { useUnreadCount } from '../lib/unread'
-import { distanceKm, formatDate, formatKm, INTENSITY_LABEL } from '../lib/utils'
-import { IconBack, IconBallPlus, IconCalendar, IconHomeSolid, IconMapSolid, IconPin, IconWalkie } from './Icons'
+import { distanceKm, formatDate, formatKm, INTENSITY_LABEL, MAX_PLAYERS } from '../lib/utils'
+import { FigmaBill100, FigmaPerson, IconBack, IconBallPlus, IconBill, IconCoin, IconCalendar, IconHomeSolid, IconMapSolid, IconPin, IconWalkie } from './Icons'
 
 /* ---------- Brand ---------- */
 
@@ -94,6 +94,38 @@ export function CountBadge({ game }: { game: Game }) {
   return (
     <span className={'badge ' + (full ? 'badge-full' : 'badge-count')}>
       {full ? '已額滿' : `${game.playerIds.length} / ${game.capacity}`}
+    </span>
+  )
+}
+
+/** The fee drawn as NT$ bills and coins (e.g. 200 → two 100s). */
+export function Money({ amount }: { amount: number }) {
+  const parts: number[] = []
+  let left = amount
+  for (const d of [1000, 500, 100, 50, 10, 5, 1]) {
+    while (left >= d && parts.length < 6) {
+      parts.push(d)
+      left -= d
+    }
+  }
+  return (
+    <div className="money" aria-hidden>
+      {parts.map((d, i) => (d === 100 ? <FigmaBill100 key={i} /> : d > 100 ? <IconBill key={i} value={d} /> : <IconCoin key={i} value={d} />))}
+      {left > 0 && <span className="money-more">…</span>}
+    </div>
+  )
+}
+
+/** One person per seat: empty seats grey first, joined players white last. "不限人數" shows at least 10. */
+export function Seats({ game }: { game: Game }) {
+  const joined = game.playerIds.length
+  const seats = game.capacity < MAX_PLAYERS ? game.capacity : Math.max(joined, 10)
+  const empty = Math.max(0, seats - joined)
+  return (
+    <span className={'people seats' + (seats > 10 ? ' many' : '')} aria-hidden>
+      {Array.from({ length: seats }, (_, i) => (
+        <span key={i} className={i < empty ? 'seat' : 'seat on'}><FigmaPerson /></span>
+      ))}
     </span>
   )
 }

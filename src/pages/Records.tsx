@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import { courtOf, gamesOf } from '../lib/selectors'
-import { gameStart, isPast } from '../lib/utils'
+import { gameChip, gameStart, isPast } from '../lib/utils'
 import type { Game, Result } from '../types'
 import { Empty, PageHead, useUI } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
@@ -56,7 +56,7 @@ export function Records() {
               <h2 className="home-title">準備開始</h2>
               <div className="ticket-list">
                 {upcoming.map((g) => (
-                  <GameTicket key={g.id} game={g} chip={g.hostId === me.id ? '我發起的' : '已加入'} side={<Countdown game={g} />} />
+                  <GameTicket key={g.id} game={g} chip={gameChip(g)} side={<Countdown game={g} />} />
                 ))}
               </div>
             </section>

@@ -5,14 +5,13 @@ import { useMe, useStore } from '../lib/store'
 import type { UserLocation } from '../lib/store'
 import { currentPosition, mayAskForPosition } from '../lib/geo'
 import { DistrictMenu } from '../components/DistrictMenu'
-import { courtOf } from '../lib/selectors'
-import { courtPhoto } from '../lib/courtPhotos'
-import { distanceKm, gameChip, gameStart, INTENSITY_EN, INTENSITY_LABEL, isPast } from '../lib/utils'
+import { courtOf, userOf } from '../lib/selectors'
+import { distanceKm, formatDotDate, gameStart, INTENSITY_EN, INTENSITY_LABEL, isPast, MAX_PLAYERS } from '../lib/utils'
 import type { Game } from '../types'
-import { CourtArt, useUI } from '../components/ui'
+import { Avatar, Seats, useUI } from '../components/ui'
 import { GamesMap } from '../components/GamesMap'
-import { Countdown, GameTicket } from '../components/GameTicket'
-import { IconBack } from '../components/Icons'
+import { FigmaBill100, IconBack, IconPinSolid } from '../components/Icons'
+import { Countdown } from '../components/GameTicket'
 
 /**
  * 周邊球局 (GAME MAP): a full-screen map with a basketball on every court that has a game, and a sheet
@@ -76,8 +75,8 @@ export function Explore() {
               <Link to="/create">自己發起一場 →</Link>
             </p>
           ) : (
-            <div className="photo-list">
-              {games.map((g) => <PhotoTicket key={g.id} game={g} />)}
+            <div className="mg-list">
+              {games.map((g) => <MapGameCard key={g.id} game={g} />)}
             </div>
           )}
         </Sheet>
@@ -164,24 +163,68 @@ function LocationPicker({ here, onChange }: { here: UserLocation; onChange: (l: 
   )
 }
 
-/** Court photo on top, the dark ticket below. */
-function PhotoTicket({ game }: { game: Game }) {
+/**
+ * List card: title, when / where, intensity and the host. The arrow pulls out a drawer underneath with
+ * the seats and the fee. The whole card opens the game.
+ */
+function MapGameCard({ game }: { game: Game }) {
   const { db } = useStore()
+  const me = useMe()
+  const [open, setOpen] = useState(false)
   const court = courtOf(db, game)
-  const photo = courtPhoto(court.id)
+  const host = userOf(db, game.hostId)
+  const limited = game.capacity < MAX_PLAYERS
   return (
-    <div className="photo-ticket">
-      {photo ? <img className="photo-ticket-img" src={photo} alt={court.name} loading="lazy" /> : <CourtArt court={court} height={150} className="photo-ticket-img" />}
-      <GameTicket
-        game={game}
-        chip={gameChip(game)}
-        side={<Countdown game={game} />}
-        tags={
-          <span className={`i-tag i-${game.intensity}`}>
+    <div className={'mg-wrap' + (open ? ' open' : '')}>
+      <article className="mg-card">
+        <div className="mg-top">
+          <div className="mg-main">
+            <h3 className="mg-title">
+              <Link to={`/game/${game.id}`} className="ticket-link">{game.title}</Link>
+            </h3>
+            <div className="sum-when mg-when">
+              <span>{formatDotDate(game.date)}&emsp;{game.startTime} - {game.endTime}</span>
+              <span className="sum-place"><IconPinSolid width={8} height={13} /> {court.name}</span>
+            </div>
+          </div>
+          <Countdown game={game} />
+        </div>
+        <div className="mg-foot">
+          <span className={`intensity-tag i-${game.intensity}`}>
             <b>{INTENSITY_LABEL[game.intensity]}</b> {INTENSITY_EN[game.intensity]}
           </span>
-        }
-      />
+          <button
+            type="button"
+            className="mg-toggle"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            aria-label={open ? '收起人數與費用' : '查看人數與費用'}
+          >
+            <IconChevron up={!open} />
+          </button>
+          {host && (
+            <Link to={host.id === me.id ? '/me' : `/user/${host.id}`} className="gd-host-chip mg-host">
+              <Avatar user={host} size={28} />
+              <span>{host.displayName}</span>
+            </Link>
+          )}
+        </div>
+      </article>
+      <div className="mg-drawer" hidden={!open}>
+        <Seats game={game} />
+        <span className="mg-count">{game.playerIds.length}{limited ? `/${game.capacity}` : ' 人'}</span>
+        <span className="mg-fee">
+          {game.fee > 0 ? <><FigmaBill100 /> ${game.fee}/人</> : '免費'}
+        </span>
+      </div>
     </div>
+  )
+}
+
+function IconChevron({ up }: { up: boolean }) {
+  return (
+    <svg width={20} height={12} viewBox="0 0 20 12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={up ? 'M3 10l7-7 7 7' : 'M3 2l7 7 7-7'} />
+    </svg>
   )
 }

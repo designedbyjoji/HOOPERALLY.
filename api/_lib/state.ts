@@ -12,6 +12,22 @@ import { db } from './db.js'
 /** Milliseconds since epoch, as a JS number. */
 const MS = (col: string) => `(extract(epoch from ${col}) * 1000)::float8`
 
+/** One player's shoes (實戰球鞋櫃), the 主戰球鞋 first. $1 is the player's id. Photos are served by /api/shoe-photo. */
+export const SHOES_OF = `
+  select id, brand, model, case when photo is null then null else '/api/shoe-photo?id=' || id || '&v=' || photo_v end as "photoUrl",
+         photo is not null and photo_v like 'cut-%' as "photoCut",
+         is_default as "isDefault", ${MS('created_at')} as "createdAt"
+  from shoes where user_id = $1 order by is_default desc, created_at`
+
+/** Drop empty fields from SHOES_OF rows, to match the client's Shoe type. */
+export function tidyShoes(shoes: unknown[]): unknown[] {
+  for (const s of shoes as { photoUrl: string | null; photoCut?: boolean }[]) {
+    if (s.photoUrl === null) delete (s as { photoUrl?: string }).photoUrl
+    if (!s.photoCut) delete s.photoCut
+  }
+  return shoes
+}
+
 export interface State {
   me: string
   users: unknown[]
@@ -42,7 +58,7 @@ export async function loadState(me: string): Promise<State | null> {
                 case when id = $1 or show_basic_info then gender else 'other' end as gender,
                 case when id = $1 or show_basic_info then height else 0 end as height,
                 case when id = $1 or show_basic_info then weight else 0 end as weight,
-                positions, intensity, show_basic_info as "showBasicInfo", avatar_hue as "avatarHue",
+                positions, intensity, show_basic_info as "showBasicInfo", show_shoes as "showShoes", avatar_hue as "avatarHue",
                 ${MS('created_at')} as "createdAt"
          from users`,
         [me],
@@ -78,12 +94,7 @@ export async function loadState(me: string): Promise<State | null> {
          from favorite_courts where user_id = $1 order by is_default desc, created_at`,
         [me],
       ),
-      sql.query(
-        `select id, brand, model, case when photo is null then null else '/api/shoe-photo?id=' || id || '&v=' || photo_v end as "photoUrl",
-                is_default as "isDefault", ${MS('created_at')} as "createdAt"
-         from shoes where user_id = $1 order by is_default desc, created_at`,
-        [me],
-      ),
+      sql.query(SHOES_OF, [me]),
       sql.query(
         `select min(brand) as brand, min(model) as model from shoes
          group by lower(brand), lower(model) order by count(*) desc, min(model) limit 400`,
@@ -96,6 +107,6 @@ export async function loadState(me: string): Promise<State | null> {
   for (const m of messages as { gameId: string | null }[]) if (m.gameId === null) delete (m as { gameId?: string }).gameId
   for (const c of courts as { placeId: string | null }[]) if (c.placeId === null) delete (c as { placeId?: string }).placeId
   for (const p of playlists as { coverUrl: string | null }[]) if (p.coverUrl === null) delete (p as { coverUrl?: string }).coverUrl
-  for (const s of shoes as { photoUrl: string | null }[]) if (s.photoUrl === null) delete (s as { photoUrl?: string }).photoUrl
+  tidyShoes(shoes)
   return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, shoeModels }
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import { upcomingOf } from '../lib/selectors'
 import { useUnreadCount } from '../lib/unread'
+import { gameChip } from '../lib/utils'
 import { MUSIC_SERVICE } from '../lib/playlists'
 import { PageHead } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
@@ -33,7 +34,7 @@ export function Home() {
       <div className="home-layout">
       <div className="home-col">
       <h2 className="home-hello">{me.displayName}，準備好上場了嗎？</h2>
-      {next ? <GameTicket game={next} chip={next.hostId === me.id ? '我發起的' : '已加入'} side={<Countdown game={next} />} /> : <NoGameCard />}
+      {next ? <GameTicket game={next} chip={gameChip(next)} side={<Countdown game={next} />} /> : <NoGameCard />}
 
       <h2 className="home-title">打個球吧？</h2>
       <div className="quick-actions">

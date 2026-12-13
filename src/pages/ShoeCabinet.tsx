@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useStore } from '../lib/store'
-import { SHOE_BRANDS, shoeJpeg, suggestModels } from '../lib/shoes'
+import { useMe, useStore } from '../lib/store'
+import { SHOE_BRANDS, prepareShoePhoto, suggestModels } from '../lib/shoes'
+import type { ShoePhoto } from '../lib/shoes'
 import type { Shoe } from '../types'
 import { useUI } from '../components/ui'
 import { FigmaCamera, FigmaShoe, IconBack, IconMore, IconPlus } from '../components/Icons'
+/** Shown for a pair without a photo: a generic white sneaker, already cut out. */
+import defaultShoe from '../assets/shoe-default.png'
 
 /**
  * 實戰球鞋櫃 (SHOE CABINET): the shoes a player plays in. Brand is picked from chips (or typed under 其他),
@@ -13,7 +16,8 @@ import { FigmaCamera, FigmaShoe, IconBack, IconMore, IconPlus } from '../compone
  * and the photo is the player's own. The 主戰球鞋 (default) is shown first.
  */
 export function ShoeCabinet() {
-  const { db, setDefaultShoe, removeShoe } = useStore()
+  const { db, setDefaultShoe, removeShoe, updateMe } = useStore()
+  const me = useMe()
   const { confirm, toast } = useUI()
   const nav = useNavigate()
   /** null: closed; 'new': adding; a shoe: editing it. */
@@ -27,6 +31,11 @@ export function ShoeCabinet() {
     setMenuFor(null)
     const r = await setDefaultShoe(s.id)
     toast(r.ok ? '已設為主戰球鞋' : r.error)
+  }
+
+  const toggleShow = async () => {
+    const r = await updateMe({ showShoes: !me.showShoes })
+    toast(r.ok ? (me.showShoes ? '球鞋櫃已隱藏，別人看不到' : '球鞋櫃會顯示在個人檔案') : r.error)
   }
 
   const remove = async (s: Shoe) => {
@@ -51,7 +60,15 @@ export function ShoeCabinet() {
       <div className="page pl-body">
         {main ? (
           <section className="pl-main" aria-labelledby="sh-default">
-            <h2 id="sh-default" className="set-label">主戰球鞋</h2>
+            <div className="sh-label-row">
+              <h2 id="sh-default" className="set-label">主戰球鞋</h2>
+              <label className="sh-show">
+                顯示在個人檔案
+                <button type="button" role="switch" aria-checked={me.showShoes} className={'toggle' + (me.showShoes ? ' on' : '')} onClick={toggleShow}>
+                  <i />
+                </button>
+              </label>
+            </div>
             <ShoeCard s={main} big onMenu={() => setMenuFor(main)} />
           </section>
         ) : (
@@ -98,21 +115,24 @@ export function ShoeCabinet() {
   )
 }
 
-function ShoeCard({ s, big = false, onMenu }: { s: Shoe; big?: boolean; onMenu: () => void }) {
+/** One pair. Without onMenu it's read-only (someone else's, on their Hooper Profile). */
+export function ShoeCard({ s, big = false, onMenu }: { s: Shoe; big?: boolean; onMenu?: () => void }) {
   return (
     <article className={'sh-card' + (big ? ' big' : '')}>
       {s.photoUrl ? (
-        <img className="sh-photo" src={s.photoUrl} alt={`${s.brand} ${s.model}`} loading="lazy" />
+        <img className={'sh-photo ' + (s.photoCut ? 'cut' : 'own')} src={s.photoUrl} alt={`${s.brand} ${s.model}`} loading="lazy" />
       ) : (
-        <span className="sh-photo sh-photo-empty"><FigmaShoe width={big ? 64 : 44} height={big ? 64 : 44} /></span>
+        <img className="sh-photo cut" src={defaultShoe} alt="" />
       )}
       <div className="sh-text">
         <b>{s.model}</b>
         <span>{s.brand}</span>
       </div>
-      <button type="button" className="pl-more" onClick={onMenu} aria-label={`${s.model} 的選項`}>
-        <IconMore />
-      </button>
+      {onMenu && (
+        <button type="button" className="pl-more" onClick={onMenu} aria-label={`${s.model} 的選項`}>
+          <IconMore />
+        </button>
+      )}
     </article>
   )
 }
@@ -127,15 +147,17 @@ function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void }) {
   const [brandChip, setBrandChip] = useState<string>(shoe ? (known(shoe.brand) ?? OTHER) : '')
   const [otherBrand, setOtherBrand] = useState(shoe && !known(shoe.brand) ? shoe.brand : '')
   const [model, setModel] = useState(shoe?.model ?? '')
-  /** undefined: unchanged; null: removed; string: a new photo. */
-  const [photo, setPhoto] = useState<string | null | undefined>(undefined)
+  /** undefined: unchanged; null: removed; otherwise a new photo. */
+  const [photo, setPhoto] = useState<ShoePhoto | null | undefined>(undefined)
+  const [processing, setProcessing] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const modelRef = useRef<HTMLInputElement>(null)
 
   const brand = (brandChip === OTHER ? otherBrand : brandChip).trim()
-  const preview = photo === undefined ? shoe?.photoUrl : photo ?? undefined
+  const preview = photo === undefined ? shoe?.photoUrl : photo?.dataUrl
+  const previewCut = photo === undefined ? !!shoe?.photoCut : !!photo?.cut
   const suggestions = suggestModels(brand, model, db.shoeModels)
 
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -143,11 +165,14 @@ function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void }) {
     e.target.value = ''
     if (!file) return
     if (!file.type.startsWith('image/')) return setError('請選擇圖片檔')
+    setProcessing(true)
     try {
-      setPhoto(await shoeJpeg(file))
+      setPhoto(await prepareShoePhoto(file))
       setError('')
     } catch {
       setError('無法讀取這張照片，換一張試試')
+    } finally {
+      setProcessing(false)
     }
   }
 
@@ -167,8 +192,8 @@ function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void }) {
     setBusy(true)
     setError('')
     const r = shoe
-      ? await updateShoe(shoe.id, { brand, model: model.trim(), ...(photo !== undefined ? { photo } : {}) })
-      : await addShoe({ brand, model: model.trim(), ...(photo ? { photo } : {}) })
+      ? await updateShoe(shoe.id, { brand, model: model.trim(), ...(photo !== undefined ? { photo: photo?.dataUrl ?? null } : {}) })
+      : await addShoe({ brand, model: model.trim(), ...(photo ? { photo: photo.dataUrl } : {}) })
     setBusy(false)
     if (!r.ok) return setError(r.error)
     toast(shoe ? '已儲存' : '已放進球鞋櫃')
@@ -182,10 +207,12 @@ function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void }) {
 
         <div className="sh-pick">
           <button type="button" className="sh-pick-box" onClick={() => fileRef.current?.click()} aria-label={preview ? '更換照片' : '加上照片'}>
-            {preview ? (
-              <img src={preview} alt="" />
+            {processing ? (
+              <span className="sh-pick-empty">處理照片中…</span>
+            ) : preview ? (
+              <img className={previewCut ? 'cut' : 'own'} src={preview} alt="" />
             ) : (
-              <span className="sh-pick-empty"><FigmaCamera width={30} height={27} /><span>拍下或選一張你的鞋</span></span>
+              <span className="sh-pick-empty"><FigmaCamera width={30} height={27} /><span>拍下或選一張你的鞋</span><small>也可以上傳去背好的 PNG</small></span>
             )}
           </button>
           {preview && (
@@ -234,7 +261,7 @@ function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void }) {
         {error && <p className="pl-error" role="alert">{error}</p>}
         <div className="btn-pair">
           <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>取消</button>
-          <button type="submit" className="btn btn-primary" disabled={busy || !brand || !model.trim()}>{busy ? '儲存中…' : shoe ? '儲存' : '放進球鞋櫃'}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy || processing || !brand || !model.trim()}>{busy ? '儲存中…' : shoe ? '儲存' : '放進球鞋櫃'}</button>
         </div>
       </form>
     </div>

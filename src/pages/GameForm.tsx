@@ -3,11 +3,11 @@ import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import type { GameInput } from '../lib/store'
-import { dayOffset, distanceKm, formatDotDate, formatKm, gameStart, INTENSITY_EN, INTENSITY_HINT, INTENSITY_LABEL } from '../lib/utils'
+import { dayOffset, distanceKm, formatDotDate, formatKm, gameStart, INTENSITY_EN, INTENSITY_HINT, INTENSITY_LABEL, MAX_PLAYERS } from '../lib/utils'
 import type { Court, Intensity } from '../types'
-import { Empty, PageHead, Toggle, useUI } from '../components/ui'
+import { Empty, Money, PageHead, Toggle, useUI } from '../components/ui'
 import { CourtPickerMap } from '../components/CourtPickerMap'
-import { FigmaBill100, FigmaPerson, IconBill, IconCoin, IconMapsPin, IconPinSolid, IconStepArrow } from '../components/Icons'
+import { FigmaPerson, IconMapsPin, IconPinSolid, IconStepArrow } from '../components/Icons'
 import { placesConfigured, usePlaceSearch } from '../lib/places'
 import type { PlaceSuggestion } from '../lib/places'
 
@@ -15,8 +15,6 @@ const STEPS = ['基本資料', '選擇地點', '成員設定', '確認資料']
 const INTENSITIES: Intensity[] = ['high', 'mid', 'low']
 const TITLE_MAX = 15
 const MIN_PLAYERS = 2
-/** The server's limit. "不限人數" is stored as this. */
-const MAX_PLAYERS = 30
 const DRAFT_KEY = 'hooperally.createDraft'
 
 interface Draft {
@@ -606,20 +604,3 @@ function CourtSearch({
   )
 }
 
-/** The fee drawn as NT$ bills and coins (e.g. 200 → two 100s). */
-function Money({ amount }: { amount: number }) {
-  const parts: number[] = []
-  let left = amount
-  for (const d of [1000, 500, 100, 50, 10, 5, 1]) {
-    while (left >= d && parts.length < 6) {
-      parts.push(d)
-      left -= d
-    }
-  }
-  return (
-    <div className="money" aria-hidden>
-      {parts.map((d, i) => (d === 100 ? <FigmaBill100 key={i} /> : d > 100 ? <IconBill key={i} value={d} /> : <IconCoin key={i} value={d} />))}
-      {left > 0 && <span className="money-more">…</span>}
-    </div>
-  )
-}

@@ -128,3 +128,6 @@ export function timeAgo(at: number, now = Date.now()): string {
   if (w < 9) return `${w}w. ago`
   return formatDotDate(toISODate(new Date(at)))
 }
+
+/** The server's player limit. "不限人數" is stored as this. */
+export const MAX_PLAYERS = 30

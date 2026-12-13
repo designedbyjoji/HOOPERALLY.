@@ -153,6 +153,8 @@ create table if not exists shoes (
 create index if not exists shoes_user on shoes (user_id, created_at);
 -- at most one default per user
 create unique index if not exists shoes_one_default on shoes (user_id) where is_default;
+-- Whether other players see your 實戰球鞋櫃 on your Hooper Profile.
+alter table users add column if not exists show_shoes boolean not null default true;
 
 -- Courts (Taipei). Update with: insert … on conflict (id) do update.
 insert into courts (id, name, address, lat, lng, indoor, hue) values
