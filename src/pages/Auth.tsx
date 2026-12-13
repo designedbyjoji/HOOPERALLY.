@@ -6,18 +6,24 @@ import { googleConfigured, lineConfigured, renderGoogleButton, startLineLogin, t
 import type { Gender, Intensity, Position } from '../types'
 import { GENDER_LABEL, INTENSITY_HINT, INTENSITY_LABEL, POSITION_LABEL } from '../lib/utils'
 import { Avatar, Logo, useUI } from '../components/ui'
+import wordmarkSvg from '../assets/HOOPERALLY..svg'
+import courtImg from '../assets/court.webp'
+import dbjSvg from '../assets/DBJ.svg'
 
-/** Short brand splash. Kept under a second and skippable — testers found long intro animations slow. */
+/** Brand splash: shown for 3 seconds, tap anywhere to skip. */
 export function Splash({ onDone }: { onDone?: () => void }) {
   useEffect(() => {
     if (!onDone) return
-    const t = setTimeout(onDone, 900)
+    const t = setTimeout(onDone, 3000)
     return () => clearTimeout(t)
   }, [onDone])
   return (
     <button className="splash" onClick={onDone} aria-label="進入 HOOPERALLY">
-      <Logo size={30} />
-      <span className="splash-sub">球聚 · 找到你的下一場球</span>
+      <div className="splash-hero">
+        <img className="splash-wordmark" src={wordmarkSvg} alt="HOOPERALLY." />
+        <img className="splash-court" src={courtImg} alt="" />
+      </div>
+      <img className="splash-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />
     </button>
   )
 }
