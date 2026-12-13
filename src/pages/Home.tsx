@@ -4,14 +4,13 @@ import { useMe, useStore } from '../lib/store'
 import { upcomingOf } from '../lib/selectors'
 import { useUnreadCount } from '../lib/unread'
 import { PLAYLISTS, SPOTIFY_HOME } from '../lib/playlists'
-import { PageHead, useUI } from '../components/ui'
+import { PageHead } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
 import { FigmaCourt, FigmaScoreboard, FigmaTactics, IconArrowUpRight, IconMusic, IconRecord, IconWalkie } from '../components/Icons'
 
 export function Home() {
   const { db } = useStore()
   const me = useMe()
-  const { toast } = useUI()
   const next = upcomingOf(db, me.id)[0]
   const unread = useUnreadCount(db, me.id)
 
@@ -37,8 +36,8 @@ export function Home() {
       <div className="quick-actions">
         <QuickAction to="/create" label="建立球局" icon={<FigmaCourt width={58} />} />
         <QuickAction to="/me/records" label="我的戰績" icon={<IconRecord width={44} height={34} />} />
-        <QuickAction label="計分版" icon={<FigmaScoreboard width={34} height={29} />} onClick={() => toast('計分版即將推出')} />
-        <QuickAction label="戰術版" icon={<FigmaTactics width={32} height={32} />} onClick={() => toast('戰術版即將推出')} />
+        <QuickAction label="計分版" icon={<FigmaScoreboard width={34} height={29} />} to="/scoreboard" />
+        <QuickAction label="戰術版" icon={<FigmaTactics width={32} height={32} />} to="/clipboard" />
       </div>
       </div>
 

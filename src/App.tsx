@@ -12,6 +12,8 @@ import { GameForm } from './pages/GameForm'
 import { EditProfile, Friends, MyProfile, UserProfile } from './pages/Profile'
 import { Records } from './pages/Records'
 import { Chat, ChatList } from './pages/Chat'
+import { Scoreboard } from './pages/Scoreboard'
+import { Clipboard } from './pages/Clipboard'
 
 /** Pages that show the bottom tab bar on phones. Tablet / desktop always show the side nav. */
 const PHONE_TABS = ['/', '/create', '/me', '/me/records']
@@ -99,6 +101,8 @@ function Root() {
             <Route path="/me/records" element={<Records />} />
             <Route path="/user/:id" element={<UserProfile />} />
             <Route path="/chats" element={<ChatList />} />
+            <Route path="/scoreboard" element={<Scoreboard />} />
+            <Route path="/clipboard" element={<Clipboard />} />
             <Route path="/chat/:userId" element={<Chat />} />
           </Route>
         </Route>

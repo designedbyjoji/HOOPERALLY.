@@ -139,10 +139,10 @@ export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
   const { db, me } = useStore()
   const unread = useUnreadCount(db, me?.id ?? '')
   const items = [
-    { to: '/', label: '主頁面', icon: <IconHomeSolid width={30} height={30} />, end: true },
-    { to: '/explore', label: '周邊球局', icon: <IconMapSolid width={32} height={32} /> },
+    { to: '/', label: '主頁', icon: <IconHomeSolid width={30} height={30} />, end: true },
+    { to: '/explore', label: '球局地圖', icon: <IconMapSolid width={32} height={32} /> },
     { to: '/create', label: '發起球局', icon: <IconBallPlus width={36} height={31} /> },
-    { to: '/chats', label: '訊息', aria: unread ? `訊息，${unread} 則未讀` : undefined, icon: <IconWalkie width={20} height={31} />, wideOnly: true, badge: unread },
+    { to: '/chats', label: '聊天室', aria: unread ? `聊天室，${unread} 則未讀` : undefined, icon: <IconWalkie width={20} height={31} />, wideOnly: true, badge: unread },
   ]
   return (
     <nav className={'app-nav' + (hideOnPhone ? ' phone-hidden' : '')} aria-label="主選單">
