@@ -1880,6 +1880,17 @@ img.svg-file { height: auto; }
   box-shadow: 0 6px 14px rgb(0 0 0 / .4);
 }
 .set-save:disabled { opacity: .6; }
+/* phone: the save button floats just above the tab bar, wherever you have scrolled to */
+@media (max-width: 767px) {
+  .set-body { padding-bottom: calc(max(10px, var(--safe-b) - 12px) + var(--nav-h) + 110px); }
+  .set-foot { padding-top: 0; }
+  .set-save {
+    position: fixed; z-index: 19; left: 50%; translate: -50% 0;
+    bottom: calc(max(10px, var(--safe-b) - 12px) + var(--nav-h) + 14px);
+    padding: 10px 34px; font-size: 18px; white-space: nowrap;
+    box-shadow: 0 8px 20px rgb(0 0 0 / .5);
+  }
+}
 
 @media (min-width: 1024px) {
   .set-head { padding-top: 22px; }
