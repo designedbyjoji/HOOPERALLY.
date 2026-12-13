@@ -17,6 +17,8 @@
   --nav-h: 72px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
   --font-sans: 'Chiron Hei HK', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, -apple-system, sans-serif;
   --font-display: 'Dela Gothic One', var(--font-sans);
   --font-serif: 'Shuei Mincho', 'Noto Serif TC', 'Songti TC', 'PMingLiU', serif;
@@ -68,7 +70,8 @@ body { background: var(--bg); }
   .shell-main.has-tabbar .screen { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 40px); }
 }
 @media (min-width: 768px) {
-  .shell { display: grid; grid-template-columns: 112px minmax(0, 1fr); }
+  /* the side insets are 0 except on a phone lying sideways, where the notch / Dynamic Island sits beside the rail */
+  .shell { display: grid; grid-template-columns: calc(112px + var(--safe-l)) minmax(0, 1fr); padding-right: var(--safe-r); }
   .screen { padding: 28px 36px 48px; max-width: 760px; }
   .screen.narrow { max-width: 640px; }
   .screen.wide { max-width: 1040px; }
@@ -190,7 +193,7 @@ body { background: var(--bg); }
 @media (min-width: 768px) {
   .app-nav {
     position: sticky; top: 12px; left: auto; right: auto; bottom: auto;
-    height: calc(100dvh - 24px); margin: 12px; /* room on every side so the rim and shadow show whole */ padding: 22px 8px; border-radius: 28px;
+    height: calc(100dvh - 24px); margin: 12px 12px 12px calc(12px + var(--safe-l)); /* room on every side so the rim and shadow show whole */ padding: 22px 8px; border-radius: 28px;
     display: flex; flex-direction: column; align-items: center; gap: 26px;
   }
   .app-nav-brand { display: flex; }
@@ -954,7 +957,7 @@ img.svg-file { height: auto; }
 
 .sum-facts, .sum-ident { display: flex; flex-direction: column; gap: 30px; }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
   /* Home: main column + music */
   .home-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(360px, 1fr); gap: 0 clamp(48px, 6vw, 104px); align-items: start; }
   .music-card { padding: 34px 32px 26px; border-radius: 34px; }
@@ -1146,7 +1149,7 @@ img.svg-file { height: auto; }
 .i-tag b { font-size: 13px; font-weight: 700; letter-spacing: .06em; }
 
 /* wide screens: map on the left, the list as a panel on the right */
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
   .gmap-head { padding-top: 20px; }
   .gmap-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 460px); }
   .gmap-map { position: relative; inset: auto; }
@@ -1286,7 +1289,7 @@ img.svg-file { height: auto; }
 
 /* 計分版, wide screens: the pill lies across the court, AWAY left / HOME right, half-court line upright */
 .sb-reset-pill, .sb-mark { display: none; }
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
   .sb-reset-scores { visibility: hidden; }
   .sb-court {
     --pill-h: clamp(220px, 34vh, 330px);
@@ -1351,7 +1354,7 @@ img.svg-file { height: auto; }
 .cb-court { position: relative; z-index: 1; width: min(100cqw, 100cqh * 150 / 280); aspect-ratio: 150 / 280; container-type: inline-size; }
 /* phones: fill the screen like the design; the very ends of the court may run under the header / off the bottom */
 /* phones: leave room under the court for the 畫筆 */
-@media (max-width: 1023px) { .cb-court { --pen-row: 70px; width: min(100cqw - 16px, (100cqh - var(--pen-row)) * 150 / 280); margin-bottom: var(--pen-row); } }
+@media (max-width: 1023px) and ((orientation: portrait) or (min-height: 501px)) { .cb-court { --pen-row: 70px; width: min(100cqw - 16px, (100cqh - var(--pen-row)) * 150 / 280); margin-bottom: var(--pen-row); } }
 .cb-svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .cb-line { fill: none; stroke: #161616; stroke-width: 3px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 
@@ -1422,7 +1425,7 @@ img.svg-file { height: auto; }
   .cb-pill.t2 { right: auto; left: calc(100% + 28px); }
 }
 /* desktop: the court lies on its side (T1 left, T2 right), pills either side, half-court line upright */
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
   .cb-board { padding: 16px 0; }
   .cb-page { --ball: 38px; --piece: 44px; }
   /* as big as fits, leaving room underneath for the pill row (the margin keeps court + pills centred together) */
@@ -1558,7 +1561,7 @@ img.svg-file { height: auto; }
 .cv-send:disabled { color: rgb(255 255 255 / .45); }
 
 /* wide screens: list on the left, the conversation beside it */
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
   .chat-shell { display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); height: 100dvh; }
   .chat-shell .chat-side, .chat-shell.has-thread .chat-side { display: block; max-width: none; height: 100dvh; overflow-y: auto; margin: 0; padding: 0 28px 32px; }
   .chat-shell .chat-main, .chat-shell:not(.has-thread) .chat-main { display: flex; box-shadow: -10px 0 30px rgb(0 0 0 / .3); }
@@ -1649,7 +1652,7 @@ img.svg-file { height: auto; }
   .me-item-icon > * { transform: scale(1.28); } /* back to the original 72/58/54px icons */
   .me-logout { padding: 12px 64px; font-size: 21px; }
 }
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
   .me-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; align-items: start; }
   .me-menu { gap: 20px; }
 }
@@ -1710,7 +1713,7 @@ img.svg-file { height: auto; }
 }
 .pl-add:active { transform: scale(.99); }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
   /* Desktop: default + 新增歌單 on the left, the rest in a column on the right. */
   .pl-body {
     display: grid; max-width: 1240px;
@@ -1767,7 +1770,7 @@ img.svg-file { height: auto; }
   .sh-card.big .sh-text b { font-size: 30px; }
   .sh-card.big .sh-text span { font-size: 15px; }
 }
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
   /* Photo beside the name, as on phones, kept small enough that 新增球鞋 stays on screen below it. */
   .sh-card.big { grid-template-columns: minmax(0, 240px) minmax(0, 1fr); column-gap: 26px; padding: 24px 48px 24px 24px; }
   .sh-card.big .sh-text b { font-size: clamp(30px, 2.4vw, 40px); }
@@ -1867,7 +1870,7 @@ img.svg-file { height: auto; }
 }
 .set-level.on .set-dot { transform: scale(1.08); box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px #fff; }
 .set-desc { align-self: stretch; padding: 9px 10px; border-radius: 3px; font-size: 12.5px; font-weight: 700; line-height: 1.6; letter-spacing: .03em; color: #fff; transition: opacity .2s; }
-@media (min-width: 1024px) { .set-desc { font-size: 13.5px; padding: 10px 12px; } }
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px) { .set-desc { font-size: 13.5px; padding: 10px 12px; } }
 .lv-low .set-dot, .lv-low .set-desc { background: #3a8a96; }
 .lv-mid .set-dot, .lv-mid .set-desc { background: #f2ae3d; color: #161616; }
 .lv-mid .set-dot { color: #fff; }
@@ -1894,7 +1897,7 @@ img.svg-file { height: auto; }
 }
 @keyframes set-save-in { from { opacity: 0; transform: translateY(12px); } }
 
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
   .set-head { padding-top: 22px; }
   .set-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: start; gap: 32px; padding-top: 36px; }
 }
@@ -1924,7 +1927,7 @@ img.svg-file { height: auto; }
 .up-shoes { display: flex; flex-direction: column; gap: 16px; padding-bottom: 30px; }
 .up-shoes .set-label { margin-bottom: -4px; }
 /* The profile's right column is narrower than the cabinet's: keep the 主戰球鞋 side by side, just smaller. */
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
   .up-shoes .sh-card.big { grid-template-columns: minmax(0, 200px) minmax(0, 1fr); padding: 22px 24px; }
   .up-shoes .sh-card.big .sh-text b { font-size: clamp(26px, 2vw, 34px); }
   .up-shoes .sh-card { grid-template-columns: 120px minmax(0, 1fr); padding: 14px 24px 14px 14px; }
@@ -2016,7 +2019,7 @@ img.svg-file { height: auto; }
   .fc-card.big .fc-text > span { font-size: 14px; }
 }
 .fc-add { height: 116px; }
-@media (min-width: 1024px) {
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
   /* 常去球場 gets the wider column so its name stays on one line */
   .fc-body { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
   .fc-card.big { grid-template-columns: 200px minmax(0, 1fr); }
@@ -2123,4 +2126,37 @@ img.svg-file { height: auto; }
   .gd-card .form-card-foot { grid-area: foot; margin-top: 0; }
   .gd-card .mini-mark { font-size: 13px; }
   .gd-actions { align-self: flex-end; width: min(100%, 520px); }
+}
+
+/* ---------- phone lying sideways ----------
+   It gets the wide-screen layouts (the 1024px rules above also match it), squeezed into its short height. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
+  .gmap-head { padding-top: 10px; padding-bottom: 8px; }
+  .app-nav { padding: 14px 8px; gap: 12px; }
+  .app-nav-items { gap: 4px; }
+  .nav-item { height: 54px; }
+  .sb-court { --pill-h: min(220px, 50dvh); padding: 12px 40px; }
+  .sb-team { font-size: 34px; }
+  .sb-reset-scores { visibility: visible; }
+  .sb-reset-pill, .sb-mark { display: none; }
+
+  /* 戰術版: too short for the row of pills under the court, so they stand upright either side of it
+     (as on tablets) and only the pen sits underneath */
+  .cb-page { --piece: 30px; --ball: 28px; }
+  .cb-board { padding: 10px 0; }
+  .cb-court { --pills: calc(var(--piece) + 20px + 12px); }
+  .cb-pill {
+    top: 50%; translate: 0 -50%;
+    width: calc(var(--piece) + 20px); height: auto;
+    flex-direction: column; gap: 6px; padding: 4px 0 10px;
+  }
+  .cb-pill.t1 { left: auto; right: calc(100% + 18px); }
+  .cb-pill.t2 { right: auto; left: calc(100% + 18px); padding: 4px 0 10px; }
+  .cb-pill.t2 .cb-fold { order: 0; }
+  .cb-fold { width: calc(var(--piece) + 20px); height: 30px; }
+  .cb-pill-items { grid-template-rows: 1fr; grid-template-columns: none; }
+  .cb-pill.closed .cb-pill-items, .cb-pill.t2.closed .cb-pill-items { grid-template-rows: 0fr; grid-template-columns: none; margin: -6px 0 0; }
+  .cb-pill-inner { flex-direction: column; gap: 5px; padding: 2px 6px 4px; }
+  .cb-team, .cb-pill.t2 .cb-team { margin: -4px 0 2px; font-size: 13px; }
+  .cb-pen { top: calc(100% + 12px); }
 }
