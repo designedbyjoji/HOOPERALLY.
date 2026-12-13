@@ -45,11 +45,12 @@ export function Explore() {
   const games = useMemo(
     () =>
       db.games
-        .filter((g) => !isPast(g) && !g.playerIds.includes(me.id))
+        // every upcoming game, including the ones you host or have joined
+        .filter((g) => !isPast(g))
         .map((g) => ({ g, d: distanceKm(here, courtOf(db, g)) }))
         .sort((a, b) => a.d - b.d || gameStart(a.g).getTime() - gameStart(b.g).getTime())
         .map(({ g }) => g),
-    [db, me.id, here],
+    [db, here],
   )
 
   return (

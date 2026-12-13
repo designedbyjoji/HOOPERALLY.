@@ -102,7 +102,9 @@ function MapView({ here, games, selectedCourtId, onSelect }: Props) {
           )
         })}
         {selected && (
-          <AdvancedMarker position={selected.court} zIndex={20}>
+          // `clickable`: a marker without a click handler gets pointer-events: none from the library,
+          // so taps on the card would fall through to the map instead of opening the game
+          <AdvancedMarker position={selected.court} zIndex={20} clickable>
             {/* the card floats above the ball; clicks inside it must not reach the map (which would close it) */}
             <div className="map-pop" onClick={(e) => e.stopPropagation()}>
               {selected.games.map((g) => (
