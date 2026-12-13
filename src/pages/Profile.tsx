@@ -43,7 +43,7 @@ function PlayerCard({ user, location, linkable = false, own = linkable, corner }
         <div className="me-ident">
           <h2 className="me-name">
             <span className="ellipsis">{user.displayName}</span>
-            <ProviderMark provider={user.provider} />
+            {own && <ProviderMark provider={user.provider} />}
           </h2>
           <span className="me-handle ellipsis">@{user.handle}</span>
           {location && <span className="me-loc"><IconPinSolid width={12} height={17} /> {location}</span>}
