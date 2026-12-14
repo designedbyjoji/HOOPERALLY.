@@ -63,7 +63,11 @@ export async function loadState(me: string): Promise<State | null> {
          from users`,
         [me],
       ),
-      sql.query(`select id, name, address, lat, lng, indoor, hue, place_id as "placeId" from courts order by name`),
+      sql.query(
+        `select c.id, c.name, c.address, c.lat, c.lng, c.indoor, c.hue, c.place_id as "placeId",
+                (select count(*)::int from favorite_courts f where f.court_id = c.id) as saves
+         from courts c order by c.name`,
+      ),
       sql.query(
         `select g.id, g.title, g.host_id as "hostId", g.court_id as "courtId", g.date,
                 g.start_time as "startTime", g.end_time as "endTime", g.intensity, g.capacity, g.fee, g.notes,

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import type { GameInput } from '../lib/store'
 import { dayOffset, distanceKm, formatDotDate, formatKm, gameStart, INTENSITY_EN, INTENSITY_HINT, INTENSITY_LABEL, MAX_PLAYERS } from '../lib/utils'
@@ -55,9 +55,25 @@ export function GameForm() {
   const { confirm, toast } = useUI()
   const editing = id ? db.games.find((g) => g.id === id) : undefined
 
+  // 收藏球場: the default (主場) first, then the rest in the order they were saved
+  const favorites = useMemo(
+    () =>
+      [...db.favoriteCourts]
+        .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.createdAt - b.createdAt)
+        .flatMap((fav) => {
+          const court = db.courts.find((c) => c.id === fav.courtId)
+          return court ? [{ court, isDefault: fav.isDefault }] : []
+        }),
+    [db.favoriteCourts, db.courts],
+  )
+  const favIds = useMemo(() => new Set(favorites.map((x) => x.court.id)), [favorites])
+  // saved courts first, then by distance
   const courts = useMemo(
-    () => [...db.courts].sort((a, b) => distanceKm(location, a) - distanceKm(location, b)),
-    [db.courts, location],
+    () =>
+      [...db.courts].sort(
+        (a, b) => Number(favIds.has(b.id)) - Number(favIds.has(a.id)) || distanceKm(location, a) - distanceKm(location, b),
+      ),
+    [db.courts, location, favIds],
   )
 
   const [initial] = useState<Draft>(() => {
@@ -81,8 +97,9 @@ export function GameForm() {
       date: dayOffset(1),
       startTime: '20:00',
       endTime: '22:00',
-      courtId: '',
-      place: '',
+      // start from the 主場 saved in 收藏球場, if there is one
+      courtId: favorites.find((x) => x.isDefault)?.court.id ?? '',
+      place: favorites.find((x) => x.isDefault)?.court.name ?? '',
       limit: true,
       capacity: 10,
       paid: false,
@@ -90,6 +107,7 @@ export function GameForm() {
       intensity: 'mid',
     }
   })
+  const [favOnly, setFavOnly] = useState(false)
   const [saved] = useState(() => (editing ? null : loadDraft()))
   const [f, setF] = useState<Draft>(saved?.f ?? initial)
   const [step, setStep] = useState(saved?.step ?? 0)
@@ -176,6 +194,13 @@ export function GameForm() {
     nav(-1)
   }
 
+  // The map shows the courts players actually use: the built-in ones, any court that has had a game,
+  // any court someone saved, plus your own saved courts and the one being chosen. Search finds all.
+  const usedIds = new Set(db.games.map((g) => g.courtId))
+  const mapCourts = courts.filter((c) =>
+    c.id === f.courtId || favIds.has(c.id) || (!favOnly && (!c.placeId || usedIds.has(c.id) || (c.saves ?? 0) > 0)),
+  )
+
   const confirmBtn = (
     <button type="submit" className="pill-btn" disabled={saving}>
       {step < 3 ? '確認' : editing ? '儲存變更' : '建立球局'}
@@ -229,7 +254,10 @@ export function GameForm() {
         {step === 1 && (
           <>
             <CourtPickerMap
-              courts={courts}
+              courts={mapCourts}
+              favoriteIds={favIds}
+              favoritesOnly={favOnly}
+              onFavoritesOnly={favorites.length > 0 ? setFavOnly : undefined}
               selectedId={f.courtId}
               onSelect={(cid) => setF((s) => ({ ...s, courtId: cid, place: db.courts.find((c) => c.id === cid)?.name ?? s.place }))}
             />
@@ -247,6 +275,29 @@ export function GameForm() {
                   {court.address}・{court.indoor ? '室內' : '戶外'}・{formatKm(distanceKm(location, court))}
                 </p>
               )}
+              <div className="fav-pick">
+                <h4 className="fav-pick-label">收藏球場</h4>
+                {favorites.length > 0 ? (
+                  <div className="sh-chips">
+                    {favorites.map(({ court: c, isDefault }) => (
+                      <button
+                        type="button"
+                        key={c.id}
+                        className={'sh-chip fav-chip' + (c.id === f.courtId ? ' on' : '')}
+                        aria-pressed={c.id === f.courtId}
+                        onClick={() => setF((s) => ({ ...s, courtId: c.id, place: c.name }))}
+                      >
+                        {c.name}
+                        {isDefault && <span className="fav-main">主場</span>}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="card-hint">
+                    還沒有收藏球場。<Link to="/me/courts" className="fav-link">到個人檔案收藏常去的球場 →</Link>
+                  </p>
+                )}
+              </div>
             </Card>
           </>
         )}

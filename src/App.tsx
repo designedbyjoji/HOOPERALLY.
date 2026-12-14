@@ -6,6 +6,7 @@ import { resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
 import { AppNav, UIProvider } from './components/ui'
 import { Login, Splash, Welcome } from './pages/Auth'
 import { Home } from './pages/Home'
+import { About } from './pages/About'
 import { Explore } from './pages/Explore'
 import { GameDetail } from './pages/GameDetail'
 import { GameForm } from './pages/GameForm'
@@ -107,6 +108,7 @@ function Root() {
             <Route path="/me/shoes" element={<ShoeCabinet />} />
             <Route path="/user/:id" element={<UserProfile />} />
             <Route path="/chats" element={<ChatList />} />
+            <Route path="/about" element={<About />} />
             <Route path="/scoreboard" element={<Scoreboard />} />
             <Route path="/clipboard" element={<Clipboard />} />
             <Route path="/chat/:userId" element={<Chat />} />

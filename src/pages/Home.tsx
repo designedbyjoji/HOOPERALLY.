@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import { upcomingOf } from '../lib/selectors'
@@ -7,7 +7,22 @@ import { gameChip } from '../lib/utils'
 import { MUSIC_SERVICE } from '../lib/playlists'
 import { PageHead } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
+import wordmarkSvg from '../assets/HOOPERALLY..svg'
+import courtImg from '../assets/court.webp'
+import dbjSvg from '../assets/DBJ.svg'
+import battleLaImg from '../assets/Battle LA.png'
 import { FigmaCourt, FigmaScoreboard, FigmaTactics, IconArrowUpRight, IconMusic, IconRecord, IconWalkie } from '../components/Icons'
+
+/** Tournaments promoted on Home: each card links straight out to the tournament's own site. */
+const EVENTS = [
+  {
+    title: '2026 臺大文學院籃球邀請賽',
+    name: 'Battle LA.',
+    tagline: ['ONE CUP,', 'ONE CHAMP.'],
+    image: battleLaImg,
+    url: 'https://ntuclacup.ntulissa.com',
+  },
+]
 
 export function Home() {
   const { db } = useStore()
@@ -43,6 +58,13 @@ export function Home() {
         <QuickAction label="計分版" icon={<FigmaScoreboard width={34} height={29} />} to="/scoreboard" />
         <QuickAction label="戰術版" icon={<FigmaTactics width={32} height={32} />} to="/clipboard" />
       </div>
+
+      <h2 className="home-title">關於 HOOPERALLY. 球聚</h2>
+      <Link to="/about" className="about-card" aria-label="關於 HOOPERALLY. 球聚" style={{ '--about-court': `url("${courtImg}")` } as CSSProperties}>
+        <img className="about-wordmark" src={wordmarkSvg} alt="" />
+        <img className="about-court" src={courtImg} alt="" />
+        <img className="about-credit" src={dbjSvg} alt="" />
+      </Link>
       </div>
 
       <div className="home-aside">
@@ -79,8 +101,31 @@ export function Home() {
           {playlist && <Link className="more-btn" to="/me/playlists">更多</Link>}
         </div>
       </section>
+
+      <h2 className="home-title">打個比賽？</h2>
+      {EVENTS.map((e) => (
+        <a key={e.url} className="event-card" href={e.url} target="_blank" rel="noreferrer" style={{ backgroundImage: `url("${e.image}")` }}>
+          <div className="ev-top">
+            <h3 className="ev-title">{e.title}</h3>
+            <span className="ev-name">{e.name}</span>
+          </div>
+          <div className="mc-foot">
+            <p className="mc-tagline">{e.tagline[0]}<br />{e.tagline[1]}</p>
+            <span className="more-btn">了解更多</span>
+          </div>
+        </a>
+      ))}
       </div>
       </div>
+
+      <footer className="home-footer">
+        <div className="hf-marks">
+          <img className="hf-wordmark" src={wordmarkSvg} alt="HOOPERALLY." />
+          <span className="hf-divider" aria-hidden />
+          <img className="hf-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />
+        </div>
+        <p className="hf-copy">© 2026 Designed by Joji Co., Ltd. All Rights Reserved.</p>
+      </footer>
     </div>
   )
 }

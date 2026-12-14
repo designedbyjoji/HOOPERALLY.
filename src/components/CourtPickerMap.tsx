@@ -8,7 +8,22 @@ const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined
 const MAP_ID = (import.meta.env.VITE_GOOGLE_MAPS_MAP_ID as string | undefined) || 'DEMO_MAP_ID'
 
 /** Step 2 of creating a game: every court as a pin; tap one to choose it. Expands to full screen. */
-export function CourtPickerMap({ courts, selectedId, onSelect }: { courts: Court[]; selectedId: string; onSelect: (id: string) => void }) {
+export function CourtPickerMap({
+  courts,
+  favoriteIds,
+  favoritesOnly = false,
+  onFavoritesOnly,
+  selectedId,
+  onSelect,
+}: {
+  courts: Court[]
+  favoriteIds?: Set<string>
+  favoritesOnly?: boolean
+  /** Shows the 只顯示收藏球場 switch over the map when given. */
+  onFavoritesOnly?: (v: boolean) => void
+  selectedId: string
+  onSelect: (id: string) => void
+}) {
   const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
@@ -34,8 +49,23 @@ export function CourtPickerMap({ courts, selectedId, onSelect }: { courts: Court
   return (
     <div className={'pick-map' + (expanded ? ' expanded' : '')}>
       <APIProvider apiKey={API_KEY} language="zh-TW" region="TW">
-        <PickerMap courts={courts} selectedId={selectedId} onSelect={onSelect} expanded={expanded} />
+        <PickerMap courts={courts} favoriteIds={favoriteIds} selectedId={selectedId} onSelect={onSelect} expanded={expanded} />
       </APIProvider>
+      {onFavoritesOnly && (
+        <label className="map-fav-switch">
+          <span>只顯示收藏球場</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={favoritesOnly}
+            aria-label="只顯示收藏球場"
+            className={'toggle' + (favoritesOnly ? ' on' : '')}
+            onClick={() => onFavoritesOnly(!favoritesOnly)}
+          >
+            <i />
+          </button>
+        </label>
+      )}
       <button type="button" className="map-expand" onClick={() => setExpanded((v) => !v)} aria-label={expanded ? '縮小地圖' : '放大地圖'}>
         {expanded ? <IconCollapse /> : <IconExpand />}
       </button>
@@ -43,7 +73,7 @@ export function CourtPickerMap({ courts, selectedId, onSelect }: { courts: Court
   )
 }
 
-function PickerMap({ courts, selectedId, onSelect, expanded }: { courts: Court[]; selectedId: string; onSelect: (id: string) => void; expanded: boolean }) {
+function PickerMap({ courts, favoriteIds, selectedId, onSelect, expanded }: { courts: Court[]; favoriteIds?: Set<string>; selectedId: string; onSelect: (id: string) => void; expanded: boolean }) {
   const { location } = useStore()
   const status = useApiLoadingStatus()
   const selected = courts.find((c) => c.id === selectedId)
@@ -70,9 +100,10 @@ function PickerMap({ courts, selectedId, onSelect, expanded }: { courts: Court[]
       {courts.map((c) => {
         const on = c.id === selectedId
         return (
-          <AdvancedMarker key={c.id} position={c} zIndex={on ? 10 : 1} title={c.name} onClick={() => onSelect(c.id)}>
+          <AdvancedMarker key={c.id} position={c} zIndex={on ? 10 : favoriteIds?.has(c.id) ? 5 : 1} title={c.name} onClick={() => onSelect(c.id)}>
             <span className={'ball-pin fc-pin pick-pin' + (on ? ' on' : '')}>
               <FigmaCourt width={40} />
+              {favoriteIds?.has(c.id) && <b className="pick-fav" aria-label="收藏球場">★</b>}
               <span className="pick-pin-name">{c.name}</span>
             </span>
           </AdvancedMarker>

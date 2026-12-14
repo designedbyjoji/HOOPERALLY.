@@ -71,7 +71,7 @@ function MapView({ courts, selectedId, onSelect }: Props) {
           )
         })}
         {selected && (
-          <AdvancedMarker position={selected} zIndex={20}>
+          <AdvancedMarker position={selected} zIndex={20} clickable>
             {/* clicks inside the card must not reach the map (which would close it) */}
             <div className="fc-pop" onClick={(e) => e.stopPropagation()}>
               <div className="fc-pop-text">

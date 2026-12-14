@@ -39,6 +39,8 @@ export interface Court {
   hue: number
   /** Set for courts a player added from Google Maps. */
   placeId?: string
+  /** How many players saved it in 收藏球場 (any user). */
+  saves?: number
 }
 
 export interface Game {
