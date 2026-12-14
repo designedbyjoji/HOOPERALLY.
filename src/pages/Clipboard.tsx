@@ -306,7 +306,7 @@ function BallArt() {
  * circle, and at each end the key (filled with the team colour), free-throw circle, backboard and rim,
  * the three-point line, and the hash marks on the sidelines. Lying down on wide screens.
  */
-function Court({ wide }: { wide: boolean }) {
+export function Court({ wide }: { wide: boolean }) {
   const end = (flip: boolean, color: string) => {
     const y = (v: number) => (flip ? 280 - v : v)
     const toward = flip ? 0 : 1 // arc sweep that bulges away from this baseline

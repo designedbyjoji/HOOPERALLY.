@@ -192,7 +192,7 @@ function ProviderMark({ provider }: { provider: User['provider'] }) {
   return <img className="me-provider" src={lineLogo} width="22" height="22" alt="LINE 帳號" />
 }
 
-const INTENSITY_SCALE: { id: Intensity; dot: string; text: string }[] = [
+export const INTENSITY_SCALE: { id: Intensity; dot: string; text: string }[] = [
   { id: 'low', dot: 'LO', text: '純粹流汗、新手友善，節奏輕鬆無壓力' },
   { id: 'mid', dot: 'M', text: '具備基礎觀念與跑位，講求團隊配合與節奏' },
   { id: 'high', dot: 'HI', text: '系隊／校隊以上強度，高對抗、快節奏全力求勝' },

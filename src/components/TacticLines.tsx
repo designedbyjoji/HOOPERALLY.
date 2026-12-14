@@ -98,7 +98,7 @@ export function ToolIcon({ tool }: { tool: Tool }) {
 
 /**
  * 畫筆: sits between the two team pills. The main button shows the pen in use and opens the list of
- * strokes; undo removes the last line, the bin clears them all.
+ * strokes; 移動 before it goes back to dragging pieces; undo removes the last line, the bin clears them all.
  */
 export function PenPill({
   tool,
@@ -146,12 +146,18 @@ export function PenPill({
               <span>{t.zh} <em>{t.en}</em></span>
             </button>
           ))}
-          <button role="menuitemradio" aria-checked={tool === null} className={'cb-pen-move' + (tool === null ? ' on' : '')} onClick={() => { setTool(null); setMenu(false) }}>
-            <MoveIcon />
-            <span>移動棋子</span>
-          </button>
         </div>
       )}
+      {/* first in the pill: back to dragging pieces in one tap, right after drawing a line */}
+      <button
+        className={'cb-pen-btn' + (tool === null ? ' on' : '')}
+        onClick={() => { setTool(null); setMenu(false) }}
+        aria-pressed={tool === null}
+        aria-label="移動"
+        title="移動"
+      >
+        <MoveIcon />
+      </button>
       <button
         className={'cb-pen-main' + (tool ? ' on' : '')}
         onClick={() => setMenu((v) => !v)}
@@ -183,7 +189,5 @@ const TrashIcon = () => (
   <svg {...ic}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
 )
 const MoveIcon = () => (
-  <svg width="40" height="18" viewBox="0 0 40 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M20 2v14M13 9h14M17 5l3-3 3 3M17 13l3 3 3-3M16 6l-3 3 3 3M24 6l3 3-3 3" />
-  </svg>
+  <svg {...ic}><path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" /></svg>
 )

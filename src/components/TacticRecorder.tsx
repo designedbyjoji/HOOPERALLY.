@@ -151,13 +151,12 @@ export function useTacticRecording(getScene: () => Scene, wide: boolean): Record
     }
     setPhase('arming')
     try {
-      mic.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
-    } catch {
+      mic.current = await getMic()
+    } catch (e) {
+      console.warn('[錄影] 麥克風', e)
       const go = await confirm({
         title: '無法使用麥克風',
-        message:
-          (inApp === 'line' ? 'LINE 內建瀏覽器可能不允許錄音，可以改用 Safari 或 Chrome 開啟。' : '請到瀏覽器或手機設定允許使用麥克風。') +
-          '\n要只錄畫面（沒有聲音）嗎？',
+        message: micProblem(e, inApp) + '\n\n要只錄畫面（沒有聲音）嗎？',
         confirmText: '只錄畫面',
       })
       if (!go) return setPhase('idle')
@@ -242,6 +241,36 @@ export function useTacticRecording(getScene: () => Scene, wide: boolean): Record
   }
 
   return { phase, count, seconds, clip, start: () => void start(), stop, cancelCountdown, save, discard, redo: () => void redo() }
+}
+
+/** The microphone, cleaned up for speech; plain audio if the browser won't take those settings. */
+async function getMic(): Promise<MediaStream> {
+  if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('no mediaDevices'), { name: 'NoMediaDevices' })
+  try {
+    return await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+  } catch (e) {
+    const name = (e as Error)?.name
+    if (name === 'NotAllowedError' || name === 'SecurityError') throw e
+    return navigator.mediaDevices.getUserMedia({ audio: true })
+  }
+}
+
+/** What went wrong with the microphone, and where to fix it. */
+function micProblem(e: unknown, inApp: 'line' | 'other' | null): string {
+  const name = (e as Error)?.name
+  const ua = navigator.userAgent
+  const iOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+  const safari = /Safari\//.test(ua) && !/Chrome|CriOS|FxiOS|Edg/.test(ua)
+  if (inApp === 'line') return 'LINE 內建瀏覽器不允許錄音，請改用 Safari 或 Chrome 開啟 HOOPERALLY。'
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    if (iOS) return '麥克風權限被拒絕。\n請到 iPhone「設定 › App › Safari › 麥克風」改成「詢問」或「允許」，再重新整理頁面。'
+    if (safari) return '麥克風權限被拒絕。\n請到 Safari「設定 › 網站 › 麥克風」把這個網站改成「允許」；也請確認 Mac「系統設定 › 隱私權與安全性 › 麥克風」有打開 Safari。'
+    return '麥克風權限被拒絕。\n請點網址列左邊的圖示允許麥克風，再試一次。'
+  }
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return '找不到麥克風，請確認裝置有麥克風（或已接上耳機麥克風）。'
+  if (name === 'NotReadableError' || name === 'AbortError') return '麥克風正被其他 App 使用（例如通話或視訊會議），請先關掉再試。'
+  if (name === 'NoMediaDevices') return '這個網址無法使用麥克風（需要 https 連線）。'
+  return `麥克風無法啟動（${name || '未知錯誤'}）。`
 }
 
 function download(url: string, name: string) {
