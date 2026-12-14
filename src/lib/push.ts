@@ -1,3 +1,4 @@
+import { inAppBrowser } from './auth'
 /**
  * Web Push on the client: registering public/sw.js, asking for permission and handing this browser's
  * subscription to the server (savePushSubscription / removePushSubscription in api/action.ts).
@@ -23,7 +24,7 @@ const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 
 export function pushSupport(): PushSupport {
-  if (/\bLine\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent)) return 'in-app'
+  if (inAppBrowser()) return 'in-app'
   if (isIOS() && !isStandalone()) return 'ios-install'
   if (!PUBLIC_KEY || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported'
   return 'ok'

@@ -312,6 +312,8 @@ body { background: var(--bg); }
 .auth-panel-body { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 20px; margin: auto 0; }
 .auth-heading { font-size: 28px; font-weight: 700; letter-spacing: .04em; }
 .auth-buttons { display: flex; flex-direction: column; gap: 14px; }
+.auth-inapp { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.6; color: #f6f3eeb3; }
+.auth-inapp p { margin: 0; }
 .btn-line, .btn-google { height: 44px; border-radius: 999px; font-size: 16px; font-weight: 700; gap: 10px; }
 .btn-line { background: #06c755; color: #fff; }
 .btn-line:hover:not(:disabled) { background: #05b34c; }

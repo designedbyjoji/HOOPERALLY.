@@ -132,14 +132,53 @@ export async function renderGoogleButton(
 
 type Liff = typeof import('@line/liff').default
 let liffReady: Promise<Liff> | null = null
+/** Set once liff.init() has finished, so a tap can call liff.login() without waiting. */
+let liffLoaded: Liff | null = null
+
+/** How long to wait for the LIFF SDK before giving up, so a stuck init never leaves a blank page. */
+const LIFF_TIMEOUT_MS = 10_000
 
 function loadLiff(): Promise<Liff> {
   // Imported on demand so the SDK only downloads for people who use LINE login.
-  liffReady ??= import('@line/liff').then(async ({ default: liff }) => {
-    await liff.init({ liffId: LIFF_ID })
-    return liff
+  liffReady ??= Promise.race([
+    import('@line/liff').then(async ({ default: liff }) => {
+      await liff.init({ liffId: LIFF_ID })
+      liffLoaded = liff
+      return liff
+    }),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('LINE 登入載入逾時，請重新整理，或改用 Safari / Chrome 開啟')), LIFF_TIMEOUT_MS),
+    ),
+  ])
+  // Let a later attempt try again instead of reusing a failed load.
+  liffReady.catch(() => {
+    liffReady = null
   })
   return liffReady
+}
+
+/**
+ * Load LIFF ahead of time (call when the login screen shows). Then the LINE button can redirect
+ * within the tap itself: iOS / Android only hand the LINE login URL to the LINE app (auto login)
+ * for user-initiated navigation, not for a redirect made after async work.
+ */
+export function prepareLine(): void {
+  if (lineConfigured) loadLiff().catch(() => {})
+}
+
+/** Opened inside LINE / Facebook / Instagram instead of a real browser. */
+export function inAppBrowser(): 'line' | 'other' | null {
+  const ua = navigator.userAgent
+  if (/\bLine\//i.test(ua)) return 'line'
+  if (/FBAN|FBAV|Instagram/i.test(ua)) return 'other'
+  return null
+}
+
+/** This page's URL with LINE's flag to reopen it in the phone's default browser. */
+export function externalBrowserUrl(): string {
+  const u = new URL(location.href)
+  u.searchParams.set('openExternalBrowser', '1')
+  return u.toString()
 }
 
 /** True when this page load is LINE redirecting back after login, or the app runs inside LINE. */
@@ -176,6 +215,11 @@ export async function resumeLine(): Promise<boolean> {
 
 /** Start LINE login. Usually navigates away to LINE and comes back (see resumeLine). */
 export async function startLineLogin(): Promise<boolean> {
+  // Already loaded: redirect right now, still inside the tap (liff.login() is synchronous).
+  if (liffLoaded && !liffLoaded.isLoggedIn()) {
+    liffLoaded.login({ redirectUri: location.origin + location.pathname })
+    return false
+  }
   const liff = await loadLiff()
   if (liff.isLoggedIn()) return lineSignIn(liff)
   liff.login({ redirectUri: location.origin + location.pathname })

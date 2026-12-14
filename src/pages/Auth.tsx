@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
-import { googleConfigured, lineConfigured, renderGoogleButton, startLineLogin, takeAuthError } from '../lib/auth'
+import { externalBrowserUrl, googleConfigured, inAppBrowser, lineConfigured, prepareLine, renderGoogleButton, startLineLogin, takeAuthError } from '../lib/auth'
 import { useUI } from '../components/ui'
 import { BasicInfoSection, HomeAreaSection, IdentitySection, PlayerCard, useProfileForm } from './Profile'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
@@ -70,8 +70,14 @@ export function Login() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Load LIFF now, so tapping the LINE button can go straight to LINE (and open the LINE app).
+  useEffect(prepareLine, [])
+
+  /** Google refuses to sign in inside other apps' built-in browsers, so send people to a real one. */
+  const inApp = inAppBrowser()
+
   useEffect(() => {
-    if (!googleConfigured || !googleEl.current) return
+    if (inApp || !googleConfigured || !googleEl.current) return
     renderGoogleButton(googleEl.current, done, toast).catch(() => toast('Google 登入載入失敗，請檢查網路'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -138,7 +144,18 @@ export function Login() {
             <button className="btn btn-block btn-line" onClick={onLine} disabled={busy}>
               <LineIcon /> {busy ? '前往 LINE…' : '使用 LINE 登入'}
             </button>
-            {googleConfigured ? (
+            {inApp ? (
+              <div className="auth-inapp">
+                <p>Google 登入無法在{inApp === 'line' ? ' LINE ' : ' App '}內建瀏覽器使用。</p>
+                {inApp === 'line' ? (
+                  <a className="btn btn-block btn-google" href={externalBrowserUrl()}>
+                    <GoogleIcon /> 用瀏覽器開啟以使用 Google 登入
+                  </a>
+                ) : (
+                  <p>請點右上角「⋯」選單，選擇「在瀏覽器中開啟」。</p>
+                )}
+              </div>
+            ) : googleConfigured ? (
               // Google's own button sits invisibly on top, so it keeps handling the click,
               // but its "sign in as <name>" personalisation never shows.
               <div className="google-wrap">
