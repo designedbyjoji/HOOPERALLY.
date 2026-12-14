@@ -45,6 +45,11 @@ export interface ProfileInput {
   weight: number
   positions: Position[]
   intensity: Intensity
+  handle?: string
+  /** A photo picked on the device (JPEG data URL). */
+  avatarUrl?: string
+  avatarHue?: number
+  showBasicInfo?: boolean
 }
 
 export type GameInput = Omit<Game, 'id' | 'hostId' | 'playerIds' | 'createdAt'>

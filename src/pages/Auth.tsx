@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useMe, useStore } from '../lib/store'
+import { useStore } from '../lib/store'
 import { googleConfigured, lineConfigured, renderGoogleButton, startLineLogin, takeAuthError } from '../lib/auth'
-import type { Gender, Intensity, Position } from '../types'
-import { GENDER_LABEL, INTENSITY_HINT, INTENSITY_LABEL, POSITION_LABEL } from '../lib/utils'
-import { Avatar, Logo, useUI } from '../components/ui'
+import { useUI } from '../components/ui'
+import { BasicInfoSection, HomeAreaSection, IdentitySection, PlayerCard, useProfileForm } from './Profile'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import courtImg from '../assets/court.webp'
 import dbjSvg from '../assets/DBJ.svg'
@@ -94,158 +93,156 @@ export function Login() {
 
   return (
     <div className="auth-page">
-      <aside className="auth-brand" aria-hidden>
-        <div className="auth-brand-court" />
-        <div className="auth-brand-text">
-          <Logo size={44} />
-          <p>不用在社團貼文底下等留言。<br />時間、地點、強度、費用一次看清楚，<br />找到適合你的球局。</p>
+      <CourtPattern />
+      <aside className="auth-brand">
+        <div className="auth-brand-hero">
+          <img className="auth-wordmark" src={wordmarkSvg} alt="HOOPERALLY." />
+          <p className="auth-tagline">球聚，球友集結</p>
+        </div>
+        <div className="auth-cards" aria-hidden>
+          <div className="auth-cards-track">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Fragment key={i}>
+                <div className="auth-quote">
+                  不想在社團貼文底下等留言？<br />時間地點、費用一次看清楚，<br />找到最適合你的球局。
+                </div>
+                <div className="auth-quote">
+                  HOOPER (n.) 打籃球的人<br />RALLY (v.) 集結
+                </div>
+                <div className="auth-quote">
+                  你可以在球局頁面看到其他球友的<br />籃球經驗、擅長位置與運動強度，<br />判斷球局是否適合你。
+                </div>
+                <div className="auth-quote">
+                  想在室內球場打球卻擔心場地費太貴？<br />加入球局和球友們一同分擔<br />兼顧興趣和你的荷包！
+                </div>
+                <div className="auth-quote">
+                  一個人打球也不尷尬。<br />開打前先看同場球友戰績與球風標籤，<br />還有專屬球場歌單暖場。
+                </div>
+                <div className="auth-quote">
+                  別讓你的汗水白流。<br />記錄實戰勝率、實戰鞋櫃與球場足跡<br />打造你的專屬球員卡。
+                </div>
+                <div className="auth-quote">
+                  還在十幾個社團刷缺額？<br />打開地圖，今晚附近哪裡缺人<br />一秒直接卡位。
+                </div>
+              </Fragment>
+            ))}
+          </div>
         </div>
       </aside>
 
-      <main className="auth-card">
-        <div className="auth-hero">
-          <Logo size={30} />
-          <p className="muted">球聚 · 把找球局變簡單</p>
-        </div>
+      <main className="auth-panel">
+        <div className="auth-panel-body">
+          <h1 className="auth-heading">登入開始打球</h1>
 
-        <h1 className="auth-title">登入開始打球</h1>
-        <p className="muted small">首次登入會自動建立帳號，不需要另外註冊。</p>
-
-        <div className="auth-buttons">
-          <button className="btn btn-block btn-line" onClick={onLine} disabled={busy}>
-            <LineIcon /> {busy ? '前往 LINE…' : '使用 LINE 登入'}
-          </button>
-          {googleConfigured ? (
-            <div ref={googleEl} className="google-slot" />
-          ) : (
-            <button className="btn btn-block btn-google" onClick={() => notConfigured('Google', 'VITE_GOOGLE_CLIENT_ID')}>
-              <GoogleIcon /> 使用 Google 登入
+          <div className="auth-buttons">
+            <button className="btn btn-block btn-line" onClick={onLine} disabled={busy}>
+              <LineIcon /> {busy ? '前往 LINE…' : '使用 LINE 登入'}
             </button>
-          )}
-        </div>
+            {googleConfigured ? (
+              // Google's own button sits invisibly on top, so it keeps handling the click,
+              // but its "sign in as <name>" personalisation never shows.
+              <div className="google-wrap">
+                <div className="btn btn-block btn-google" aria-hidden>
+                  <GoogleIcon /> 使用 Google 帳號登入
+                </div>
+                <div className="google-overlay">
+                  <div ref={googleEl} className="google-slot" />
+                </div>
+              </div>
+            ) : (
+              <button className="btn btn-block btn-google" onClick={() => notConfigured('Google', 'VITE_GOOGLE_CLIENT_ID')}>
+                <GoogleIcon /> 使用 Google 帳號登入
+              </button>
+            )}
+          </div>
 
-        <p className="auth-legal muted small">
-          登入即表示你同意我們取得你的 LINE / Google 名稱與大頭貼，用於顯示在球局與個人檔案。我們不會代你發文。登入即代表你同意<a href="/terms.html">服務條款</a>與<a href="/privacy.html">隱私權政策</a>。
-        </p>
+          <p className="auth-legal">
+            登入即表示同意我們取得您的 LINE / Google 帳號名稱與大頭貼，用於顯示在球局與個人檔案。登入即代表您同意 HOOPERALLY. <a href="/terms.html">服務條款</a>與<a href="/privacy.html">隱私權政策</a>。
+          </p>
+        </div>
+        <img className="auth-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />
       </main>
     </div>
   )
 }
 
-const POSITIONS: Position[] = ['G', 'F', 'C']
-const INTENSITIES: Intensity[] = ['high', 'mid', 'low']
-const GENDERS: Gender[] = ['male', 'female', 'other']
+/** Faint staggered courts behind the login page. */
+function CourtPattern() {
+  return (
+    <svg className="auth-pattern" aria-hidden>
+      <defs>
+        <pattern id="auth-courts" width="400" height="270" patternUnits="userSpaceOnUse" x="-50" y="-40">
+          <image href={courtImg} x="0" y="0" width="160" height="85" />
+          <image href={courtImg} x="200" y="135" width="160" height="85" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#auth-courts)" />
+    </svg>
+  )
+}
 
-/** One-time basketball profile after the first LINE / Google login. */
+/**
+ * 帳戶申辦: the one-time basketball profile after the first LINE / Google login.
+ * Left: the player card, updating as you type. Right: the same fields as 基本資料.
+ */
 export function Welcome() {
-  const { completeProfile } = useStore()
-  const me = useMe()
+  const { completeProfile, setLocation, location } = useStore()
   const nav = useNavigate()
+  const { f, set, problem, patch, pickedLocation, setGpsLoc, preview } = useProfileForm()
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [f, setF] = useState({
-    displayName: me.displayName,
-    gender: me.gender,
-    height: '',
-    weight: '',
-    positions: me.positions,
-    intensity: me.intensity,
-  })
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }))
 
   const finish = async (e: FormEvent) => {
     e.preventDefault()
     if (saving) return
-    const height = Number(f.height)
-    const weight = Number(f.weight)
-    if (!f.displayName.trim()) return setError('請輸入你希望被稱呼的名字')
-    if (!(height >= 120 && height <= 230)) return setError('請輸入 120–230 之間的身高')
-    if (!(weight >= 30 && weight <= 200)) return setError('請輸入 30–200 之間的體重')
-    if (f.positions.length === 0) return setError('請至少選擇一個擅長位置')
+    if (problem) return setError(problem)
+    setError('')
     setSaving(true)
-    const r = await completeProfile({ ...f, height, weight })
+    const r = await completeProfile(patch())
     setSaving(false)
     if (!r.ok) return setError(r.error)
+    const picked = pickedLocation()
+    if (picked) setLocation(picked)
     nav('/', { replace: true })
   }
 
-  const providerName = me.provider === 'line' ? 'LINE' : me.provider === 'google' ? 'Google' : ''
-
   return (
-    <div className="screen auth narrow">
-      <div className="auth-top">
-        <Logo size={16} />
-      </div>
-      <div className="welcome-id">
-        <Avatar user={me} size={56} />
-        <div>
-          <div className="bold">{me.displayName}</div>
-          {providerName && <div className="muted small">已透過 {providerName} 登入{me.email ? ` · ${me.email}` : ''}</div>}
+    <div className="auth-page wel-page">
+      <CourtPattern />
+      <aside className="wel-brand">
+        <div className="wel-card">
+          <PlayerCard user={preview} location={f.loc || location.label} own draft />
         </div>
-      </div>
-      <h1 className="auth-title">讓我們先<br />了解你一下。</h1>
-      <p className="muted small">— 這些資訊能幫其他球友判斷球局是否適合，之後也可以隱藏</p>
+        <div className="wel-sign">
+          <img className="wel-wordmark" src={wordmarkSvg} alt="HOOPERALLY." />
+          <img className="wel-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />
+        </div>
+      </aside>
 
-      <form className="stack" onSubmit={finish}>
-        <label className="field">
-          <span>你希望我們如何稱呼你？</span>
-          <input value={f.displayName} onChange={(e) => set('displayName', e.target.value)} maxLength={20} required />
-        </label>
-        <div className="grid-2">
-          <label className="field big-num">
-            <span>你的身高？</span>
-            <div className="unit-input">
-              <input inputMode="numeric" value={f.height} onChange={(e) => set('height', e.target.value.replace(/\D/g, ''))} placeholder="180" required />
-              <em>cm</em>
+      <main className="wel-panel">
+        <form className="wel-form" onSubmit={finish} noValidate>
+          <header className="wel-head">
+            <h1 className="wel-title">讓我們先<br />了解你一下。</h1>
+            <p className="wel-sub">這些資訊能幫其他球友判斷球局是否適合，之後也可以隱藏。</p>
+          </header>
+
+          <div className="wel-preview">
+            <PlayerCard user={preview} location={f.loc || location.label} own draft />
+          </div>
+
+          <IdentitySection f={f} set={set} />
+          <HomeAreaSection f={f} set={set} setGpsLoc={setGpsLoc} />
+          <BasicInfoSection f={f} set={set} showToggle={false} />
+
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {/* appears once everything is filled in, then floats at the bottom of the screen */}
+          {(!problem || saving) && (
+            <div className="wel-foot">
+              <button type="submit" className="set-save wel-save" disabled={saving}>{saving ? '建立中…' : '確認資料，加入球聚'}</button>
             </div>
-          </label>
-          <label className="field big-num">
-            <span>你的體重？</span>
-            <div className="unit-input">
-              <input inputMode="numeric" value={f.weight} onChange={(e) => set('weight', e.target.value.replace(/\D/g, ''))} placeholder="75" required />
-              <em>kg</em>
-            </div>
-          </label>
-        </div>
-        <fieldset className="field">
-          <legend>你的擅長位置？（可複選）</legend>
-          <div className="seg">
-            {POSITIONS.map((p) => {
-              const on = f.positions.includes(p)
-              return (
-                <button type="button" key={p} className={on ? 'on' : ''} aria-pressed={on}
-                  onClick={() => set('positions', on ? f.positions.filter((x) => x !== p) : [...f.positions, p])}>
-                  {POSITION_LABEL[p]} <b>{p}</b>
-                </button>
-              )
-            })}
-          </div>
-        </fieldset>
-        <fieldset className="field">
-          <legend>你平常的運動強度？</legend>
-          <div className="choice-list">
-            {INTENSITIES.map((i) => (
-              <button type="button" key={i} className={'choice ' + (f.intensity === i ? 'on' : '')} aria-pressed={f.intensity === i} onClick={() => set('intensity', i)}>
-                <span className={`dot dot-${i}`} />
-                <b>{INTENSITY_LABEL[i]}</b>
-                <span className="muted small">{INTENSITY_HINT[i]}</span>
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <fieldset className="field">
-          <legend>性別</legend>
-          <div className="seg">
-            {GENDERS.map((g) => (
-              <button type="button" key={g} className={f.gender === g ? 'on' : ''} onClick={() => set('gender', g)} aria-pressed={f.gender === g}>
-                {GENDER_LABEL[g]}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        {error && <p className="form-error" role="alert">{error}</p>}
-        <button className="btn btn-primary btn-block" type="submit">確認，開始找球局</button>
-      </form>
+          )}
+        </form>
+      </main>
     </div>
   )
 }

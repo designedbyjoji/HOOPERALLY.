@@ -118,10 +118,10 @@ export async function renderGoogleButton(
   el.innerHTML = ''
   api.renderButton(el, {
     type: 'standard',
-    theme: 'filled_black',
+    theme: 'outline',
     shape: 'pill',
     size: 'large',
-    text: 'continue_with',
+    text: 'signin_with',
     logo_alignment: 'left',
     locale: 'zh-TW',
     width: Math.min(400, Math.max(200, Math.floor(el.getBoundingClientRect().width))),

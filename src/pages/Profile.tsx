@@ -11,6 +11,7 @@ import type { Gender, Intensity, Position, Shoe, User } from '../types'
 import { ShoeCard } from './ShoeCabinet'
 import { Avatar, Empty, PageHead, TopBar, useUI } from '../components/ui'
 import { DistrictMenu } from '../components/DistrictMenu'
+import { AvatarCropper } from '../components/AvatarCropper'
 import { FigmaCamera, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconCheck, IconPinSolid, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 
 /* ---------- shared pieces ---------- */
@@ -25,13 +26,17 @@ function Stat({ label, value, to }: { label: string; value: ReactNode; to?: stri
   )
 }
 
-/** The dark card: avatar, name, stats, and the white strip of basic info when 顯示在個人檔案 is on. */
-function PlayerCard({ user, location, linkable = false, own = linkable, corner }: {
+/**
+ * The dark card: avatar, name, stats, and the white strip of basic info when 顯示在個人檔案 is on.
+ * `draft`: a live preview of a profile still being filled in, so the strip always shows, with — for what's missing.
+ */
+export function PlayerCard({ user, location, linkable = false, own = linkable, corner, draft = false }: {
   user: User
   location?: string
   linkable?: boolean
   own?: boolean
   corner?: ReactNode
+  draft?: boolean
 }) {
   const { db } = useStore()
   const stats = statsOf(db, user.id)
@@ -55,11 +60,11 @@ function PlayerCard({ user, location, linkable = false, own = linkable, corner }
         <Stat label="總約局數" value={stats.games} to={linkable ? '/me/records' : undefined} />
         <Stat label="勝場/敗場" value={`${stats.wins}/${stats.losses}`} to={linkable ? '/me/records' : undefined} />
       </div>
-      {user.showBasicInfo && (
+      {(user.showBasicInfo || draft) && (
         <div className="me-strip">
           <span>{GENDER_EN[user.gender]}</span>
-          <span>{user.height}cm, {user.weight}kg</span>
-          <span>{user.positions.join(', ')}</span>
+          <span>{user.height || '—'}cm, {user.weight || '—'}kg</span>
+          <span>{user.positions.length ? user.positions.join(', ') : '—'}</span>
           <span className={'me-int-' + user.intensity}>{INTENSITY_EN[user.intensity]}</span>
         </div>
       )}
@@ -197,17 +202,15 @@ const INTENSITY_SCALE: { id: Intensity; dot: string; text: string }[] = [
   { id: 'high', dot: 'HI', text: '系隊／校隊以上強度，高對抗、快節奏全力求勝' },
 ]
 
-/** 基本資料 (HOOPER PROFILE): everything on the profile card, edited and saved together. */
-export function EditProfile() {
-  const { updateMe, location, setLocation } = useStore()
+/** The fields of 基本資料, as typed (height and weight stay strings while editing). */
+export function useProfileForm() {
+  const { location } = useStore()
   const me = useMe()
-  const nav = useNavigate()
-  const { toast, confirm } = useUI()
-  const initial = {
+  const [initial] = useState(() => ({
     displayName: me.displayName,
     handle: me.handle,
-    height: String(me.height),
-    weight: String(me.weight),
+    height: me.height ? String(me.height) : '',
+    weight: me.weight ? String(me.weight) : '',
     positions: me.positions,
     intensity: me.intensity,
     gender: me.gender,
@@ -215,40 +218,94 @@ export function EditProfile() {
     avatarUrl: me.avatarUrl,
     showBasicInfo: me.showBasicInfo,
     loc: location.label,
-  }
+  }))
   const [f, setF] = useState(initial)
-  const [pickLoc, setPickLoc] = useState(false)
   const [gpsLoc, setGpsLoc] = useState<UserLocation | null>(null)
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }))
-  const dirty = JSON.stringify(f) !== JSON.stringify(initial)
+  const set: ProfileSetter = (k, v) => setF((s) => ({ ...s, [k]: v }))
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    const height = Number(f.height)
-    const weight = Number(f.weight)
-    if (!f.displayName.trim()) return setError('請輸入暱稱')
-    if (!/^[a-zA-Z0-9_.]{3,20}$/.test(f.handle)) return setError('用戶名稱需為 3–20 個英數字、底線或點')
-    if (!(height >= 120 && height <= 230)) return setError('請輸入 120–230 之間的身高')
-    if (!(weight >= 30 && weight <= 200)) return setError('請輸入 30–200 之間的體重')
-    if (f.positions.length === 0) return setError('請至少選擇一個場上位置')
-    setError('')
-    setSaving(true)
-    const { loc, avatarUrl, ...patch } = f
-    const r = await updateMe({ ...patch, ...(avatarUrl !== initial.avatarUrl ? { avatarUrl } : {}), displayName: f.displayName.trim(), handle: f.handle.trim(), height, weight })
-    setSaving(false)
-    if (!r.ok) return setError(r.error)
-    const picked = gpsLoc?.label === loc ? gpsLoc : PRESET_LOCATIONS.find((l) => l.label === loc)
-    if (picked && loc !== location.label) setLocation(picked)
-    toast('已儲存變更')
-    nav('/me', { replace: true })
+  const height = Number(f.height)
+  const weight = Number(f.weight)
+  /** The first thing still wrong, or '' when the form can be saved. */
+  const problem =
+    !f.displayName.trim() ? '請輸入暱稱'
+    : !/^[a-zA-Z0-9_.]{3,20}$/.test(f.handle.trim()) ? '用戶名稱需為 3–20 個英數字、底線或點'
+    : !(height >= 120 && height <= 230) ? '請輸入 120–230 之間的身高'
+    : !(weight >= 30 && weight <= 200) ? '請輸入 30–200 之間的體重'
+    : f.positions.length === 0 ? '請至少選擇一個場上位置'
+    : ''
+
+  /** What to send to the server: only a newly picked photo, never the provider's URL. */
+  const patch = () => {
+    const { loc: _loc, avatarUrl, ...rest } = f
+    return {
+      ...rest,
+      ...(avatarUrl !== initial.avatarUrl && avatarUrl ? { avatarUrl } : {}),
+      displayName: f.displayName.trim(),
+      handle: f.handle.trim(),
+      height,
+      weight,
+    }
   }
-
-  const back = async () => {
-    if (!dirty || (await confirm({ title: '放棄這次的修改？', confirmText: '放棄', cancelText: '繼續編輯', danger: true }))) nav(-1)
+  /** The 主場區域 picked, if it differs from the current one. */
+  const pickedLocation = () => {
+    if (f.loc === location.label) return undefined
+    return gpsLoc?.label === f.loc ? gpsLoc : PRESET_LOCATIONS.find((l) => l.label === f.loc)
   }
+  /** The profile as it would look once saved, for the live card preview. */
+  const preview: User = { ...me, ...patch(), avatarUrl: f.avatarUrl, displayName: f.displayName || me.displayName, handle: f.handle, height: height || 0, weight: weight || 0 }
 
+  return { f, set, initial, dirty: JSON.stringify(f) !== JSON.stringify(initial), problem, patch, pickedLocation, setGpsLoc, preview }
+}
+type ProfileForm = ReturnType<typeof useProfileForm>['f']
+type ProfileSetter = <K extends keyof ProfileForm>(k: K, v: ProfileForm[K]) => void
+
+/** Photo, 暱稱 and 用戶名稱. */
+export function IdentitySection({ f, set }: { f: ProfileForm; set: ProfileSetter }) {
+  const me = useMe()
+  const { toast } = useUI()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [cropping, setCropping] = useState<File | null>(null)
+  const onFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/')) return toast('請選擇圖片檔')
+    setCropping(file)
+  }
+  return (
+    <section className="set-card set-ident">
+      <div className="set-avatar">
+        <Avatar key={f.avatarUrl} user={{ ...me, avatarUrl: f.avatarUrl, displayName: f.displayName || me.displayName }} size={150} />
+        <button type="button" className="set-camera" onClick={() => fileRef.current?.click()} aria-label="上傳大頭貼">
+          <FigmaCamera width={22} height={20} />
+        </button>
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
+      </div>
+      {cropping && (
+        <AvatarCropper
+          file={cropping}
+          onDone={(url) => { set('avatarUrl', url); setCropping(null) }}
+          onCancel={() => setCropping(null)}
+        />
+      )}
+      <div className="set-two">
+        <label className="set-field">
+          <span>暱稱</span>
+          <input className="set-big" value={f.displayName} maxLength={20} onChange={(e) => set('displayName', e.target.value)} />
+        </label>
+        <label className="set-field">
+          <span>用戶名稱</span>
+          <input className="set-big set-handle" value={f.handle} autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={20} onChange={(e) => set('handle', e.target.value)} />
+        </label>
+      </div>
+    </section>
+  )
+}
+
+/** 主場區域: a district, or the device's location. */
+export function HomeAreaSection({ f, set, setGpsLoc }: { f: ProfileForm; set: ProfileSetter; setGpsLoc: (l: UserLocation) => void }) {
+  const { toast } = useUI()
+  const [open, setOpen] = useState(false)
   const useGPS = () => {
     if (!navigator.geolocation) return toast('此瀏覽器不支援定位')
     navigator.geolocation.getCurrentPosition(
@@ -256,24 +313,125 @@ export function EditProfile() {
         const l = { label: '目前位置', lat: p.coords.latitude, lng: p.coords.longitude }
         setGpsLoc(l)
         set('loc', l.label)
-        setPickLoc(false)
+        setOpen(false)
       },
       () => toast('無法取得定位，請改選地區'),
       { timeout: 8000 },
     )
   }
+  return (
+    <section className="set-card">
+      <span className="set-label">主場區域</span>
+      <button type="button" className="set-loc" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        {f.loc}
+        <span className={'set-chev' + (open ? ' open' : '')} aria-hidden>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+        </span>
+      </button>
+      {open && (
+        <DistrictMenu current={f.loc} onGPS={useGPS} onPick={(l) => { set('loc', l.label); setOpen(false) }} />
+      )}
+      <span className="set-hint">優先推薦你附近的球局</span>
+    </section>
+  )
+}
 
-  const fileRef = useRef<HTMLInputElement>(null)
-  const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    if (!file.type.startsWith('image/')) return toast('請選擇圖片檔')
-    try {
-      set('avatarUrl', await squareJpeg(file, 320))
-    } catch {
-      toast('無法讀取這張圖片')
-    }
+/** 性別, 身高, 體重, 場上位置, 競技強度; with the 顯示在個人檔案 switch when `showToggle`. */
+export function BasicInfoSection({ f, set, showToggle = true }: { f: ProfileForm; set: ProfileSetter; showToggle?: boolean }) {
+  return (
+    <section className={'set-card set-basic' + (showToggle ? '' : ' no-toggle')}>
+      {showToggle && (
+        <label className="set-show">
+          顯示在個人檔案
+          <button type="button" role="switch" aria-checked={f.showBasicInfo} className={'toggle' + (f.showBasicInfo ? ' on' : '')} onClick={() => set('showBasicInfo', !f.showBasicInfo)}>
+            <i />
+          </button>
+        </label>
+      )}
+
+      <fieldset className="set-group">
+        <legend className="set-label">性別</legend>
+        <div className="set-choices">
+          {(['male', 'female', 'other'] as Gender[]).map((g) => (
+            <button type="button" key={g} className={'set-choice' + (f.gender === g ? ' on' : '')} aria-pressed={f.gender === g} onClick={() => set('gender', g)}>
+              {g === 'other' ? '不願透露' : GENDER_LABEL[g]}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="set-two set-body-size">
+        <label className="set-field set-unit">
+          <span>身高</span>
+          <span className="set-unit-row">
+            <input inputMode="numeric" maxLength={3} value={f.height} placeholder="180" onChange={(e) => set('height', e.target.value.replace(/\D/g, ''))} style={{ width: `${Math.max(3, f.height.length) + 0.4}ch` }} />
+            <em>cm</em>
+          </span>
+        </label>
+        <label className="set-field set-unit">
+          <span>體重</span>
+          <span className="set-unit-row">
+            <input inputMode="numeric" maxLength={3} value={f.weight} placeholder="75" onChange={(e) => set('weight', e.target.value.replace(/\D/g, ''))} style={{ width: `${Math.max(2, f.weight.length) + 0.4}ch` }} />
+            <em>kg</em>
+          </span>
+        </label>
+      </div>
+
+      <fieldset className="set-group">
+        <legend className="set-label">場上位置（可複選）</legend>
+        <div className="set-choices">
+          {(['G', 'F', 'C'] as Position[]).map((p) => {
+            const on = f.positions.includes(p)
+            return (
+              <button type="button" key={p} className={'set-choice set-pos' + (on ? ' on' : '')} aria-pressed={on}
+                onClick={() => set('positions', on ? f.positions.filter((x) => x !== p) : [...f.positions, p])}>{p}</button>
+            )
+          })}
+        </div>
+      </fieldset>
+
+      <fieldset className="set-group">
+        <legend className="set-label">競技強度</legend>
+        <div className="set-scale" role="radiogroup" aria-label="競技強度">
+          <span className="set-scale-line" aria-hidden />
+          {INTENSITY_SCALE.map((it) => (
+            <button type="button" key={it.id} role="radio" aria-checked={f.intensity === it.id} aria-label={INTENSITY_LABEL[it.id]}
+              className={`set-level lv-${it.id}` + (f.intensity === it.id ? ' on' : '')} onClick={() => set('intensity', it.id)}>
+              <span className="set-dot">{it.dot}</span>
+              <span className="set-desc">{it.text}</span>
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    </section>
+  )
+}
+
+/** 基本資料 (HOOPER PROFILE): everything on the profile card, edited and saved together. */
+export function EditProfile() {
+  const { updateMe, setLocation } = useStore()
+  const nav = useNavigate()
+  const { toast, confirm } = useUI()
+  const { f, set, dirty, problem, patch, pickedLocation, setGpsLoc } = useProfileForm()
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (problem) return setError(problem)
+    setError('')
+    setSaving(true)
+    const r = await updateMe(patch())
+    setSaving(false)
+    if (!r.ok) return setError(r.error)
+    const picked = pickedLocation()
+    if (picked) setLocation(picked)
+    toast('已儲存變更')
+    nav('/me', { replace: true })
+  }
+
+  const back = async () => {
+    if (!dirty || (await confirm({ title: '放棄這次的修改？', confirmText: '放棄', cancelText: '繼續編輯', danger: true }))) nav(-1)
   }
 
   return (
@@ -288,39 +446,8 @@ export function EditProfile() {
 
       <form className="page set-body" onSubmit={submit} noValidate>
         <div className="set-col">
-          <section className="set-card set-ident">
-            <div className="set-avatar">
-              <Avatar key={f.avatarUrl} user={{ ...me, avatarUrl: f.avatarUrl, displayName: f.displayName || me.displayName }} size={150} />
-              <button type="button" className="set-camera" onClick={() => fileRef.current?.click()} aria-label="上傳大頭貼">
-                <FigmaCamera width={22} height={20} />
-              </button>
-              <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
-            </div>
-            <div className="set-two">
-              <label className="set-field">
-                <span>暱稱</span>
-                <input className="set-big" value={f.displayName} maxLength={20} onChange={(e) => set('displayName', e.target.value)} />
-              </label>
-              <label className="set-field">
-                <span>用戶名稱</span>
-                <input className="set-big set-handle" value={f.handle} autoCapitalize="off" autoCorrect="off" spellCheck={false} maxLength={20} onChange={(e) => set('handle', e.target.value)} />
-              </label>
-            </div>
-          </section>
-
-          <section className="set-card">
-            <span className="set-label">主場區域</span>
-            <button type="button" className="set-loc" onClick={() => setPickLoc((v) => !v)} aria-expanded={pickLoc}>
-              {f.loc}
-              <span className={'set-chev' + (pickLoc ? ' open' : '')} aria-hidden>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7" /></svg>
-              </span>
-            </button>
-            {pickLoc && (
-              <DistrictMenu current={f.loc} onGPS={useGPS} onPick={(l) => { set('loc', l.label); setPickLoc(false) }} />
-            )}
-            <span className="set-hint">優先推薦你附近的球局</span>
-          </section>
+          <IdentitySection f={f} set={set} />
+          <HomeAreaSection f={f} set={set} setGpsLoc={setGpsLoc} />
 
           <div className="set-foot">
             {error && <p className="form-error" role="alert">{error}</p>}
@@ -329,86 +456,10 @@ export function EditProfile() {
           </div>
         </div>
 
-        <section className="set-card set-basic">
-          <label className="set-show">
-            顯示在個人檔案
-            <button type="button" role="switch" aria-checked={f.showBasicInfo} className={'toggle' + (f.showBasicInfo ? ' on' : '')} onClick={() => set('showBasicInfo', !f.showBasicInfo)}>
-              <i />
-            </button>
-          </label>
-
-          <fieldset className="set-group">
-            <legend className="set-label">性別</legend>
-            <div className="set-choices">
-              {(['male', 'female', 'other'] as Gender[]).map((g) => (
-                <button type="button" key={g} className={'set-choice' + (f.gender === g ? ' on' : '')} aria-pressed={f.gender === g} onClick={() => set('gender', g)}>
-                  {g === 'other' ? '不願透露' : GENDER_LABEL[g]}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          <div className="set-two set-body-size">
-            <label className="set-field set-unit">
-              <span>身高</span>
-              <span className="set-unit-row">
-                <input inputMode="numeric" maxLength={3} value={f.height} onChange={(e) => set('height', e.target.value.replace(/\D/g, ''))} style={{ width: `${Math.max(2, f.height.length) + 0.4}ch` }} />
-                <em>cm</em>
-              </span>
-            </label>
-            <label className="set-field set-unit">
-              <span>體重</span>
-              <span className="set-unit-row">
-                <input inputMode="numeric" maxLength={3} value={f.weight} onChange={(e) => set('weight', e.target.value.replace(/\D/g, ''))} style={{ width: `${Math.max(2, f.weight.length) + 0.4}ch` }} />
-                <em>kg</em>
-              </span>
-            </label>
-          </div>
-
-          <fieldset className="set-group">
-            <legend className="set-label">場上位置（可複選）</legend>
-            <div className="set-choices">
-              {(['G', 'F', 'C'] as Position[]).map((p) => {
-                const on = f.positions.includes(p)
-                return (
-                  <button type="button" key={p} className={'set-choice set-pos' + (on ? ' on' : '')} aria-pressed={on}
-                    onClick={() => set('positions', on ? f.positions.filter((x) => x !== p) : [...f.positions, p])}>{p}</button>
-                )
-              })}
-            </div>
-          </fieldset>
-
-          <fieldset className="set-group">
-            <legend className="set-label">競技強度</legend>
-            <div className="set-scale" role="radiogroup" aria-label="競技強度">
-              <span className="set-scale-line" aria-hidden />
-              {INTENSITY_SCALE.map((it) => (
-                <button type="button" key={it.id} role="radio" aria-checked={f.intensity === it.id} aria-label={INTENSITY_LABEL[it.id]}
-                  className={`set-level lv-${it.id}` + (f.intensity === it.id ? ' on' : '')} onClick={() => set('intensity', it.id)}>
-                  <span className="set-dot">{it.dot}</span>
-                  <span className="set-desc">{it.text}</span>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        </section>
-
+        <BasicInfoSection f={f} set={set} />
       </form>
     </div>
   )
-}
-
-/** Center-crop an image file to a size×size JPEG data URL, small enough to store with the profile. */
-async function squareJpeg(file: File, size: number): Promise<string> {
-  const img = await createImageBitmap(file)
-  const side = Math.min(img.width, img.height)
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const ctx = canvas.getContext('2d')!
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size)
-  img.close()
-  return canvas.toDataURL('image/jpeg', 0.82)
 }
 
 /* ---------- friends ---------- */
