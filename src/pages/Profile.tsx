@@ -9,6 +9,7 @@ import { useUnreadCount } from '../lib/unread'
 import { pushSupport } from '../lib/push'
 import type { Gender, Intensity, Position, Shoe, User } from '../types'
 import { ShoeCard } from './ShoeCabinet'
+import lineLogo from '../assets/LINE.svg'
 import { Avatar, Empty, PageHead, TopBar, useUI } from '../components/ui'
 import { DistrictMenu } from '../components/DistrictMenu'
 import { AvatarCropper } from '../components/AvatarCropper'
@@ -188,12 +189,7 @@ function ProviderMark({ provider }: { provider: User['provider'] }) {
       </svg>
     )
   }
-  return (
-    <svg className="me-provider" width="22" height="22" viewBox="0 0 48 48" role="img" aria-label="LINE 帳號">
-      <rect width="48" height="48" rx="11" fill="#06C755" />
-      <path fill="#fff" d="M24 11c-8.8 0-16 5.7-16 12.8 0 6.3 5.7 11.6 13.4 12.6.5.1 1.2.3 1.4.8.2.4.1 1 .1 1.4l-.2 1.4c-.1.4-.3 1.6 1.4.9s9.2-5.4 12.5-9.3c2.3-2.5 3.4-5.1 3.4-7.8C40 16.7 32.8 11 24 11z" />
-    </svg>
-  )
+  return <img className="me-provider" src={lineLogo} width="22" height="22" alt="LINE 帳號" />
 }
 
 const INTENSITY_SCALE: { id: Intensity; dot: string; text: string }[] = [
