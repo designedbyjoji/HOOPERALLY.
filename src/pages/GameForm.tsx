@@ -217,13 +217,9 @@ export function GameForm() {
               </NativePicker>
               <h3 className="card-label">時間</h3>
               <div className="white-box time-box">
-                <NativePicker type="time" label="開始時間" value={f.startTime} onChange={(v) => set('startTime', v)}>
-                  {f.startTime}
-                </NativePicker>
+                <TimePicker label="開始時間" value={f.startTime} onChange={(v) => set('startTime', v)} />
                 <span aria-hidden>-</span>
-                <NativePicker type="time" label="結束時間" value={f.endTime} onChange={(v) => set('endTime', v)}>
-                  {f.endTime}
-                </NativePicker>
+                <TimePicker label="結束時間" value={f.endTime} onChange={(v) => set('endTime', v)} />
               </div>
               {f.endTime < f.startTime && <p className="card-hint">結束時間早於開始時間，視為隔天結束。</p>}
             </Card>
@@ -470,6 +466,71 @@ function NativePicker({
           }
         }}
       />
+    </span>
+  )
+}
+
+const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
+const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'))
+const finePointer = () => window.matchMedia?.('(hover: hover) and (pointer: fine)').matches ?? false
+
+/**
+ * A time. Phones keep the system time wheel (the invisible native input). With a mouse we show our own
+ * hour / minute popover instead: desktop Safari and Firefox have no time popup, so a hidden time
+ * input there does nothing when clicked.
+ */
+function TimePicker({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const [fine] = useState(finePointer)
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLSpanElement>(null)
+  const [h, m] = value.split(':')
+  const minutes = MINUTES.includes(m) ? MINUTES : [...MINUTES, m].sort()
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', onDown)
+    window.addEventListener('keydown', onKey)
+    // bring the chosen hour and minute into view
+    box.current?.querySelectorAll<HTMLElement>('.tp-col .on').forEach((el) => el.scrollIntoView({ block: 'center' }))
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  if (!fine) {
+    return (
+      <NativePicker type="time" label={label} value={value} onChange={onChange}>
+        {value}
+      </NativePicker>
+    )
+  }
+
+  return (
+    <span className="time-picker" ref={box}>
+      <button type="button" className="tp-btn" aria-label={`${label}：${value}`} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {value}
+      </button>
+      {open && (
+        <span className="tp-pop" role="dialog" aria-label={label}>
+          <span className="tp-col" role="listbox" aria-label="時">
+            {HOURS.map((x) => (
+              <button type="button" key={x} role="option" aria-selected={x === h} className={x === h ? 'on' : ''} onClick={() => onChange(`${x}:${m}`)}>
+                {x}
+              </button>
+            ))}
+          </span>
+          <span className="tp-col" role="listbox" aria-label="分">
+            {minutes.map((x) => (
+              <button type="button" key={x} role="option" aria-selected={x === m} className={x === m ? 'on' : ''} onClick={() => { onChange(`${h}:${x}`); setOpen(false) }}>
+                {x}
+              </button>
+            ))}
+          </span>
+        </span>
+      )}
     </span>
   )
 }

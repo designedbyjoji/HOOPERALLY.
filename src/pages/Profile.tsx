@@ -501,7 +501,7 @@ export function Friends() {
           friends.filter(match).map((u) => (
             <div className="person-row" key={u.id}>
               <Link to={`/user/${u.id}`} className="person-main"><Avatar user={u} size={42} /><div><b>{u.displayName}</b><div className="muted small">@{u.handle}</div></div></Link>
-              <Link to={`/chat/${u.id}`} className="btn btn-small btn-ghost">私訊</Link>
+              <Link to={`/chat/${u.id}`} className="icon-btn friend-chat" aria-label={`私訊 ${u.displayName}`}><IconWalkie width={14} height={22} /></Link>
             </div>
           ))
         )}

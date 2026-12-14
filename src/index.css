@@ -667,6 +667,9 @@ a.stat-tile:hover { border-color: #4a4a4a; }
   pointer-events: none;
 }
 .app-nav { background-color: rgb(100 25 25 / .55); }
+/* rail / sidebar: nothing scrolls behind it, so give the glass a solid theme-red base;
+   otherwise it tints pink over the white 戰術版 / 計分板 pages */
+@media (min-width: 768px) { .app-nav { background-color: var(--bg); } }
 .nav-pill { background-color: rgb(100 25 25 / .5); box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), 4px 6px 14px rgb(0 0 0 / .4); }
 @media (hover: hover) { .nav-item:not(.active):hover { background: rgb(255 255 255 / .06); } }
 
@@ -899,6 +902,19 @@ input.white-box:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
   margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer;
   font-size: 16px; -webkit-appearance: none; appearance: none;
 }
+.time-picker { position: relative; display: inline-block; }
+.tp-btn { font: inherit; letter-spacing: inherit; color: inherit; padding: 4px 2px; cursor: pointer; }
+.tp-btn:hover, .tp-btn[aria-expanded='true'] { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
+.tp-pop {
+  position: absolute; top: calc(100% + 12px); left: -14px; z-index: 30;
+  display: flex; gap: 4px; padding: 6px;
+  background: #1f1f1f; border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 14px 30px rgb(0 0 0 / .5);
+}
+.tp-col { display: flex; flex-direction: column; gap: 2px; width: 64px; max-height: 240px; overflow-y: auto; scrollbar-width: thin; }
+.tp-col button { padding: 8px 0; border-radius: 8px; color: #fff; font-family: var(--font-num); font-size: 16px; font-weight: 600; letter-spacing: .04em; }
+.tp-col button:hover { background: rgb(255 255 255 / .08); }
+.tp-col button.on { background: #fff; color: #161616; }
 .native-picker:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .combo { position: relative; }
@@ -936,19 +952,13 @@ input.white-box:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
   background: #fff; color: #161616; box-shadow: 0 2px 8px rgb(0 0 0 / .4);
 }
 .pick-map.expanded .map-expand { right: 16px; bottom: calc(20px + var(--safe-b)); width: 46px; height: 46px; }
-.court-pin { position: relative; display: block; width: 26px; height: 26px; cursor: pointer; }
-.court-pin i {
-  position: absolute; inset: 0; border-radius: 50%;
-  background: #a9d3b3; box-shadow: 0 2px 6px rgb(0 0 0 / .5);
+/* create game: the same red court ball as 我的球場, with the court's name beside it */
+.pick-pin-name {
+  position: absolute; left: calc(100% + 8px); top: 50%; translate: 0 -50%;
+  font: 500 13px/1.2 var(--font-sans); color: rgb(255 255 255 / .8); white-space: nowrap;
+  text-shadow: 0 1px 2px #000, 0 0 6px #000; pointer-events: none;
 }
-.court-pin i::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: #1d2430; }
-.court-pin span {
-  position: absolute; left: 32px; top: 50%; translate: 0 -50%;
-  font: 500 13px/1.2 var(--font-sans); color: #cfe3d4; white-space: nowrap;
-  text-shadow: 0 1px 2px #000, 0 0 6px #000;
-}
-.court-pin.on i { background: var(--accent); transform: scale(1.2); }
-.court-pin.on span { color: #fff; font-weight: 700; }
+.pick-pin.on .pick-pin-name { color: #fff; font-weight: 700; font-size: 14px; }
 
 .big-value { display: flex; align-items: flex-end; gap: 10px; min-height: 76px; }
 .big-value .num { font-family: var(--font-num); font-size: 72px; font-weight: 400; line-height: .86; letter-spacing: -.01em; }
@@ -1608,6 +1618,24 @@ img.svg-file { height: auto; }
 .cb-pen-menu button.on { background: #fff; color: #161616; }
 .cb-pen-move { margin-top: 4px; border-top: 1px solid rgb(255 255 255 / .1); border-radius: 0 0 12px 12px !important; }
 @media (hover: hover) { .cb-pen-menu button:not(.on):hover { background: rgb(255 255 255 / .1); } }
+
+/* 錄影: the dot at the end of the 畫筆 pill; red with the running time while recording */
+.cb-pen > .cb-rec { position: relative; display: flex; align-items: center; gap: 8px; min-width: 44px; margin-left: 9px; padding: 0 14px; justify-content: center; }
+.cb-rec::before { content: ''; position: absolute; left: -7px; top: 12px; bottom: 12px; width: 1px; background: rgb(255 255 255 / .16); }
+.cb-rec-dot { display: block; width: 16px; height: 16px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 0 2.5px rgb(255 255 255 / .9); transition: border-radius .2s, width .2s, height .2s; }
+.cb-pen > .cb-rec.live { background: #ff3b30; }
+.cb-rec.live .cb-rec-dot { width: 12px; height: 12px; border-radius: 3px; background: #fff; box-shadow: none; }
+.cb-rec-time { font-family: var(--font-num); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cb-pen > .cb-rec:disabled { opacity: .4; }
+.cb-rec-frame { position: fixed; inset: 0; z-index: 40; pointer-events: none; box-shadow: inset 0 0 0 4px #ff3b30; animation: cb-rec-pulse 1.6s ease-in-out infinite; }
+@keyframes cb-rec-pulse { 50% { box-shadow: inset 0 0 0 4px rgb(255 59 48 / .45); } }
+.cb-countdown { position: fixed; inset: 0; z-index: 45; display: grid; place-content: center; justify-items: center; gap: 18px; background: rgb(0 0 0 / .55); color: #fff; animation: fade-in .15s; }
+.cb-countdown-n { font-family: var(--font-display); font-size: 140px; line-height: 1; animation: cb-count-pop .9s ease-out both; }
+@keyframes cb-count-pop { from { transform: scale(1.5); opacity: 0; } 25% { transform: scale(1); opacity: 1; } }
+.cb-countdown-hint { font-size: 14px; font-weight: 700; letter-spacing: .1em; opacity: .75; }
+.cb-review { color: var(--text); -webkit-user-select: text; user-select: text; }
+.cb-review-video { display: block; width: 100%; max-height: 52dvh; border-radius: 12px; background: #000; }
+.cb-review-hint { margin: -4px 0 0; font-size: 13px; line-height: 1.6; color: rgb(255 255 255 / .6); }
 
 /* ---------- 聊天室 (CHAT. ROOM.) ---------- */
 
@@ -2280,3 +2308,7 @@ html.sideways .cb-pill.closed .cb-pill-items, html.sideways .cb-pill.t2.closed .
 html.sideways .cb-pill-inner { flex-direction: column; gap: 5px; padding: 2px 6px 4px; }
 html.sideways .cb-team, html.sideways .cb-pill.t2 .cb-team { margin: -4px 0 2px; font-size: 13px; }
 html.sideways .cb-pen { top: calc(100% + 12px); }
+
+/* friends list: walkie in place of the 私訊 button; cut-outs match the button fill */
+.friend-chat { --icon-cut: var(--surface-2); color: #fff; flex: none; }
+.friend-chat:hover { --icon-cut: #353535; }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { lineLength, strokePaths, TOOLS } from '../lib/tactics'
 import type { TacticLine, Tool } from '../lib/tactics'
 
@@ -106,12 +106,15 @@ export function PenPill({
   canUndo,
   onUndo,
   onClear,
+  children,
 }: {
   tool: Tool | null
   setTool: (t: Tool | null) => void
   canUndo: boolean
   onUndo: () => void
   onClear: () => void
+  /** more buttons at the end of the pill (錄影) */
+  children?: ReactNode
 }) {
   const [menu, setMenu] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -164,6 +167,7 @@ export function PenPill({
       <button className="cb-pen-btn" onClick={onClear} disabled={!canUndo} aria-label="清除所有線條" title="清除">
         <TrashIcon />
       </button>
+      {children}
     </div>
   )
 }

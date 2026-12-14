@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AdvancedMarker, APILoadingStatus, APIProvider, ColorScheme, Map, useApiLoadingStatus, useMap } from '@vis.gl/react-google-maps'
 import type { Court } from '../types'
 import { useStore } from '../lib/store'
-import { IconCollapse, IconExpand } from './Icons'
+import { FigmaCourt, IconCollapse, IconExpand } from './Icons'
 
 const API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined
 const MAP_ID = (import.meta.env.VITE_GOOGLE_MAPS_MAP_ID as string | undefined) || 'DEMO_MAP_ID'
@@ -71,9 +71,9 @@ function PickerMap({ courts, selectedId, onSelect, expanded }: { courts: Court[]
         const on = c.id === selectedId
         return (
           <AdvancedMarker key={c.id} position={c} zIndex={on ? 10 : 1} title={c.name} onClick={() => onSelect(c.id)}>
-            <span className={'court-pin' + (on ? ' on' : '')}>
-              <i />
-              <span>{c.name}</span>
+            <span className={'ball-pin fc-pin pick-pin' + (on ? ' on' : '')}>
+              <FigmaCourt width={40} />
+              <span className="pick-pin-name">{c.name}</span>
             </span>
           </AdvancedMarker>
         )

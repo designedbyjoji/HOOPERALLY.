@@ -5,6 +5,7 @@ import { useLightChrome, useUI } from '../components/ui'
 import { IconBack } from '../components/Icons'
 import { DrawPad, LinesLayer, PenPill } from '../components/TacticLines'
 import type { TacticLine, Tool } from '../lib/tactics'
+import { RecordButton, RecordLayers, useTacticRecording } from '../components/TacticRecorder'
 
 /**
  * 戰術版 (CLIPBOARD): a full court and two teams of five. Each team's pieces start in a pill at the side
@@ -12,6 +13,7 @@ import type { TacticLine, Tool } from '../lib/tactics'
  * The 畫筆 between the pills draws the five play-diagram strokes over the court.
  * Positions are fractions of the court, kept in localStorage. They are stored for the upright court
  * (phones); on wide screens the court lies on its side and they are turned with it.
+ * 錄影 (the dot on the 畫筆 pill) records the board with the microphone, to save or share as a video.
  */
 
 const WIDE = '(min-width: 1024px)'
@@ -159,6 +161,17 @@ export function Clipboard() {
     }
   }
 
+  // 錄影 draws the board from this same state; a held piece is placed where the finger is
+  const rec = useTacticRecording(() => {
+    let held = null
+    const c = courtRef.current?.getBoundingClientRect()
+    if (drag && c) {
+      const p = fromScreen((drag.x - c.left) / c.width, (drag.y - c.top) / c.height, wide)
+      held = { team: drag.team, i: drag.i, ...p }
+    }
+    return { board, ball, lines, draft, held }
+  }, wide)
+
   const isDragging = (team: Team | 'ball', i: number) => drag?.team === team && drag.i === i
 
   return (
@@ -208,7 +221,9 @@ export function Clipboard() {
           )}
 
           {tool && <DrawPad tool={tool} wide={wide} onDraft={setDraft} onCommit={addLine} />}
-          <PenPill tool={tool} setTool={setTool} canUndo={lines.length > 0} onUndo={undoLine} onClear={clearLines} />
+          <PenPill tool={tool} setTool={setTool} canUndo={lines.length > 0} onUndo={undoLine} onClear={clearLines}>
+            <RecordButton rec={rec} />
+          </PenPill>
 
           {(['t1', 't2'] as Team[]).map((team) => (
             <div
@@ -244,6 +259,8 @@ export function Clipboard() {
         </div>
         <span className="cb-midline" aria-hidden />
       </div>
+
+      <RecordLayers rec={rec} />
 
       {drag && (drag.team === 'ball' ? (
         <span className="cb-ball ghost" style={{ left: drag.x, top: drag.y }} aria-hidden><BallArt /></span>
