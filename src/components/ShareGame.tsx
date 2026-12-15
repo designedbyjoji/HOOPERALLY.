@@ -86,35 +86,45 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
     toast(r.ok ? `已分享給 ${n} 位球友` : r.error)
   }
 
+  const url = gameUrl(game.id)
+  const share = async (data: ShareData) => {
+    try {
+      await navigator.share(data)
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') toast('無法開啟分享選單')
+    }
+  }
+
   /**
-   * 分享到…: straight to the phone's own share menu, like Retro. A web page can't tell which app gets
-   * picked there, so we hand over both the story image and the link: Instagram then asks itself whether
-   * it goes to 限時動態 or a message; 訊息 / LINE get the image with the invite text and link.
+   * 分享到…: the phone's own share menu with the game's link only, so LINE / 訊息 / Instagram 訊息 etc.
+   * all get the link. (Files + text together is unreliable: many apps keep only the image.)
    * No share menu (most computers): copy the link.
    */
   const shareOut = async () => {
-    const url = gameUrl(game.id)
-    const text = `一起來打球！${game.title}\n${url}`
-    const data: ShareData | null =
-      story && navigator.canShare?.({ files: [story], text })
-        ? { files: [story], text }
-        : typeof navigator.share === 'function'
-          ? { title: game.title, text: `一起來打球！${game.title}`, url }
-          : null
-    if (data) {
-      try {
-        await navigator.share(data)
-      } catch (e) {
-        if ((e as Error).name !== 'AbortError') toast('無法開啟分享選單')
-      }
-      return
-    }
+    if (typeof navigator.share === 'function') return share({ title: game.title, text: `一起來打球！${game.title}`, url })
     try {
       await navigator.clipboard.writeText(url)
       toast('已複製球局連結')
     } catch {
       toast(url)
     }
+  }
+
+  /**
+   * Instagram 限動: the story image alone in the share menu → pick Instagram → 限時動態.
+   * A web page can't see which app was picked in the share menu, so this can't be asked after
+   * choosing Instagram (as Retro, a native app, does); it is its own button instead.
+   */
+  const shareStory = () => {
+    if (!story) return
+    if (navigator.canShare?.({ files: [story] })) return void share({ files: [story] })
+    const href = URL.createObjectURL(story)
+    const a = document.createElement('a')
+    a.href = href
+    a.download = story.name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(href), 1000)
+    toast('已下載限動圖片')
   }
 
   return (
@@ -158,6 +168,11 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
           </ul>
         )}
 
+        <button type="button" className="share-story" onClick={shareStory} disabled={!story}>
+          <IconInstagram /> {story ? '發 Instagram 限動' : '準備限動圖片中…'}
+          <span className="share-story-sub">球局卡 + QR Code</span>
+        </button>
+
         <footer className="share-foot">
           <button type="button" className="share-out" onClick={shareOut}>
             <IconShareOut /> 分享到…
@@ -186,3 +201,11 @@ function useStoryFile(game: Game): File | null {
   }, [game, court])
   return file
 }
+
+const IconInstagram = () => (
+  <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+    <rect x="3" y="3" width="18" height="18" rx="5.5" />
+    <circle cx="12" cy="12" r="4.2" />
+    <circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none" />
+  </svg>
+)
