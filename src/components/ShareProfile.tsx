@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react'
 import { useStore } from '../lib/store'
 import { statsOf } from '../lib/selectors'
 import { renderProfileStory } from '../lib/profileStory'
+import { profileUrl } from '../lib/returnTo'
 import type { User } from '../types'
 import { IconShareOut, ShareOutMenu } from './ShareGame'
 
-/** The full link to a player's profile, as shared. */
-const profileUrl = (id: string) => `${window.location.origin}/#/user/${id}`
 
 /** 分享球員卡: LINE / Instagram (限時動態 or 訊息) / the phone's own share menu. */
 export function ShareProfileButton({ user, location }: { user: User; location?: string }) {

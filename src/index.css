@@ -1887,7 +1887,7 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 
 .me-layout { display: flex; flex-direction: column; gap: 24px; margin-top: 30px; }
 .me-card { border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: 0 10px 22px rgb(0 0 0 / .4); }
-.me-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 18px 16px 4px; }
+.me-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 18px 16px 4px; }
 .me-top .avatar { flex: none; }
 .me-ident { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .me-name { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 21px; font-weight: 900; letter-spacing: .06em; line-height: 1.2; min-width: 0; }
@@ -1897,6 +1897,21 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .me-handle { font-size: 12.5px; font-weight: 500; color: rgb(255 255 255 / .5); }
 .me-loc { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; font-weight: 500; color: rgb(255 255 255 / .7); white-space: nowrap; }
 .me-loc svg { flex: none; width: 10px; height: 14px; color: rgb(255 255 255 / .6); }
+/* the profile link's QR code, top right, level with the name: white on a dark glass box (tap: big) */
+.me-qr {
+  align-self: start; display: grid; place-items: center; width: 58px; height: 56px; margin-top: 8px; border-radius: 10px;
+  background: linear-gradient(140deg, #262626, #181818 45%, #1e1e1e);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35), 3px 3px 0 rgb(0 0 0 / .6);
+}
+.me-qr img { width: 36px; height: 36px; }
+.me-qr:active { transform: scale(.96); }
+.qr-big { align-items: center; }
+.qr-big h3 { margin: 0; }
+.qr-big-handle { margin: -8px 0 4px; color: rgb(255 255 255 / .6); font-size: 14px; }
+.qr-big-code { display: grid; place-items: center; width: 232px; height: 232px; padding: 16px; border-radius: 18px; background: #fff; }
+.qr-big-code img { width: 200px; height: 200px; }
+.qr-big-hint { margin: 2px 0 6px; color: rgb(255 255 255 / .7); font-size: 13px; letter-spacing: .06em; }
+.qr-big button { align-self: stretch; }
 
 /* under the card: 編輯 HOOPER 球員卡 · 分享球員卡 (glass pills) */
 .me-side { display: flex; flex-direction: column; gap: 18px; }
@@ -1910,7 +1925,8 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .28), inset 0 -1px 2px rgb(0 0 0 / .25), 0 5px 3px rgb(0 0 0 / .5);
   transition: transform .08s;
 }
-.me-action svg { flex: none; width: 16px; height: 16px; }
+/* the gear comes wrapped in a span sized inline (20px): size the wrapper, or the icon sits in its top-left corner */
+.me-action > svg, .me-action > .svg-file { flex: none; width: 16px !important; height: 16px !important; }
 .me-action:active { transform: scale(.98); }
 @media (max-width: 374px) { .me-action { gap: 6px; font-size: 12.5px; letter-spacing: .03em; } }
 @media (max-width: 344px) { .me-actions { grid-template-columns: 1fr; } } /* too narrow for both on one line */
@@ -1971,9 +1987,11 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
   .me-loc { gap: 7px; font-size: 14px; }
   .me-loc svg { width: 12px; height: 17px; }
   .me-side { gap: 22px; }
+  .me-qr { width: 92px; height: 86px; margin-top: 6px; border-radius: 14px; }
+  .me-qr img { width: 56px; height: 56px; }
   .me-actions { gap: 20px; }
   .me-action { height: 54px; gap: 12px; font-size: 17px; letter-spacing: .12em; }
-  .me-action svg { width: 21px; height: 21px; }
+  .me-action > svg, .me-action > .svg-file { width: 21px !important; height: 21px !important; }
   .me-menu-title { margin-top: 26px; font-size: 23px; }
   .me-stats { padding: 14px 0 18px; }
   .me-stat { gap: 4px; padding: 0 18px; }

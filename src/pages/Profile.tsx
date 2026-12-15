@@ -13,6 +13,7 @@ import lineLogo from '../assets/LINE.svg'
 import { Avatar, Empty, PageHead, TopBar, useUI } from '../components/ui'
 import { DistrictMenu } from '../components/DistrictMenu'
 import { ShareProfileButton } from '../components/ShareProfile'
+import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { FigmaCamera, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconCheck, IconPinSolid, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 
@@ -31,13 +32,15 @@ function Stat({ label, value, to }: { label: string; value: ReactNode; to?: stri
 /**
  * The dark card: avatar, name, stats, and the white strip of basic info when 顯示在個人檔案 is on.
  * `draft`: a live preview of a profile still being filled in, so the strip always shows, with — for what's missing.
+ * `qr`: the QR code of the profile link in the top-right corner.
  */
-export function PlayerCard({ user, location, linkable = false, own = linkable, draft = false }: {
+export function PlayerCard({ user, location, linkable = false, own = linkable, draft = false, qr = false }: {
   user: User
   location?: string
   linkable?: boolean
   own?: boolean
   draft?: boolean
+  qr?: boolean
 }) {
   const { db } = useStore()
   const stats = statsOf(db, user.id)
@@ -54,6 +57,7 @@ export function PlayerCard({ user, location, linkable = false, own = linkable, d
           <span className="me-handle ellipsis">@{user.handle}</span>
           {location && <span className="me-loc"><IconPinSolid width={12} height={17} /> {location}</span>}
         </div>
+        {qr && <ProfileQr user={user} />}
       </div>
       <div className="me-stats">
         <Stat label="好友" value={stats.friends} to={linkable ? '/me/friends' : undefined} />
@@ -103,7 +107,7 @@ export function MyProfile() {
 
       <div className="me-layout">
         <div className="me-side">
-          <PlayerCard user={me} location={location.label} linkable />
+          <PlayerCard user={me} location={location.label} linkable qr />
           <div className="me-actions">
             <Link to="/me/edit" className="me-action"><FigmaGear width={20} height={20} /> 編輯 HOOPER 球員卡</Link>
             <ShareProfileButton user={me} location={location.label} />

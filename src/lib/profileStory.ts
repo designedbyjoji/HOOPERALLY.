@@ -1,12 +1,15 @@
+import QRCode from 'qrcode'
 import courtImg from '../assets/court.webp'
 import dbjSvg from '../assets/DBJ.svg?raw'
 import pinSvg from '../assets/icons/pin.svg?raw'
 import type { Gender, User } from '../types'
 import { INTENSITY_EN } from './utils'
+import { profileUrl } from './returnTo'
 
 /**
  * 分享球員卡 → 限時動態: the HOOPER PROFILE card drawn as a 1080 × 1920 Instagram story, on the dark red
- * with faint courts behind it, and "YOU. UP NEXT. · HOOPERALLY. | joji" at the bottom (like the game story).
+ * with faint courts behind it, the QR code of the profile link in the card's top-right corner,
+ * and "YOU. UP NEXT. · HOOPERALLY. | joji" at the bottom (like the game story).
  * Drawn on a canvas so it looks the same on every phone.
  */
 
@@ -34,6 +37,13 @@ const COURTS: [number, number][] = [
   [-30, 770], [1000, 760], [1000, 1030], [-40, 1130], [420, 1235], [0, 1400], [710, 1400],
 ]
 const COURT_W = 305
+
+// the QR box in the card's top-right corner, level with the name
+const QR_X = 818
+const QR_Y = 670
+const QR_W = 178
+const QR_H = 168
+const QR_SIZE = 110
 
 export interface ProfileStats {
   friends: number
@@ -121,12 +131,13 @@ export async function renderProfileStory(user: User, stats: ProfileStats, locati
     document.fonts.load(`400 30px ${DISPLAY}`, `HOOPERPROFILEYOU.UPNEXTALLY${strip?.join('') ?? ''}`),
   ]).catch(() => {})
 
-  const [court, pin, dbj, avatar] = await Promise.all([
+  const [court, pin, dbj, avatar, qr] = await Promise.all([
     loadImage(courtImg).then(tintCourt, () => null),
     loadSvg(pinSvg, '#8f8f8f'),
     loadSvg(dbjSvg),
     // The photo must allow cross-origin use, or the canvas could not be saved: without it, the initial.
     user.avatarUrl ? loadImage(user.avatarUrl, true).catch(() => null) : Promise.resolve(null),
+    QRCode.toDataURL(profileUrl(user.id), { margin: 0, width: 400, errorCorrectionLevel: 'M', color: { dark: '#ffffffff', light: '#00000000' } }).then((u) => loadImage(u)),
   ])
 
   const canvas = document.createElement('canvas')
@@ -199,23 +210,47 @@ export async function renderProfileStory(user: User, stats: ProfileStats, locati
   }
   ctx.restore()
 
+  // the profile link's QR code: white on a dark glass box with a light rim (like the game story's UP NEXT box)
+  ctx.save()
+  ctx.shadowColor = 'rgba(0,0,0,.6)'
+  ctx.shadowOffsetX = 6
+  ctx.shadowOffsetY = 6
+  const glass = ctx.createLinearGradient(QR_X, QR_Y, QR_X + QR_W, QR_Y + QR_H)
+  glass.addColorStop(0, '#262626')
+  glass.addColorStop(0.45, '#181818')
+  glass.addColorStop(1, '#1e1e1e')
+  ctx.fillStyle = glass
+  roundRect(ctx, QR_X, QR_Y, QR_W, QR_H, 24)
+  ctx.fill()
+  ctx.restore()
+  const rim = ctx.createLinearGradient(QR_X, QR_Y, QR_X + QR_W, QR_Y + QR_H)
+  rim.addColorStop(0, 'rgba(255,255,255,.7)')
+  rim.addColorStop(0.5, 'rgba(255,255,255,.3)')
+  rim.addColorStop(1, 'rgba(255,255,255,.55)')
+  ctx.strokeStyle = rim
+  ctx.lineWidth = 2.5
+  roundRect(ctx, QR_X, QR_Y, QR_W, QR_H, 24)
+  ctx.stroke()
+  ctx.drawImage(qr, QR_X + (QR_W - QR_SIZE) / 2, QR_Y + (QR_H - QR_SIZE) / 2, QR_SIZE, QR_SIZE)
+
   // name, handle, home area
   const tx = 410
   const maxW = CARD_X + CARD_W - 50 - tx
+  const nameW = QR_X - 30 - tx // the name and handle stop short of the QR box
   ctx.textAlign = 'left'
   ctx.fillStyle = '#fff'
   let nameSize = 64
   ctx.font = `700 ${nameSize}px ${SANS}`
   spacing(ctx, 4)
-  while (nameSize > 44 && ctx.measureText(user.displayName).width > maxW) {
+  while (nameSize > 44 && ctx.measureText(user.displayName).width > nameW) {
     nameSize -= 4
     ctx.font = `700 ${nameSize}px ${SANS}`
   }
-  ctx.fillText(fit(ctx, user.displayName, maxW), tx, 735)
+  ctx.fillText(fit(ctx, user.displayName, nameW), tx, 735)
   ctx.fillStyle = 'rgba(255,255,255,.5)'
   ctx.font = `500 36px ${SANS}`
   spacing(ctx, 0.5)
-  if (handle) ctx.fillText(fit(ctx, handle, maxW), tx - 4, 818)
+  if (handle) ctx.fillText(fit(ctx, handle, nameW), tx - 4, 818)
   if (location) {
     ctx.drawImage(pin, tx - 4, 843, 25, 38)
     ctx.fillStyle = 'rgba(255,255,255,.7)'

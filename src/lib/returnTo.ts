@@ -19,3 +19,6 @@ export function clearReturn() {
 
 /** The full link to a game, as put in its QR code and shared links. */
 export const gameUrl = (id: string) => `${window.location.origin}/#/game/${id}`
+
+/** The full link to a player's profile, as put in the player card's QR code and shared links. */
+export const profileUrl = (id: string) => `${window.location.origin}/#/user/${id}`
