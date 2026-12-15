@@ -1,24 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import QRCode from 'qrcode'
 import { useMe, useStore } from '../lib/store'
-import { friendsOf, userOf } from '../lib/selectors'
+import { courtOf, friendsOf, userOf } from '../lib/selectors'
+import { renderStory } from '../lib/storyImage'
 import { gameUrl } from '../lib/returnTo'
 import type { Game, User } from '../types'
 import { Avatar, useUI } from './ui'
 import { FigmaCheck, IconSearch, IconSend } from './Icons'
-
-/** The game's link as a white-on-transparent SVG QR code. */
-function useQrSvg(text: string) {
-  const [svg, setSvg] = useState('')
-  useEffect(() => {
-    let live = true
-    QRCode.toString(text, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#ffffff', light: '#00000000' } })
-      .then((s) => { if (live) setSvg(s) })
-      .catch(() => { /* leave it empty */ })
-    return () => { live = false }
-  }, [text])
-  return svg
-}
 
 const IconShareOut = () => (
   <svg width={22} height={24} viewBox="0 0 22 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -27,19 +14,13 @@ const IconShareOut = () => (
   </svg>
 )
 
-/**
- * UP NEXT · QR · send: sits in the card's top-right corner. The QR is the game itself (screenshot the card
- * for an Instagram story; scanning it opens the game). Tapping opens the share sheet.
- */
-export function ShareChip({ game }: { game: Game }) {
-  const svg = useQrSvg(gameUrl(game.id))
+/** The share button in the 球局資訊 title bar: opens the share sheet. */
+export function ShareButton({ game }: { game: Game }) {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" className="share-chip" onClick={() => setOpen(true)} aria-label="分享球局">
-        <span className="share-chip-mark" aria-hidden>UP<br />NEXT</span>
-        <span className="share-qr" aria-hidden dangerouslySetInnerHTML={{ __html: svg }} />
-        <IconSend width={30} height={30} />
+      <button type="button" className="gmap-back share-btn" onClick={() => setOpen(true)} aria-label="分享球局">
+        <IconSend width={26} height={26} />
       </button>
       {open && <ShareSheet game={game} onClose={() => setOpen(false)} />}
     </>
@@ -53,6 +34,9 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
   const { toast } = useUI()
   const [q, setQ] = useState('')
   const [picked, setPicked] = useState<Set<string>>(new Set())
+  // The story image is made as soon as the sheet opens: the phone's share menu must open straight from
+  // a tap, with no waiting in between, or the browser blocks it.
+  const story = useStoryFile(game)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -102,14 +86,26 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
     toast(r.ok ? `已分享給 ${n} 位球友` : r.error)
   }
 
+  /**
+   * 分享到…: straight to the phone's own share menu, like Retro. A web page can't tell which app gets
+   * picked there, so we hand over both the story image and the link: Instagram then asks itself whether
+   * it goes to 限時動態 or a message; 訊息 / LINE get the image with the invite text and link.
+   * No share menu (most computers): copy the link.
+   */
   const shareOut = async () => {
     const url = gameUrl(game.id)
-    const data = { title: game.title, text: `一起來打球：${game.title}`, url }
-    if (navigator.share) {
+    const text = `一起來打球！${game.title}\n${url}`
+    const data: ShareData | null =
+      story && navigator.canShare?.({ files: [story], text })
+        ? { files: [story], text }
+        : typeof navigator.share === 'function'
+          ? { title: game.title, text: `一起來打球！${game.title}`, url }
+          : null
+    if (data) {
       try {
         await navigator.share(data)
-      } catch {
-        /* closed the share sheet */
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError') toast('無法開啟分享選單')
       }
       return
     }
@@ -173,4 +169,20 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
       </div>
     </div>
   )
+}
+
+/** The story image as a file, rendered in the background. null until ready (or if it failed). */
+function useStoryFile(game: Game): File | null {
+  const { db } = useStore()
+  const court = courtOf(db, game)
+  const [file, setFile] = useState<File | null>(null)
+  useEffect(() => {
+    let live = true
+    renderStory(game, court).then(
+      (b) => { if (live) setFile(new File([b], `hooperally-${game.id}.png`, { type: 'image/png' })) },
+      () => { /* no image: the message option still shares the link */ },
+    )
+    return () => { live = false }
+  }, [game, court])
+  return file
 }

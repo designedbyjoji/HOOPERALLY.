@@ -638,9 +638,9 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 /* ---------- glass ---------- */
 
 /* (each of these sets its own position: the rim below is absolutely placed inside it) */
-.glass-circle, .glass-chip, .glass-search, .view-switch, .fc-add-glass, .gd-host-chip, .gd-actions .btn-primary, .map-fav-switch, .share-chip, .share-sheet, .share-out { position: relative; } /* .nav-pill, .view-switch-pill are absolute */
+.glass-circle, .glass-chip, .glass-search, .view-switch, .fc-add-glass, .gd-host-chip, .gd-actions .btn-primary, .map-fav-switch, .share-sheet, .share-out { position: relative; } /* .nav-pill, .view-switch-pill are absolute */
 .app-nav, .nav-pill, .glass-circle, .glass-chip, .glass-search, .view-switch, .view-switch-pill, .fc-add-glass,
-.gd-host-chip, .gd-actions .btn-primary, .map-fav-switch, .share-chip, .share-sheet, .share-out {
+.gd-host-chip, .gd-actions .btn-primary, .map-fav-switch, .share-sheet, .share-out {
   isolation: isolate;
   background: linear-gradient(140deg, rgb(255 255 255 / .13), rgb(255 255 255 / .03) 40%, rgb(0 0 0 / .08) 72%, rgb(255 255 255 / .05));
   -webkit-backdrop-filter: blur(18px) saturate(160%);
@@ -654,7 +654,7 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 .app-nav::before, .nav-pill::before, .glass-circle::before, .glass-chip::before, .glass-search::before,
 .view-switch::before, .view-switch-pill::before, .fc-add-glass::before,
 .gd-host-chip::before, .gd-actions .btn-primary::before, .map-fav-switch::before,
-.share-chip::before, .share-sheet::before, .share-out::before {
+.share-sheet::before, .share-out::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -2432,12 +2432,11 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
   .summary.gd-card {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: 'title share' 'when level' 'people fee' 'foot foot';
+    grid-template-areas: 'title title' 'when level' 'people fee' 'foot foot';
     gap: 40px 96px;
     padding: 56px 50px 34px;
   }
-  .summary.gd-card.has-notes { grid-template-areas: 'title share' 'when level' 'notes notes' 'people fee' 'foot foot'; }
-  .gd-share { grid-area: share; align-self: start; margin: -22px -14px 0 0; }
+  .summary.gd-card.has-notes { grid-template-areas: 'title title' 'when level' 'notes notes' 'people fee' 'foot foot'; }
   .gd-card .sum-facts, .gd-card .sum-ident { display: contents; }
   .gd-card .sum-title { grid-area: title; margin: 0; font-size: 44px; }
   .gd-card .sum-when { grid-area: when; align-self: start; }
@@ -2866,16 +2865,8 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
 
 /* ---------- 分享 (SHARE) ---------- */
 
-.gd-share { display: flex; justify-content: flex-end; }
-.share-chip {
-  display: flex; align-items: center; gap: 22px;
-  padding: 14px 22px 14px 18px; border-radius: 16px;
-  color: #fff; cursor: pointer; transition: transform .12s;
-}
-.share-chip:active { transform: scale(.97); }
-.share-chip-mark { font-family: var(--font-display); font-size: 9px; line-height: 2; letter-spacing: .14em; text-align: left; }
-.share-qr { display: block; width: 84px; height: 84px; }
-.share-qr svg { display: block; width: 100%; height: 100%; }
+.share-btn { grid-column: 3; justify-self: end; }
+.share-btn svg { translate: -2px 1px; }
 
 .share-backdrop { align-items: center; padding: 16px; }
 .share-sheet {
@@ -2931,6 +2922,5 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
   .share-sheet { border-radius: 28px 28px 0 0; padding-bottom: calc(24px + var(--safe-b)); }
   .share-grid { gap: 20px 4px; }
   .share-friend .avatar { width: 60px !important; height: 60px !important; }
-  .share-chip { gap: 16px; padding: 12px 16px 12px 14px; }
-  .share-qr { width: 72px; height: 72px; }
 }
+

@@ -6,7 +6,7 @@ import { formatDate, formatDotDate, INTENSITY_EN, INTENSITY_LABEL, isPast, MAX_P
 import type { Position, User } from '../types'
 import { Avatar, Empty, Money, Seats, useUI } from '../components/ui'
 import { IconBack, IconMapsPin, IconPinSolid } from '../components/Icons'
-import { ShareChip } from '../components/ShareGame'
+import { ShareButton } from '../components/ShareGame'
 
 /** 球局資訊: one simple card (like the 確認資料 step of 建立球局). Tap the people to see who joined. */
 export function GameDetail() {
@@ -27,6 +27,7 @@ export function GameDetail() {
         <span className="wordmark">GAME INFO.</span>
         <span className="gmap-sub">球局資訊</span>
       </h1>
+      {game && <ShareButton game={game} />}
     </header>
   )
 
@@ -143,7 +144,6 @@ export function GameDetail() {
           </div>
 
           <div className="sum-ident">
-            <div className="gd-share"><ShareChip game={game} /></div>
             <h2 className="sum-title">{game.title}</h2>
             <div className="sum-when">
               <span>{formatDotDate(game.date)}&emsp;{game.startTime} - {game.endTime}</span>
