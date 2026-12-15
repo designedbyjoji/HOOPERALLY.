@@ -133,28 +133,11 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
     setMenu(null)
   }
   /**
-   * Instagram → 訊息: copy the link, then open Instagram's direct inbox; the player picks a friend and
-   * pastes. (Instagram has no web link that opens a message with text filled in, as LINE does.)
-   * Phones: the instagram:// app link; if the app didn't open (page still showing after a moment),
-   * the inbox on instagram.com instead. Computers: instagram.com in a new tab.
-   * Both the copy and the app link start right inside the tap, as browsers require.
+   * Instagram → 訊息: the link through the phone's share menu. Picking Instagram there opens Instagram's
+   * own "send to" list with the link attached: tick friends and send, nothing to paste.
+   * (A web page can't open that list by itself.) Computers: copy the link.
    */
-  const toIgMessage = () => {
-    navigator.clipboard?.writeText(url).then(
-      () => toast('已複製網址，到 Instagram 選好友後貼上'),
-      () => toast('無法複製網址，請手動複製：' + url),
-    )
-    setMenu(null)
-    const web = 'https://www.instagram.com/direct/inbox/'
-    const phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-    if (!phone) return void window.open(web, '_blank', 'noopener')
-    const fallback = window.setTimeout(() => {
-      if (document.visibilityState === 'visible') window.location.href = web
-    }, 1500)
-    const left = () => { if (document.visibilityState === 'hidden') window.clearTimeout(fallback) }
-    document.addEventListener('visibilitychange', left, { once: true })
-    window.location.href = 'instagram://direct-inbox'
-  }
+  const toIgMessage = () => (hasShare ? void share({ text, url }) : void copyLink())
 
   return (
     <div className="sheet-backdrop share-backdrop" onClick={onClose}>
