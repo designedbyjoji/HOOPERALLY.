@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
+import { rememberReturn, peekReturn, clearReturn } from './lib/returnTo'
 import { HashRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { StoreProvider, useStore } from './lib/store'
 import { resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
@@ -24,15 +25,22 @@ const PHONE_TABS = ['/', '/create', '/me', '/me/records', '/me/courts', '/me/sho
 
 function RequireAuth() {
   const { me } = useStore()
-  const { pathname } = useLocation()
-  if (!me) return <Navigate to="/login" replace />
+  const { pathname, search } = useLocation()
+  if (!me) {
+    rememberReturn(pathname + search)
+    return <Navigate to="/login" replace />
+  }
   if (!me.profileComplete && pathname !== '/welcome') return <Navigate to="/welcome" replace />
+  if (peekReturn() === pathname + search) clearReturn() // arrived where the login was headed
   return <Outlet />
 }
 
 function GuestOnly({ children }: { children: ReactNode }) {
   const { me } = useStore()
-  return me ? <Navigate to="/" replace /> : <>{children}</>
+  if (!me) return <>{children}</>
+  // signed in: back to the page that sent them here (a shared game), else home
+  const next = peekReturn()
+  return <Navigate to={next && me.profileComplete ? next : '/'} replace />
 }
 
 function Shell() {

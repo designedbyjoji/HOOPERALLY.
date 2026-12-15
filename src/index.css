@@ -638,9 +638,9 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 /* ---------- glass ---------- */
 
 /* (each of these sets its own position: the rim below is absolutely placed inside it) */
-.glass-circle, .glass-chip, .glass-search, .view-switch, .fc-add-glass, .gd-host-chip, .gd-actions .btn-primary, .map-fav-switch { position: relative; } /* .nav-pill, .view-switch-pill are absolute */
+.glass-circle, .glass-chip, .glass-search, .view-switch, .fc-add-glass, .gd-host-chip, .gd-actions .btn-primary, .map-fav-switch, .share-chip, .share-sheet, .share-out { position: relative; } /* .nav-pill, .view-switch-pill are absolute */
 .app-nav, .nav-pill, .glass-circle, .glass-chip, .glass-search, .view-switch, .view-switch-pill, .fc-add-glass,
-.gd-host-chip, .gd-actions .btn-primary, .map-fav-switch {
+.gd-host-chip, .gd-actions .btn-primary, .map-fav-switch, .share-chip, .share-sheet, .share-out {
   isolation: isolate;
   background: linear-gradient(140deg, rgb(255 255 255 / .13), rgb(255 255 255 / .03) 40%, rgb(0 0 0 / .08) 72%, rgb(255 255 255 / .05));
   -webkit-backdrop-filter: blur(18px) saturate(160%);
@@ -653,7 +653,8 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 /* the bright rim: light on the top-left edge, fading out, a little back on the bottom-right */
 .app-nav::before, .nav-pill::before, .glass-circle::before, .glass-chip::before, .glass-search::before,
 .view-switch::before, .view-switch-pill::before, .fc-add-glass::before,
-.gd-host-chip::before, .gd-actions .btn-primary::before, .map-fav-switch::before {
+.gd-host-chip::before, .gd-actions .btn-primary::before, .map-fav-switch::before,
+.share-chip::before, .share-sheet::before, .share-out::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -2431,11 +2432,12 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
   .summary.gd-card {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: 'title title' 'when level' 'people fee' 'foot foot';
+    grid-template-areas: 'title share' 'when level' 'people fee' 'foot foot';
     gap: 40px 96px;
     padding: 56px 50px 34px;
   }
-  .summary.gd-card.has-notes { grid-template-areas: 'title title' 'when level' 'notes notes' 'people fee' 'foot foot'; }
+  .summary.gd-card.has-notes { grid-template-areas: 'title share' 'when level' 'notes notes' 'people fee' 'foot foot'; }
+  .gd-share { grid-area: share; align-self: start; margin: -22px -14px 0 0; }
   .gd-card .sum-facts, .gd-card .sum-ident { display: contents; }
   .gd-card .sum-title { grid-area: title; margin: 0; font-size: 44px; }
   .gd-card .sum-when { grid-area: when; align-self: start; }
@@ -2699,6 +2701,27 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
 .art-kit .bento-art { background: #fff; color: #161616; transition: transform .2s; }
 .art-kit .bento-art:hover { transform: translateY(-2px); }
 
+/* 05: the 球局歌單 and 實戰球鞋櫃 cards, as on their pages, on the dark */
+.art-gear .bento-art { display: grid; align-items: center; background: #0f0f0f; color: #fff; padding: 22px 20px; }
+.art-gear .pl-card, .art-gear .sh-card { box-shadow: none; }
+.art-gear .pl-cover { width: 96px; height: 96px; }
+.art-gear .pl-card { grid-template-columns: 96px minmax(0, 1fr); }
+.art-gear .pl-text { padding-right: 0; }
+.art-gear .pl-text b { font-size: 21px; font-weight: 700; }
+.art-gear .sh-card { grid-template-columns: 128px minmax(0, 1fr); padding: 16px 18px; }
+.art-gear .sh-text b { font-size: 24px; font-weight: 700; }
+.art-gear .sh-text span { font-weight: 700; }
+@media (max-width: 679px) {
+  .art-gear .bento-art { padding: 14px 12px; }
+  .art-gear .pl-card { grid-template-columns: 72px minmax(0, 1fr); column-gap: 12px; padding: 16px 14px 14px; }
+  .art-gear .pl-cover { width: 72px; height: 72px; }
+  .art-gear .pl-text b { font-size: 17px; }
+  .art-gear .sh-card { grid-template-columns: 104px minmax(0, 1fr); column-gap: 14px; padding: 12px 14px; }
+  .art-gear .sh-text { gap: 6px; }
+  .art-gear .sh-text b { font-size: 19px; }
+  .art-gear .sh-text span { font-size: 12px; }
+}
+
 /* 計分板: the landscape layout of /scoreboard */
 .art-sb { --away: #168ae2; --home: #bb3232; display: flex; align-items: center; gap: 8px; padding: 18px 12px; position: relative; }
 .art-sb::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; translate: -50% 0; background: #161616; }
@@ -2756,8 +2779,8 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
   .art-me .me-strip { gap: 6px; padding: 8px 12px; font-size: 10px; }
 }
 .about .me-name { font-weight: 700; }
-@media (min-width: 768px) {
-  /* keep the card's compact proportions: the bento column is narrower than /me */
+@media (min-width: 768px) and (max-width: 1279px) {
+  /* keep the card's compact proportions until the bento column is as wide as /me's */
   .art-me .me-top { gap: 16px; padding: 18px 16px 4px; }
   .art-me .me-top .avatar { width: 96px !important; height: 96px !important; font-size: 40px !important; }
   .art-me .me-name { font-size: 22px; }
@@ -2795,6 +2818,41 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
 @keyframes ab-rise { from { translate: 0 28px; } }
 @keyframes ab-drip { 0% { top: -40%; } 70%, 100% { top: 100%; } }
 
+/* desktop: there's room, so the column widens and everything in the cards grows with it
+   (running text keeps a readable measure) */
+@media (min-width: 1024px) {
+  .ab-col { max-width: 1320px; padding-inline: clamp(40px, 4vw, 72px); }
+  .ab-story { max-width: 880px; }
+  .ab-sec-head { margin-bottom: 32px; }
+  .ab-bento { gap: 22px; }
+  .bento { gap: 18px; padding: 30px 32px 32px; border-radius: 32px; }
+  .bento-no { font-size: 36px; }
+  .bento-kicker { font-size: 11px; }
+  .bento-title { font-size: 23px; }
+  .bento-body { font-size: 15.5px; line-height: 1.9; }
+  .bento-go { padding: 9px 16px 9px 18px; font-size: 14px; }
+  .bento-art { padding: 28px 24px; border-radius: 20px; }
+
+  .art-scale .set-scale { gap: 14px; }
+  .art-scale .set-scale-line { top: 29px; height: 5px; }
+  .art-scale .set-level { gap: 18px; }
+  .art-scale .set-dot { width: 58px; height: 58px; font-size: 17px; }
+  .art-scale .set-desc { padding: 10px 12px; font-size: 13px; line-height: 1.6; }
+
+  .art-seats { padding: 30px 30px 26px; }
+  .art-seats .sum-label { font-size: 16px; }
+  .art-seats .sum-value .num { font-size: 64px; }
+  .art-seats .sum-value .unit { font-size: 16px; }
+  .art-seats .seat .svg-file { width: 20px; height: 38px; }
+  .art-seats .gd-people-count { font-size: 15px; }
+
+  .art-kit { gap: 18px; }
+  .msb-team { font-size: 24px; }
+
+  .ab-thanks { max-width: 760px; padding: 48px 48px 50px; border-radius: 32px; }
+  .thanks-body { font-size: 16px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ab-hero, .ab-name { height: auto; }
   .ab-stage { position: relative; min-height: 100dvh; height: auto; }
@@ -2804,4 +2862,75 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
   .ab-eq-result { grid-area: res; }
   [data-reveal] { opacity: 1; translate: none; transition: none; }
   .fr-text, .fr-text::after, .art-scale .set-scale-line, .art-scale .set-dot, .art-seats .seat.fill, .mcb-piece { transition: none; }
+}
+
+/* ---------- 分享 (SHARE) ---------- */
+
+.gd-share { display: flex; justify-content: flex-end; }
+.share-chip {
+  display: flex; align-items: center; gap: 22px;
+  padding: 14px 22px 14px 18px; border-radius: 16px;
+  color: #fff; cursor: pointer; transition: transform .12s;
+}
+.share-chip:active { transform: scale(.97); }
+.share-chip-mark { font-family: var(--font-display); font-size: 9px; line-height: 2; letter-spacing: .14em; text-align: left; }
+.share-qr { display: block; width: 84px; height: 84px; }
+.share-qr svg { display: block; width: 100%; height: 100%; }
+
+.share-backdrop { align-items: center; padding: 16px; }
+.share-sheet {
+  width: min(100%, 640px); max-height: min(92dvh, 760px);
+  display: flex; flex-direction: column; gap: 22px;
+  padding: 26px 26px 24px; border-radius: 28px;
+  background-color: rgb(12 12 12 / .82);
+  animation: slide-up .2s ease-out;
+}
+.share-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
+.share-close { display: grid; place-items: center; width: 44px; height: 44px; color: #fff; }
+.share-head .wordmark { font-size: 17px; line-height: 1.4; }
+.share-search {
+  display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 16px 0 18px;
+  border: 1.5px solid rgb(255 255 255 / .7); border-radius: 999px; color: #fff;
+}
+.share-search input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; color: #fff; font-size: 16px; letter-spacing: .1em; }
+.share-search input::placeholder { color: rgb(255 255 255 / .7); }
+.share-search input::-webkit-search-cancel-button { display: none; }
+.share-search:focus-within { border-color: #fff; box-shadow: 0 0 0 2px rgb(255 255 255 / .2); }
+.share-grid {
+  list-style: none; margin: 0; padding: 4px 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 8px;
+  overflow-y: auto; min-height: 120px;
+}
+.share-friend { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; color: #fff; }
+.share-avatar { position: relative; display: block; border-radius: 50%; transition: box-shadow .15s, transform .12s; }
+.share-friend:active .share-avatar { transform: scale(.95); }
+.share-check {
+  position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center;
+  width: 28px; height: 28px; border-radius: 50%; background: #fff; color: #161616;
+  box-shadow: 0 0 0 3px #161616;
+  animation: share-pop .16s ease-out;
+}
+.share-check .svg-file svg { display: block; width: 100%; height: 100%; }
+@keyframes share-pop { from { transform: scale(.4); opacity: 0; } }
+.share-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; letter-spacing: .06em; }
+.share-empty { padding: 36px 0; text-align: center; color: rgb(255 255 255 / .7); font-size: 14px; }
+.share-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.share-out {
+  display: inline-flex; align-items: center; gap: 14px; height: 52px; padding: 0 24px 0 20px; border-radius: 999px;
+  color: #fff; font-size: 17px; font-weight: 700; letter-spacing: .12em;
+}
+.share-send {
+  display: inline-flex; align-items: center; gap: 14px; height: 52px; padding: 0 30px 0 26px; border-radius: 999px;
+  background: #fff; color: #161616; font-size: 17px; font-weight: 700; letter-spacing: .12em;
+  transition: transform .08s, opacity .15s;
+}
+.share-send:active:not(:disabled) { transform: scale(.97); }
+.share-send:disabled { opacity: .45; cursor: default; }
+@media (max-width: 520px) {
+  .share-backdrop { align-items: flex-end; padding: 0; }
+  .share-sheet { border-radius: 28px 28px 0 0; padding-bottom: calc(24px + var(--safe-b)); }
+  .share-grid { gap: 20px 4px; }
+  .share-friend .avatar { width: 60px !important; height: 60px !important; }
+  .share-chip { gap: 16px; padding: 12px 16px 12px 14px; }
+  .share-qr { width: 72px; height: 72px; }
 }

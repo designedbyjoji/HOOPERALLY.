@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FigmaPerson, IconArrowUpRight, IconBack } from '../components/Icons'
-import type { User } from '../types'
+import { FigmaPerson, IconArrowUpRight, IconBack, IconMusic } from '../components/Icons'
+import { MUSIC_SERVICE } from '../lib/playlists'
+import type { Playlist, Shoe, User } from '../types'
+import { ShoeCard } from './ShoeCabinet'
 import { INTENSITY_SCALE, PlayerCard } from './Profile'
 import { Court } from './Clipboard'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
@@ -33,6 +35,10 @@ const SAMPLE_PLAYER: User = {
   avatarHue: 0,
   createdAt: 0,
 }
+
+/** The example 球局歌單 and pair of shoes on the 05 preview. */
+const SAMPLE_PLAYLIST: Pick<Playlist, 'title' | 'service'> = { title: 'Game Night Warm-Up', service: 'spotify' }
+const SAMPLE_SHOE: Shoe = { id: 'about-sample', brand: 'HOOPERALLY.', model: 'Rally 01', isDefault: true, createdAt: 0 }
 
 /* the five T1 pieces on the 戰術板 preview, as % of the court */
 const PIECES = [
@@ -225,11 +231,10 @@ function Features() {
           </Link>
         </div>
         <h3 className="bento-title">場邊實戰工具箱</h3>
-        <p className="bento-body">內建高對比現場計分板、戰術板與球局專屬歌單（BEAT），從賽前熱身、場上調度到賽後結算，一支手機搞定整晚比賽。</p>
+        <p className="bento-body">內建高對比現場計分板與戰術板，從賽前布陣、場上調度到賽後結算，一支手機搞定整晚比賽。</p>
         <nav className="bento-links" aria-label="場邊工具">
           <Link to="/scoreboard"><Go>計分板</Go></Link>
           <Link to="/clipboard"><Go>戰術板</Go></Link>
-          <Link to="/me/playlists"><Go>BEAT 歌單</Go></Link>
         </nav>
       </article>
 
@@ -244,6 +249,36 @@ function Features() {
           <Go>查看我的球員卡</Go>
         </div>
       </Link>
+
+      <article className="bento bento-wide" data-reveal style={{ '--i': 0 } as CSSProperties}>
+        <FeatureHead no="05" kicker="BEAT & SHOES" />
+        <div className="art-kit art-gear">
+          <Link to="/me/playlists" className="bento-art art-pl" aria-label="球局歌單">
+            {/* the card of /me/playlists */}
+            <span className="pl-card" aria-hidden>
+              <span className="pl-cover pl-cover-empty"><IconMusic width={26} height={26} /></span>
+              <span className="pl-text">
+                <b>{SAMPLE_PLAYLIST.title}</b>
+                <span>{MUSIC_SERVICE[SAMPLE_PLAYLIST.service].name}</span>
+              </span>
+              <span className={'spotify-btn pl-open ' + MUSIC_SERVICE[SAMPLE_PLAYLIST.service].className}>
+                在 {MUSIC_SERVICE[SAMPLE_PLAYLIST.service].name} 打開 <IconArrowUpRight width={14} height={14} />
+              </span>
+            </span>
+          </Link>
+          <Link to="/me/shoes" className="bento-art art-sh" aria-label="實戰球鞋櫃">
+            <span aria-hidden>
+              <ShoeCard s={SAMPLE_SHOE} />
+            </span>
+          </Link>
+        </div>
+        <h3 className="bento-title">球局歌單與實戰球鞋櫃</h3>
+        <p className="bento-body">把熱身到收操的節奏存成球局歌單，一鍵在 Spotify、Apple Music 或 YouTube Music 打開；實戰球鞋櫃則收好你輪替上場的每一雙鞋，主戰球鞋排在最前面，也能選擇要不要展示在個人檔案上。</p>
+        <nav className="bento-links" aria-label="歌單與球鞋">
+          <Link to="/me/playlists"><Go>球局歌單</Go></Link>
+          <Link to="/me/shoes"><Go>實戰球鞋櫃</Go></Link>
+        </nav>
+      </article>
     </div>
   )
 }
@@ -341,6 +376,11 @@ function useScrollMotion(root: RefObject<HTMLDivElement | null>) {
 export function About() {
   const nav = useNavigate()
   const root = useRef<HTMLDivElement>(null)
+  // The app keeps the window's scroll between pages, so this would open partway down (mid-animation).
+  // A layout effect runs before the first paint and before useScrollMotion reads scrollY.
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [])
   useScrollMotion(root)
 
   return (

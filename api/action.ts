@@ -140,6 +140,7 @@ const photoVersion = (photo: string | null) => (photo ? newId(/^data:image\/(png
 const tidy = (v: string) => v.replace(/\s+/g, ' ')
 /** Places one player can add as new courts per day. */
 const MAX_NEW_PLACES_PER_DAY = 30
+const MAX_SHARE_TO = 50
 
 type Handler = (me: string, a: Args) => Promise<unknown>
 
@@ -307,6 +308,36 @@ const actions: Record<string, Handler> = {
       url: `/#/chat/${me}`,
       tag: `chat-${me}`,
     })
+  },
+
+  /** 分享: send one game to several players at once (one request, one state reload, pushes in parallel). */
+  async shareGame(me, a) {
+    const gameId = str(a, 'gameId', { min: 1 })
+    const raw = a.toIds
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_SHARE_TO || raw.some((x) => typeof x !== 'string' || x === me)) {
+      throw new Fail('請選擇要分享的球友')
+    }
+    const toIds = [...new Set(raw as string[])]
+    const sql = db()
+    const [games, users, senders] = await sql.transaction([
+      sql`select title from games where id = ${gameId}`,
+      sql`select id from users where id = any(${toIds})`,
+      sql`select display_name from users where id = ${me}`,
+    ])
+    if (!games.length) throw new Fail('找不到這個球局', 404)
+    if (users.length !== toIds.length) throw new Fail('找不到這位球友', 404)
+    const title = (games[0] as { title: string }).title
+    const sender = (senders[0] as { display_name: string } | undefined)?.display_name ?? 'HOOPERALLY.'
+
+    await sql.transaction(
+      toIds.map((to) => sql`
+        insert into messages (id, thread_key, from_id, to_id, kind, text, game_id)
+        values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, 'game', '', ${gameId})`),
+    )
+    // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
+    await Promise.all(
+      toIds.map((to) => pushTo(to, { title: sender, body: `邀請你加入球局：${title}`, url: `/#/chat/${me}`, tag: `chat-${me}` })),
+    )
   },
 
   /** This browser turned notifications on (or is confirming it still has them): remember it for this user. */

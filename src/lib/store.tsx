@@ -88,6 +88,7 @@ interface Store {
   acceptFriend: (fromId: string) => Promise<Ok>
   removeFriend: (otherId: string) => Promise<Ok>
   sendMessage: (toId: string, msg: Pick<Message, 'kind' | 'text' | 'gameId'>) => Promise<Ok>
+  shareGame: (gameId: string, toIds: string[]) => Promise<Ok>
   /** Import a Spotify / Apple Music / YouTube Music playlist or album from its link. Resolves to the new playlist's id. */
   addPlaylist: (url: string) => Promise<Ok<string>>
   setDefaultPlaylist: (id: string) => Promise<Ok>
@@ -280,6 +281,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     acceptFriend: (fromId) => act('acceptFriend', { fromId }),
     removeFriend: (otherId) => act('removeFriend', { otherId }),
     sendMessage: (toId, msg) => act('sendMessage', { toId, ...msg }),
+    shareGame: (gameId, toIds) => act('shareGame', { gameId, toIds }),
     addPlaylist: (url) => act<string>('addPlaylist', { url }),
     setDefaultPlaylist: (id) => act('setDefaultPlaylist', { id }),
     removePlaylist: (id) => act('removePlaylist', { id }),

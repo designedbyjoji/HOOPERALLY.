@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { externalBrowserUrl, googleConfigured, inAppBrowser, lineConfigured, prepareLine, renderGoogleButton, startLineLogin, takeAuthError } from '../lib/auth'
 import { useUI } from '../components/ui'
+import { peekReturn } from '../lib/returnTo'
 import { BasicInfoSection, HomeAreaSection, IdentitySection, PlayerCard, useProfileForm } from './Profile'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import courtImg from '../assets/court.webp'
@@ -220,7 +221,7 @@ export function Welcome() {
     if (!r.ok) return setError(r.error)
     const picked = pickedLocation()
     if (picked) setLocation(picked)
-    nav('/', { replace: true })
+    nav(peekReturn() ?? '/', { replace: true })
   }
 
   return (
