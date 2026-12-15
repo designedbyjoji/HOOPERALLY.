@@ -20,6 +20,7 @@ import { Clipboard } from './pages/Clipboard'
 import { Playlists } from './pages/Playlists'
 import { FavoriteCourts } from './pages/FavoriteCourts'
 import { ShoeCabinet } from './pages/ShoeCabinet'
+import { useTransitionLocation } from './lib/pageTransition'
 
 /** Pages that show the bottom tab bar on phones. Tablet / desktop always show the side nav. */
 const PHONE_TABS = ['/', '/create', '/me', '/me/records', '/me/courts', '/me/shoes', '/chats', '/me/edit']
@@ -101,34 +102,42 @@ function Root() {
 
   return (
     <HashRouter>
-      <Routes>
-        <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
-        <Route element={<RequireAuth />}>
-          <Route path="/welcome" element={<Welcome />} />
-          <Route element={<Shell />}>
-            <Route path="/" element={<Home />} />
-            <Route path="/explore" element={<Explore />} />
-            <Route path="/create" element={<GameForm />} />
-            <Route path="/me" element={<MyProfile />} />
-            <Route path="/game/:id" element={<GameDetail />} />
-            <Route path="/game/:id/edit" element={<GameForm />} />
-            <Route path="/me/edit" element={<EditProfile />} />
-            <Route path="/me/friends" element={<Friends />} />
-            <Route path="/me/records" element={<Records />} />
-            <Route path="/me/playlists" element={<Playlists />} />
-            <Route path="/me/courts" element={<FavoriteCourts />} />
-            <Route path="/me/shoes" element={<ShoeCabinet />} />
-            <Route path="/user/:id" element={<UserProfile />} />
-            <Route path="/chats" element={<ChatList />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/scoreboard" element={<Scoreboard />} />
-            <Route path="/clipboard" element={<Clipboard />} />
-            <Route path="/chat/:userId" element={<Chat />} />
-          </Route>
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <AppRoutes />
     </HashRouter>
+  )
+}
+
+/** The routes, rendered at a location that trails the real one so page changes can animate. */
+function AppRoutes() {
+  const location = useTransitionLocation()
+  return (
+    <Routes location={location}>
+      <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+      <Route element={<RequireAuth />}>
+        <Route path="/welcome" element={<Welcome />} />
+        <Route element={<Shell />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/explore" element={<Explore />} />
+          <Route path="/create" element={<GameForm />} />
+          <Route path="/me" element={<MyProfile />} />
+          <Route path="/game/:id" element={<GameDetail />} />
+          <Route path="/game/:id/edit" element={<GameForm />} />
+          <Route path="/me/edit" element={<EditProfile />} />
+          <Route path="/me/friends" element={<Friends />} />
+          <Route path="/me/records" element={<Records />} />
+          <Route path="/me/playlists" element={<Playlists />} />
+          <Route path="/me/courts" element={<FavoriteCourts />} />
+          <Route path="/me/shoes" element={<ShoeCabinet />} />
+          <Route path="/user/:id" element={<UserProfile />} />
+          <Route path="/chats" element={<ChatList />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/scoreboard" element={<Scoreboard />} />
+          <Route path="/clipboard" element={<Clipboard />} />
+          <Route path="/chat/:userId" element={<Chat />} />
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }
 

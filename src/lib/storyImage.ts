@@ -34,8 +34,6 @@ const NUM = `'Helvetica Neue', Helvetica, Roboto, Arial, ${SANS}`
 const INTENSITY_BG = { high: '#e8322f', mid: '#f2ae3d', low: '#2b8a9c' } as const
 const INTENSITY_FG = { high: '#fff', mid: '#161616', low: '#fff' } as const
 
-const MAPS_PIN = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="26" viewBox="0 0 18 26"><path d="M9 0a9 9 0 0 0-6.9 14.8L9 7.6V0z" fill="#4285F4"/><path d="M9 0v7.6l6.9 7.2A9 9 0 0 0 9 0z" fill="#EA4335"/><path d="M2.1 14.8C4.6 17.9 7.6 20.6 9 26V7.6z" fill="#34A853"/><path d="M15.9 14.8 9 7.6V26c1.4-5.4 4.4-8.1 6.9-11.2z" fill="#FBBC04"/><circle cx="9" cy="9" r="3.3" fill="#fff"/></svg>`
-
 function loadSvg(svg: string, color?: string): Promise<HTMLImageElement> {
   const src = color ? svg.replace(/fill="white"/g, `fill="${color}"`).replace(/\sfill-opacity="[^"]*"/g, '') : svg
   return loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src))
@@ -92,13 +90,12 @@ export async function renderStory(game: Game, court: Court): Promise<Blob> {
     document.fonts.load(`400 30px ${DISPLAY}`, 'HOOPERALLY.YOUPNEXT'),
   ]).catch(() => {})
 
-  const [qrUrl, seatOn, seatOff, bill, pin, mapsPin, dbj] = await Promise.all([
+  const [qrUrl, seatOn, seatOff, bill, pin, dbj] = await Promise.all([
     QRCode.toDataURL(gameUrl(game.id), { margin: 0, width: 400, errorCorrectionLevel: 'M', color: { dark: '#ffffffff', light: '#00000000' } }),
     loadSvg(personSvg, '#ffffff'),
     loadSvg(personSvg, '#8f8f8f'),
     loadSvg(bill100Svg, '#8f8f8f'),
     loadSvg(pinSvg, '#ffffff'),
-    loadSvg(MAPS_PIN),
     loadSvg(dbjSvg),
   ])
   const qr = await loadImage(qrUrl)
@@ -238,8 +235,6 @@ export async function renderStory(game: Game, court: Court): Promise<Blob> {
   ctx.font = `700 32px ${SANS}`
   spacing(ctx, 2)
   ctx.fillText(court.name, 192, 1357)
-  const nameW = ctx.measureText(court.name).width
-  ctx.drawImage(mapsPin, 192 + nameW + 18, 1320, 31, 45)
 
   // UP NEXT + QR, where the host sits in the app
   const boxX = 588

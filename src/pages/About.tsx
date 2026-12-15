@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FigmaPerson, IconArrowUpRight, IconBack, IconMusic } from '../components/Icons'
+import { FigmaPerson, IconArrowUpRight, IconBack, IconBallPlus, IconMapSolid, IconMusic } from '../components/Icons'
 import { MUSIC_SERVICE } from '../lib/playlists'
 import type { Playlist, Shoe, User } from '../types'
 import { ShoeCard } from './ShoeCabinet'
@@ -476,22 +476,33 @@ export function About() {
         <section className="ab-thanks" data-reveal aria-label="特別致謝">
           <p className="ab-kicker">03 · SPECIAL THANKS</p>
           <p className="thanks-name">
-            特別感謝 <strong>李宏佑</strong> 學長。
+            特別感謝 <strong>H.Y. Lee</strong> 先生。
           </p>
           <p className="thanks-body">
-            這個平台的最初靈感源自於學長的發想與拋磚引玉，讓「做一個真正懂台灣球友痛點的約球工具」從一句閒聊，一步步變成眼前這個能實際運作的產品。
+            這個平台的最初靈感源自於 Lee 先生的發想與拋磚引玉，讓「做一個真正懂台灣球友痛點的約球工具」從一句閒聊，一步步變成眼前這個能實際運作的產品。
           </p>
         </section>
 
+        <section className="ab-next" data-reveal aria-labelledby="ab-next-title">
+          <p className="ab-kicker">YOU. NEXT UP.</p>
+          <h2 id="ab-next-title" className="ab-sec-title">
+            下一場球，輪到你了
+          </h2>
+          <div className="next-links">
+            <Link to="/create" className="next-link next-link-primary">
+              <IconBallPlus width={30} height={26} />
+              <span>發起球局</span>
+              <IconArrowUpRight width={18} height={18} />
+            </Link>
+            <Link to="/explore" className="next-link">
+              <IconMapSolid width={26} height={26} />
+              <span>球局地圖</span>
+              <IconArrowUpRight width={18} height={18} />
+            </Link>
+          </div>
+        </section>
+
         <footer className="ab-credits" data-reveal>
-          <p className="ab-kicker">04 · CREDITS</p>
-          <dl className="cr-list">
-            <dt>設計與全端開發</dt>
-            <dd>
-              DbJ 團隊 (Designed by Joji Co., Ltd)
-              <span className="cr-aside">Designed by Joji Co., Ltd — 其實只有我一個人</span>
-            </dd>
-          </dl>
           <div className="hf-marks">
             <img className="hf-wordmark" src={wordmarkSvg} alt="HOOPERALLY." />
             <span className="hf-divider" aria-hidden />

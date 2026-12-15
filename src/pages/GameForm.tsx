@@ -4,10 +4,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import type { GameInput } from '../lib/store'
 import { dayOffset, distanceKm, formatDotDate, formatKm, gameStart, INTENSITY_EN, INTENSITY_HINT, INTENSITY_LABEL, MAX_PLAYERS } from '../lib/utils'
-import type { Court, Intensity } from '../types'
+import type { Court, Game, Intensity } from '../types'
 import { Empty, Money, PageHead, Toggle, useUI } from '../components/ui'
 import { CourtPickerMap } from '../components/CourtPickerMap'
-import { FigmaPerson, IconMapsPin, IconPinSolid, IconStepArrow } from '../components/Icons'
+import { FigmaPerson, IconEdit, IconMapsPin, IconPinSolid, IconStepArrow } from '../components/Icons'
 import { placesConfigured, usePlaceSearch } from '../lib/places'
 import type { PlaceSuggestion } from '../lib/places'
 
@@ -107,10 +107,28 @@ export function GameForm() {
       intensity: 'mid',
     }
   })
+  // 載入歷史紀錄: games this user hosted before, newest first, one per name + court
+  const history = useMemo(() => {
+    if (editing) return []
+    const seen = new Set<string>()
+    return db.games
+      .filter((g) => g.hostId === me.id)
+      .sort((a, b) => (b.date + b.startTime).localeCompare(a.date + a.startTime) || b.createdAt - a.createdAt)
+      .filter((g) => {
+        const key = `${g.title.trim()}|${g.courtId}`
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      .slice(0, 30)
+  }, [editing, db.games, me.id])
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [favOnly, setFavOnly] = useState(false)
   const [saved] = useState(() => (editing ? null : loadDraft()))
   const [f, setF] = useState<Draft>(saved?.f ?? initial)
-  const [step, setStep] = useState(saved?.step ?? 0)
+  // Editing starts on the card (確認資料): tap what to change, fix it, and come straight back.
+  const [step, setStep] = useState(saved?.step ?? (editing ? 3 : 0))
+  const [fromSummary, setFromSummary] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setF((s) => ({ ...s, [k]: v }))
@@ -150,13 +168,19 @@ export function GameForm() {
   const go = (s: number) => {
     setError('')
     setStep(s)
+    if (s === 3) setFromSummary(false)
+  }
+  /** From the card: open the step that holds this item; 完成 brings you back to the card. */
+  const editStep = (s: number) => {
+    setFromSummary(true)
+    go(s)
   }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (step < 3) {
       const problem = check(step)
-      return problem ? setError(problem) : go(step + 1)
+      return problem ? setError(problem) : go(fromSummary ? 3 : step + 1)
     }
     if (saving) return
     for (const s of [0, 1, 2]) {
@@ -186,6 +210,34 @@ export function GameForm() {
     nav(`/game/${editing ? editing.id : r.value}`, { replace: true })
   }
 
+  /** Copies a past game into the form (date and time stay as they are now), then opens the card to check it. */
+  const importGame = async (g: Game) => {
+    setHistoryOpen(false)
+    const touched = JSON.stringify(f) !== JSON.stringify(initial)
+    if (touched) {
+      const ok = await confirm({ title: '覆蓋目前填寫的內容？', message: `會用「${g.title}」的名稱、地點、人數、費用與強度取代目前的內容，日期與時間不變。`, confirmText: '載入', cancelText: '取消' })
+      if (!ok) return
+    }
+    const c = db.courts.find((x) => x.id === g.courtId)
+    const next: Draft = {
+      ...f,
+      title: [...g.title].slice(0, TITLE_MAX).join(''),
+      courtId: c ? c.id : '',
+      place: c?.name ?? '',
+      limit: g.capacity < MAX_PLAYERS,
+      capacity: g.capacity < MAX_PLAYERS ? g.capacity : f.capacity,
+      paid: g.fee > 0,
+      fee: g.fee > 0 ? String(g.fee) : '',
+      intensity: g.intensity,
+    }
+    setF(next)
+    // Date / time first if they no longer work, then the place if that court is gone; otherwise the card.
+    const firstBad = gameStart(next).getTime() < Date.now() - 60_000 || next.startTime === next.endTime ? 0 : !c ? 1 : 3
+    go(firstBad)
+    setFromSummary(firstBad !== 3) // a step opened to fix something returns to the card on 完成
+    toast(firstBad === 1 ? '原本的球場已不存在，請重新選擇地點' : `已載入「${g.title}」`)
+  }
+
   const onCancel = async () => {
     if (JSON.stringify(f) !== JSON.stringify(initial)) {
       const ok = await confirm({ title: '放棄這次的修改？', message: '已修改的內容不會被儲存。', confirmText: '放棄', cancelText: '繼續編輯', danger: true })
@@ -203,7 +255,7 @@ export function GameForm() {
 
   const confirmBtn = (
     <button type="submit" className="pill-btn" disabled={saving}>
-      {step < 3 ? '確認' : editing ? '儲存變更' : '建立球局'}
+      {step < 3 ? (fromSummary ? '完成' : '確認') : editing ? '儲存變更' : '建立球局'}
     </button>
   )
 
@@ -212,7 +264,17 @@ export function GameForm() {
       <PageHead
         lines={editing ? ['EDIT.', 'GAME.'] : ['CREATE.', 'GAME.']}
         label={editing ? '編輯球局' : '建立球局'}
-        right={editing && <button type="button" className="text-btn" onClick={onCancel}>取消</button>}
+        right={
+          editing ? (
+            <button type="button" className="text-btn" onClick={onCancel}>取消</button>
+          ) : (
+            history.length > 0 && (
+              <button type="button" className="history-btn" onClick={() => setHistoryOpen(true)} aria-haspopup="dialog">
+                載入歷史紀錄
+              </button>
+            )
+          )
+        }
       />
       <Stepper step={step} onBack={go} />
 
@@ -375,7 +437,9 @@ export function GameForm() {
 
         {step === 3 && court && (
           <Card error={error} action={confirmBtn} className="summary">
+            <p className="sum-tip">點任一項目即可修改</p>
             <div className="sum-facts">
+            <Editable label="修改人數限制" onEdit={() => editStep(2)}>
             <div className="sum-row">
               <div>
                 <h3 className="sum-label">人數限制</h3>
@@ -389,6 +453,8 @@ export function GameForm() {
                 </div>
               )}
             </div>
+            </Editable>
+            <Editable label="修改收取費用" onEdit={() => editStep(2)}>
             <div className="sum-row">
               <div>
                 <h3 className="sum-label">收取費用</h3>
@@ -398,28 +464,103 @@ export function GameForm() {
               </div>
               {f.paid && <Money amount={Number(f.fee)} />}
             </div>
-            <div>
+            </Editable>
+            <Editable label="修改競技強度" onEdit={() => editStep(2)}>
               <h3 className="sum-label">競技強度</h3>
               <span className={`intensity-tag i-${f.intensity}`}>
                 <b>{INTENSITY_LABEL[f.intensity]}</b> {INTENSITY_EN[f.intensity]}
               </span>
-            </div>
+            </Editable>
             </div>
             <div className="sum-ident">
-            <h2 className="sum-title">{f.title.trim()}</h2>
+            <Editable label="修改球局名稱" onEdit={() => editStep(0)}>
+              <h2 className="sum-title">{f.title.trim()}</h2>
+            </Editable>
             <div className="sum-when">
-              <span>{formatDotDate(f.date)}&emsp;{f.startTime} - {f.endTime}</span>
-              <span className="sum-place"><IconPinSolid /> {court.name}</span>
+              <Editable label="修改日期與時間" onEdit={() => editStep(0)}>
+                <span>{formatDotDate(f.date)}&emsp;{f.startTime} - {f.endTime}</span>
+              </Editable>
+              <Editable label="修改地點" onEdit={() => editStep(1)}>
+                <span className="sum-place"><IconPinSolid /> {court.name}</span>
+              </Editable>
             </div>
             </div>
           </Card>
         )}
       </form>
+
+      {historyOpen && (
+        <HistorySheet games={history} courts={db.courts} onPick={(g) => void importGame(g)} onClose={() => setHistoryOpen(false)} />
+      )}
     </div>
   )
 }
 
 /* ---------- pieces ---------- */
+
+/** 載入歷史紀錄: pick a game you hosted before to start from it. */
+function HistorySheet({ games, courts, onPick, onClose }: { games: Game[]; courts: Court[]; onPick: (g: Game) => void; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet history-sheet" role="dialog" aria-modal="true" aria-labelledby="history-title" onClick={(e) => e.stopPropagation()}>
+        <div>
+          <h2 id="history-title">載入歷史紀錄</h2>
+          <p className="history-sub">名稱、地點、人數等資訊沿用目前的設定。</p>
+        </div>
+        <ul className="history-list">
+          {games.map((g) => {
+            const court = courts.find((c) => c.id === g.courtId)
+            return (
+              <li key={g.id}>
+                <button type="button" className="sheet-option history-item" onClick={() => onPick(g)}>
+                  <span className="history-top">
+                    <b className="ellipsis">{g.title}</b>
+                    <span className="history-date">{formatDotDate(g.date)}</span>
+                  </span>
+                  <span className="history-meta ellipsis">
+                    <IconPinSolid /> {court?.name ?? '球場已不存在'}
+                  </span>
+                  <span className="history-meta">
+                    <span className={`history-int i-${g.intensity}`}>{INTENSITY_LABEL[g.intensity]}</span>
+                    {g.capacity < MAX_PLAYERS ? `${g.capacity} 人` : '不限人數'}・{g.fee > 0 ? `${g.fee} 元 / 人` : '免費'}
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>取消</button>
+      </div>
+    </div>
+  )
+}
+
+/** One item on the 確認資料 card: tap (or Enter / Space) to open the step that changes it. */
+function Editable({ label, onEdit, children }: { label: string; onEdit: () => void; children: ReactNode }) {
+  return (
+    <div
+      className="sum-edit"
+      role="button"
+      tabIndex={0}
+      aria-label={label}
+      onClick={onEdit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onEdit()
+        }
+      }}
+    >
+      {children}
+      <IconEdit className="sum-edit-icon" width={16} height={16} />
+    </div>
+  )
+}
 
 function Stepper({ step, onBack }: { step: number; onBack: (s: number) => void }) {
   const last = step === STEPS.length - 1

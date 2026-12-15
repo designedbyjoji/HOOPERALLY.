@@ -20,7 +20,7 @@ export function ChatList() {
     <div className="chat-shell">
       <ThreadPane />
       <section className="chat-main chat-main-empty">
-        <p>選擇一個對話開始聊天</p>
+        <p>選擇一位球友開始聊天</p>
       </section>
     </div>
   )

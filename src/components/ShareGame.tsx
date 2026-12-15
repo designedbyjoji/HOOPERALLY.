@@ -7,7 +7,7 @@ import type { Game, User } from '../types'
 import { Avatar, useUI } from './ui'
 import { FigmaCheck, IconSearch, IconSend } from './Icons'
 
-const IconShareOut = () => (
+export const IconShareOut = () => (
   <svg width={22} height={24} viewBox="0 0 22 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d="M11 15V2M6.5 6.5 11 2l4.5 4.5" />
     <path d="M7 10H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V11a1 1 0 0 0-1-1h-3" />
@@ -34,7 +34,7 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
   const { toast } = useUI()
   const [q, setQ] = useState('')
   const [picked, setPicked] = useState<Set<string>>(new Set())
-  const [menu, setMenu] = useState<null | 'apps' | 'instagram'>(null)
+  const [menu, setMenu] = useState(false)
   // The story image is made as soon as the sheet opens: the phone's share menu must open straight from
   // a tap, with no waiting in between, or the browser blocks it.
   const story = useStoryFile(game)
@@ -88,57 +88,6 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
     toast(r.ok ? `已分享給 ${n} 位球友` : r.error)
   }
 
-  const url = gameUrl(game.id)
-  const text = `一起來打球！${game.title}`
-  const hasShare = typeof navigator.share === 'function'
-  // 分享到… opens our list: LINE / Instagram / 分享到… (the phone's own menu). Instagram then asks
-  // 限時動態 or 訊息. (A web page can't see which app is picked inside the phone's menu, so the
-  // Instagram question has to come from our own list.)
-
-  const share = async (data: ShareData) => {
-    try {
-      await navigator.share(data)
-      setMenu(null)
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') toast('無法開啟分享選單')
-    }
-  }
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(url)
-      toast('已複製球局連結')
-    } catch {
-      toast(url)
-    }
-    setMenu(null)
-  }
-
-  const toLine = () => {
-    window.open(`https://line.me/R/share?text=${encodeURIComponent(`${text}\n${url}`)}`, '_blank', 'noopener')
-    setMenu(null)
-  }
-  // the phone's own share menu, with the link
-  const toSystem = () => (hasShare ? void share({ title: game.title, text, url }) : void copyLink())
-  // Instagram → 限時動態: the story image alone, so Instagram offers 限時動態. Computers: download it.
-  const toStory = () => {
-    if (!story) return
-    if (navigator.canShare?.({ files: [story] })) return void share({ files: [story] })
-    const href = URL.createObjectURL(story)
-    const a = document.createElement('a')
-    a.href = href
-    a.download = story.name
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(href), 1000)
-    toast('已下載限動圖片')
-    setMenu(null)
-  }
-  /**
-   * Instagram → 訊息: the link through the phone's share menu. Picking Instagram there opens Instagram's
-   * own "send to" list with the link attached: tick friends and send, nothing to paste.
-   * (A web page can't open that list by itself.) Computers: copy the link.
-   */
-  const toIgMessage = () => (hasShare ? void share({ text, url }) : void copyLink())
-
   return (
     <div className="sheet-backdrop share-backdrop" onClick={onClose}>
       <div className="share-sheet" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={(e) => e.stopPropagation()}>
@@ -181,7 +130,7 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
         )}
 
         <footer className="share-foot">
-          <button type="button" className="share-out" onClick={() => setMenu('apps')}>
+          <button type="button" className="share-out" onClick={() => setMenu(true)}>
             <IconShareOut /> 分享到…
           </button>
           <button type="button" className="share-send" onClick={send} disabled={!picked.size}>
@@ -191,27 +140,15 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
       </div>
 
       {menu && (
-        <div className="out-backdrop" onClick={(e) => { e.stopPropagation(); setMenu(null) }}>
-          <div className="out-menu" role="dialog" aria-modal="true" aria-labelledby="out-title" onClick={(e) => e.stopPropagation()}>
-            <MenuKeys onEscape={() => setMenu(menu === 'instagram' ? 'apps' : null)} />
-            {menu === 'apps' ? (
-              <>
-                <h3 id="out-title">分享球局</h3>
-                <button type="button" onClick={toLine}>LINE</button>
-                <button type="button" onClick={() => setMenu('instagram')}>Instagram</button>
-                <button type="button" onClick={toSystem}>分享到…</button>
-                <button type="button" onClick={() => setMenu(null)}>取消</button>
-              </>
-            ) : (
-              <>
-                <h3 id="out-title">分享到 Instagram</h3>
-                <button type="button" onClick={toStory} disabled={!story}>{story ? '限時動態' : '準備限動圖片中…'}</button>
-                <button type="button" onClick={toIgMessage}>訊息</button>
-                <button type="button" onClick={() => setMenu('apps')}>返回</button>
-              </>
-            )}
-          </div>
-        </div>
+        <ShareOutMenu
+          heading="分享球局"
+          title={game.title}
+          text={`一起來打球！${game.title}`}
+          url={gameUrl(game.id)}
+          linkName="球局連結"
+          story={story}
+          onClose={() => setMenu(false)}
+        />
       )}
     </div>
   )
@@ -231,6 +168,95 @@ function useStoryFile(game: Game): File | null {
     return () => { live = false }
   }, [game, court])
   return file
+}
+
+/**
+ * 分享到…: LINE / Instagram / 分享到… (the phone's own menu). Instagram then asks 限時動態 or 訊息.
+ * (A web page can't see which app is picked inside the phone's menu, so the Instagram question has to
+ * come from our own list.) Used by 分享球局 and 分享球員卡.
+ * `story`: the 1080 × 1920 image for 限時動態, null while it's still being drawn.
+ */
+export function ShareOutMenu({ heading, title, text, url, linkName, story, onClose }: {
+  heading: string
+  title: string
+  text: string
+  url: string
+  /** for the toast after copying, e.g. 球局連結 */
+  linkName: string
+  story: File | null
+  onClose: () => void
+}) {
+  const { toast } = useUI()
+  const [step, setStep] = useState<'apps' | 'instagram'>('apps')
+  const hasShare = typeof navigator.share === 'function'
+
+  const share = async (data: ShareData) => {
+    try {
+      await navigator.share(data)
+      onClose()
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') toast('無法開啟分享選單')
+    }
+  }
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(url)
+      toast(`已複製${linkName}`)
+    } catch {
+      toast(url)
+    }
+    onClose()
+  }
+
+  const toLine = () => {
+    window.open(`https://line.me/R/share?text=${encodeURIComponent(`${text}\n${url}`)}`, '_blank', 'noopener')
+    onClose()
+  }
+  // the phone's own share menu, with the link
+  const toSystem = () => (hasShare ? void share({ title, text, url }) : void copyLink())
+  // Instagram → 限時動態: the story image alone, so Instagram offers 限時動態. Computers: download it.
+  const toStory = () => {
+    if (!story) return
+    if (navigator.canShare?.({ files: [story] })) return void share({ files: [story] })
+    const href = URL.createObjectURL(story)
+    const a = document.createElement('a')
+    a.href = href
+    a.download = story.name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(href), 1000)
+    toast('已下載限動圖片')
+    onClose()
+  }
+  /**
+   * Instagram → 訊息: the link through the phone's share menu. Picking Instagram there opens Instagram's
+   * own "send to" list with the link attached: tick friends and send, nothing to paste.
+   * (A web page can't open that list by itself.) Computers: copy the link.
+   */
+  const toIgMessage = () => (hasShare ? void share({ text, url }) : void copyLink())
+
+  return (
+    <div className="out-backdrop" onClick={(e) => { e.stopPropagation(); onClose() }}>
+      <div className="out-menu" role="dialog" aria-modal="true" aria-labelledby="out-title" onClick={(e) => e.stopPropagation()}>
+        <MenuKeys onEscape={() => (step === 'instagram' ? setStep('apps') : onClose())} />
+        {step === 'apps' ? (
+          <>
+            <h3 id="out-title">{heading}</h3>
+            <button type="button" onClick={toLine}>LINE</button>
+            <button type="button" onClick={() => setStep('instagram')}>Instagram</button>
+            <button type="button" onClick={toSystem}>分享到…</button>
+            <button type="button" onClick={onClose}>取消</button>
+          </>
+        ) : (
+          <>
+            <h3 id="out-title">分享到 Instagram</h3>
+            <button type="button" onClick={toStory} disabled={!story}>{story ? '限時動態' : '準備限動圖片中…'}</button>
+            <button type="button" onClick={toIgMessage}>訊息</button>
+            <button type="button" onClick={() => setStep('apps')}>返回</button>
+          </>
+        )}
+      </div>
+    </div>
+  )
 }
 
 /** Esc inside the 分享到… list: back one step. */

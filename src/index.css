@@ -638,9 +638,9 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 /* ---------- glass ---------- */
 
 /* (each of these sets its own position: the rim below is absolutely placed inside it) */
-.glass-circle, .glass-chip, .glass-search, .view-switch, .fc-add-glass, .gd-host-chip, .gd-actions .btn-primary, .map-fav-switch, .share-sheet, .share-out, .out-menu { position: relative; } /* .nav-pill, .view-switch-pill are absolute */
+.glass-circle, .glass-chip, .glass-search, .view-switch, .fc-add-glass, .gd-host-chip, .gd-actions .btn-primary, .map-fav-switch, .share-sheet, .share-out, .out-menu, .me-action { position: relative; } /* .nav-pill, .view-switch-pill are absolute */
 .app-nav, .nav-pill, .glass-circle, .glass-chip, .glass-search, .view-switch, .view-switch-pill, .fc-add-glass,
-.gd-host-chip, .gd-actions .btn-primary, .map-fav-switch, .share-sheet, .share-out, .out-menu {
+.gd-host-chip, .gd-actions .btn-primary, .map-fav-switch, .share-sheet, .share-out, .out-menu, .me-action {
   isolation: isolate;
   background: linear-gradient(140deg, rgb(255 255 255 / .13), rgb(255 255 255 / .03) 40%, rgb(0 0 0 / .08) 72%, rgb(255 255 255 / .05));
   -webkit-backdrop-filter: blur(18px) saturate(160%);
@@ -654,7 +654,7 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 .app-nav::before, .nav-pill::before, .glass-circle::before, .glass-chip::before, .glass-search::before,
 .view-switch::before, .view-switch-pill::before, .fc-add-glass::before,
 .gd-host-chip::before, .gd-actions .btn-primary::before, .map-fav-switch::before,
-.share-sheet::before, .share-out::before, .out-menu::before {
+.share-sheet::before, .share-out::before, .out-menu::before, .me-action::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -1887,7 +1887,7 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 
 .me-layout { display: flex; flex-direction: column; gap: 24px; margin-top: 30px; }
 .me-card { border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: 0 10px 22px rgb(0 0 0 / .4); }
-.me-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; padding: 18px 16px 4px; }
+.me-top { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; padding: 18px 16px 4px; }
 .me-top .avatar { flex: none; }
 .me-ident { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .me-name { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 21px; font-weight: 900; letter-spacing: .06em; line-height: 1.2; min-width: 0; }
@@ -1897,9 +1897,18 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .me-handle { font-size: 12.5px; font-weight: 500; color: rgb(255 255 255 / .5); }
 .me-loc { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; font-weight: 500; color: rgb(255 255 255 / .7); white-space: nowrap; }
 .me-loc svg { flex: none; width: 10px; height: 14px; color: rgb(255 255 255 / .6); }
-/* the gear sits in its own column, level with the name (the avatar is taller, so the row is centred on it) */
-.me-gear { align-self: start; display: grid; place-items: center; width: 36px; height: 36px; margin: 14px -8px 0 0; color: rgb(255 255 255 / .55); }
-.me-gear:hover { color: #fff; }
+
+/* under the card: 編輯 HOOPER 球員卡 · 分享球員卡 (glass pills) */
+.me-side { display: flex; flex-direction: column; gap: 18px; }
+.me-actions { display: flex; gap: 12px; }
+.me-action {
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 46px; padding: 0 12px; border-radius: 999px;
+  color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .04em; white-space: nowrap;
+  transition: transform .08s;
+}
+.me-action svg { flex: none; width: 17px; height: 17px; }
+.me-action:active { transform: scale(.98); }
+@media (max-width: 344px) { .me-actions { flex-direction: column; } } /* too narrow for both on one line */
 
 .me-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px 0 16px; }
 .me-stat { display: flex; flex-direction: column; gap: 2px; padding: 0 16px; }
@@ -1955,8 +1964,9 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
   .me-handle { font-size: 15px; }
   .me-loc { gap: 7px; font-size: 14px; }
   .me-loc svg { width: 12px; height: 17px; }
-  .me-gear { width: 40px; height: 40px; margin: 0; }
-  .me-gear svg { width: 26px; height: 26px; }
+  .me-side { gap: 22px; }
+  .me-action { height: 56px; gap: 12px; font-size: 17px; letter-spacing: .12em; }
+  .me-action svg { width: 22px; height: 22px; }
   .me-stats { padding: 14px 0 18px; }
   .me-stat { gap: 4px; padding: 0 18px; }
   .me-stat span { font-size: 13px; }
@@ -2806,12 +2816,25 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
 .thanks-name strong { font-weight: 700; color: var(--accent); }
 .thanks-body { font-size: 14.5px; line-height: 2; letter-spacing: .04em; color: rgb(255 255 255 / .7); }
 
+/* shortcuts: the next step, right before the copyright */
+.ab-next { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 0 auto 12vh; max-width: 560px; text-align: center; }
+.next-links { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 18px; }
+.next-link {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  height: 60px; padding: 0 18px; border-radius: 999px;
+  --icon-cut: #0d0d0d; background: #0d0d0d; border: 1px solid rgb(255 255 255 / .14); color: var(--text);
+  font-size: 16px; font-weight: 700; letter-spacing: .08em;
+  transition: background-color .2s, border-color .2s, color .2s, gap .2s;
+}
+.next-link > svg:last-child { opacity: .6; }
+.next-link:hover { gap: 13px; border-color: rgb(255 255 255 / .35); }
+.next-link:active { transform: scale(.98); }
+.next-link-primary { --icon-cut: var(--accent); background: var(--accent); border-color: transparent; color: var(--on-accent); }
+.next-link-primary:hover { --icon-cut: var(--accent-press); background: var(--accent-press); border-color: transparent; }
+@media (max-width: 380px) { .next-links { grid-template-columns: 1fr; } }
+
 /* credits + copyright */
 .ab-credits { display: flex; flex-direction: column; align-items: center; gap: 22px; padding-bottom: 24px; text-align: center; }
-.cr-list { margin: 0 0 18px; display: flex; flex-direction: column; gap: 8px; }
-.cr-list dt { font-size: 12px; font-weight: 500; letter-spacing: .3em; padding-left: .3em; color: rgb(255 255 255 / .5); }
-.cr-list dd { margin: 0; display: flex; flex-direction: column; gap: 6px; font-size: 20px; font-weight: 700; letter-spacing: .08em; }
-.cr-aside { font-size: 12px; font-weight: 400; letter-spacing: .04em; color: rgb(255 255 255 / .45); }
 
 @keyframes ab-fade { from { opacity: 0; } }
 @keyframes ab-rise { from { translate: 0 28px; } }
@@ -2850,6 +2873,8 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
 
   .ab-thanks { max-width: 760px; padding: 48px 48px 50px; border-radius: 32px; }
   .thanks-body { font-size: 16px; }
+  .ab-next { max-width: 760px; }
+  .next-link { height: 68px; font-size: 18px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2952,3 +2977,71 @@ span.gd-host-chip { cursor: default; }
 span.gd-host-chip:hover { background-color: transparent; }
 .pg-wait { padding: 48px 0; text-align: center; color: rgb(255 255 255 / .7); letter-spacing: .1em; }
 .pg-note { margin: -8px 0 0; text-align: center; font-size: 12.5px; color: rgb(255 255 255 / .6); letter-spacing: .06em; }
+
+/* 確認資料: every item opens its step (編輯球局 starts here) */
+.sum-tip { margin: 0 0 -14px; font-size: 12px; font-weight: 500; letter-spacing: .08em; color: rgb(255 255 255 / .5); }
+.summary .sum-tip { grid-column: 1 / -1; }
+.sum-edit {
+  position: relative; margin: -8px -10px; padding: 8px 34px 8px 10px; border-radius: 10px;
+  cursor: pointer; transition: background .15s;
+}
+.sum-edit:hover { background: rgb(255 255 255 / .05); }
+.sum-edit:active { background: rgb(255 255 255 / .08); }
+.sum-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+.sum-edit-icon { position: absolute; top: 10px; right: 10px; color: rgb(255 255 255 / .35); transition: color .15s; }
+.sum-edit:hover .sum-edit-icon { color: #fff; }
+.sum-when .sum-edit { display: block; margin: -6px -10px -6px -12px; padding: 6px 34px 6px 12px; }
+.sum-when .sum-edit-icon { top: 50%; translate: 0 -50%; }
+
+/* 建立球局 → 載入歷史紀錄 */
+.history-btn {
+  align-self: center; flex: none;
+  height: 40px; padding: 0 20px; border-radius: 999px;
+  background: var(--bg); color: #fff;
+  font-size: 15px; font-weight: 700; letter-spacing: .12em; white-space: nowrap;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), 4px 6px 14px rgb(0 0 0 / .4);
+  transition: transform .08s, background .15s;
+}
+.history-btn:hover { background: #6e1d1d; }
+.history-btn:active { transform: scale(.97); }
+.history-sheet { max-height: 80dvh; }
+.history-sub { margin-top: 6px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.history-item { width: 100%; gap: 6px; }
+.history-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.history-top b { font-size: 16px; }
+.history-date { flex: none; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.history-meta { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #cfcac3; }
+.history-meta svg { flex: none; width: 13px; height: 13px; }
+.history-int { padding: 1px 6px; font-size: 11.5px; font-weight: 700; }
+
+/* ---------- page transitions (View Transitions, started from lib/pageTransition.ts) ---------- */
+/* The page slides and fades into the next one; going back runs it the other way.
+   The menu is captured on its own so it stays put (and fades when a page hides the phone tab bar). */
+
+.app-nav { view-transition-name: app-nav; }
+
+::view-transition { background: var(--bg); }
+
+::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
+::view-transition-old(root) { animation: page-out .2s cubic-bezier(.4, 0, 1, 1) both; }
+::view-transition-new(root) { animation: page-in .34s cubic-bezier(.2, .8, .2, 1) both; }
+:root[data-page-nav="back"]::view-transition-old(root) { animation-name: page-out-back; }
+:root[data-page-nav="back"]::view-transition-new(root) { animation-name: page-in-back; }
+
+@keyframes page-out      { to   { opacity: 0; translate: -28px 0; } }
+@keyframes page-in       { from { opacity: 0; translate: 36px 0; } }
+@keyframes page-out-back { to   { opacity: 0; translate: 28px 0; } }
+@keyframes page-in-back  { from { opacity: 0; translate: -36px 0; } }
+
+/* the menu: on both pages it just shows its new state (the active pill glides live); otherwise it fades */
+::view-transition-group(app-nav) { animation-duration: .25s; }
+::view-transition-old(app-nav) { display: none; }
+::view-transition-new(app-nav) { animation: none; }
+::view-transition-old(app-nav):only-child { display: block; animation: nav-fade .18s ease-in reverse both; }
+::view-transition-new(app-nav):only-child { animation: nav-fade .25s ease-out both; }
+@keyframes nav-fade { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
