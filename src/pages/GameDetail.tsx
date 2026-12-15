@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import { courtOf, userOf } from '../lib/selectors'
-import { formatDate, formatDotDate, INTENSITY_EN, INTENSITY_LABEL, isPast, MAX_PLAYERS, POSITION_LABEL } from '../lib/utils'
+import { formatDate, isPast, MAX_PLAYERS, POSITION_LABEL } from '../lib/utils'
 import type { Position, User } from '../types'
-import { Avatar, Empty, Money, Seats, useUI } from '../components/ui'
-import { IconBack, IconMapsPin, IconPinSolid } from '../components/Icons'
+import { Avatar, Empty, useUI } from '../components/ui'
+import { IconBack } from '../components/Icons'
 import { ShareButton } from '../components/ShareGame'
+import { GameInfoCard } from '../components/GameInfoCard'
 
 /** 球局資訊: one simple card (like the 確認資料 step of 建立球局). Tap the people to see who joined. */
 export function GameDetail() {
@@ -50,7 +51,6 @@ export function GameDetail() {
   const full = game.playerIds.length >= game.capacity
   const limited = game.capacity < MAX_PLAYERS
   const past = isPast(game)
-  const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(court.name + ' ' + court.address)}`
 
   const onJoin = async () => {
     const ok = await confirm({
@@ -110,63 +110,14 @@ export function GameDetail() {
       {header}
 
       <div className="page gd-body">
-        <section className={'form-card summary gd-card' + (game.notes.trim() ? ' has-notes' : '')}>
-          <div className="sum-facts">
-            <div className="sum-row gd-people-row">
-              <div>
-                <h3 className="sum-label">人數限制</h3>
-                <div className="sum-value">
-                  {limited ? <><span className="num">{game.capacity}</span><span className="unit">人</span></> : <span className="sum-word">不限</span>}
-                </div>
-              </div>
-              <button type="button" className="gd-people" onClick={() => setRoster(true)} aria-label={`查看已加入的 ${players.length} 位球友`}>
-                <Seats game={game} />
-                <span className="gd-people-count">{players.length}人已加入 ›</span>
-              </button>
-            </div>
-
-            <div className="sum-row gd-fee-row">
-              <div>
-                <h3 className="sum-label">收取費用</h3>
-                <div className="sum-value">
-                  {game.fee > 0 ? <><span className="num">{game.fee}</span><span className="unit">元 / 人</span></> : <span className="sum-word">免費</span>}
-                </div>
-              </div>
-              {game.fee > 0 && <Money amount={game.fee} />}
-            </div>
-
-            <div className="gd-intensity">
-              <h3 className="sum-label">競技強度</h3>
-              <span className={`intensity-tag i-${game.intensity}`}>
-                <b>{INTENSITY_LABEL[game.intensity]}</b> {INTENSITY_EN[game.intensity]}
-              </span>
-            </div>
-          </div>
-
-          <div className="sum-ident">
-            <h2 className="sum-title">{game.title}</h2>
-            <div className="sum-when">
-              <span>{formatDotDate(game.date)}&emsp;{game.startTime} - {game.endTime}</span>
-              <a className="sum-place gd-place" href={mapUrl} target="_blank" rel="noreferrer" aria-label={`${court.name}，在 Google 地圖開啟`}>
-                <IconPinSolid /> {court.name} <IconMapsPin width={14} height={20} />
-              </a>
-            </div>
-            {game.notes.trim() && <p className="gd-notes">{game.notes}</p>}
-          </div>
-
-          <footer className="form-card-foot">
-            <span className="mini-mark" aria-hidden>HOOPERALLY.</span>
-            {host && (
-              <div className="gd-host">
-                <span className="gd-host-label">發起人</span>
-                <Link to={isHost ? '/me' : `/user/${host.id}`} className="gd-host-chip">
-                  <Avatar user={host} size={40} />
-                  <span>{host.displayName}</span>
-                </Link>
-              </div>
-            )}
-          </footer>
-        </section>
+        <GameInfoCard
+          game={game}
+          court={court}
+          host={host ?? null}
+          joined={players.length}
+          onPeople={() => setRoster(true)}
+          hostTo={host ? (isHost ? '/me' : `/user/${host.id}`) : undefined}
+        />
 
         <div className="gd-actions">{actions}</div>
       </div>

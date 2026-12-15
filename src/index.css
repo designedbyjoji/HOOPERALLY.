@@ -2943,3 +2943,12 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
 .out-menu button:hover:not(:disabled) { background: rgb(255 255 255 / .2); }
 .out-menu button:active:not(:disabled) { transform: scale(.98); }
 .out-menu button:disabled { color: rgb(255 255 255 / .5); }
+
+/* 球局資訊 without an account (shared link / QR) */
+.gd-people-static { cursor: default; }
+.gd-people-static:hover { background: none; }
+.gd-people-static:active { transform: none; }
+span.gd-host-chip { cursor: default; }
+span.gd-host-chip:hover { background-color: transparent; }
+.pg-wait { padding: 48px 0; text-align: center; color: rgb(255 255 255 / .7); letter-spacing: .1em; }
+.pg-note { margin: -8px 0 0; text-align: center; font-size: 12.5px; color: rgb(255 255 255 / .6); letter-spacing: .06em; }

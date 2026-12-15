@@ -10,6 +10,7 @@ import { Home } from './pages/Home'
 import { About } from './pages/About'
 import { Explore } from './pages/Explore'
 import { GameDetail } from './pages/GameDetail'
+import { PublicGame } from './pages/PublicGame'
 import { GameForm } from './pages/GameForm'
 import { EditProfile, Friends, MyProfile, UserProfile } from './pages/Profile'
 import { Records } from './pages/Records'
@@ -27,6 +28,9 @@ function RequireAuth() {
   const { me } = useStore()
   const { pathname, search } = useLocation()
   if (!me) {
+    // a shared game can be viewed without an account; joining asks to sign in
+    const shared = matchPath('/game/:id', pathname)
+    if (shared?.params.id) return <PublicGame id={shared.params.id} />
     rememberReturn(pathname + search)
     return <Navigate to="/login" replace />
   }
