@@ -34,15 +34,17 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
   const { toast } = useUI()
   const [q, setQ] = useState('')
   const [picked, setPicked] = useState<Set<string>>(new Set())
+  const [menu, setMenu] = useState<null | 'apps' | 'instagram'>(null)
   // The story image is made as soon as the sheet opens: the phone's share menu must open straight from
   // a tap, with no waiting in between, or the browser blocks it.
   const story = useStoryFile(game)
 
   useEffect(() => {
+    if (menu) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, menu])
 
   // Without a search: people you chatted with (most recent first), then your other friends.
   const suggested = useMemo(() => {
@@ -87,35 +89,38 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
   }
 
   const url = gameUrl(game.id)
+  const text = `一起來打球！${game.title}`
+  const hasShare = typeof navigator.share === 'function'
+  // 分享到… opens our list: LINE / Instagram / 分享到… (the phone's own menu). Instagram then asks
+  // 限時動態 or 訊息. (A web page can't see which app is picked inside the phone's menu, so the
+  // Instagram question has to come from our own list.)
+
   const share = async (data: ShareData) => {
     try {
       await navigator.share(data)
+      setMenu(null)
     } catch (e) {
       if ((e as Error).name !== 'AbortError') toast('無法開啟分享選單')
     }
   }
-
-  /**
-   * 分享到…: the phone's own share menu with the game's link only, so LINE / 訊息 / Instagram 訊息 etc.
-   * all get the link. (Files + text together is unreliable: many apps keep only the image.)
-   * No share menu (most computers): copy the link.
-   */
-  const shareOut = async () => {
-    if (typeof navigator.share === 'function') return share({ title: game.title, text: `一起來打球！${game.title}`, url })
+  const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(url)
       toast('已複製球局連結')
     } catch {
       toast(url)
     }
+    setMenu(null)
   }
 
-  /**
-   * Instagram 限動: the story image alone in the share menu → pick Instagram → 限時動態.
-   * A web page can't see which app was picked in the share menu, so this can't be asked after
-   * choosing Instagram (as Retro, a native app, does); it is its own button instead.
-   */
-  const shareStory = () => {
+  const toLine = () => {
+    window.open(`https://line.me/R/share?text=${encodeURIComponent(`${text}\n${url}`)}`, '_blank', 'noopener')
+    setMenu(null)
+  }
+  // the phone's own share menu, with the link
+  const toSystem = () => (hasShare ? void share({ title: game.title, text, url }) : void copyLink())
+  // Instagram → 限時動態: the story image alone, so Instagram offers 限時動態. Computers: download it.
+  const toStory = () => {
     if (!story) return
     if (navigator.canShare?.({ files: [story] })) return void share({ files: [story] })
     const href = URL.createObjectURL(story)
@@ -125,7 +130,10 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
     a.click()
     setTimeout(() => URL.revokeObjectURL(href), 1000)
     toast('已下載限動圖片')
+    setMenu(null)
   }
+  // Instagram → 訊息: the link (pick Instagram in the phone's menu, then the friend). Computers: copy it.
+  const toIgMessage = () => (hasShare ? void share({ text, url }) : void copyLink())
 
   return (
     <div className="sheet-backdrop share-backdrop" onClick={onClose}>
@@ -168,13 +176,8 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
           </ul>
         )}
 
-        <button type="button" className="share-story" onClick={shareStory} disabled={!story}>
-          <IconInstagram /> {story ? '發 Instagram 限動' : '準備限動圖片中…'}
-          <span className="share-story-sub">球局卡 + QR Code</span>
-        </button>
-
         <footer className="share-foot">
-          <button type="button" className="share-out" onClick={shareOut}>
+          <button type="button" className="share-out" onClick={() => setMenu('apps')}>
             <IconShareOut /> 分享到…
           </button>
           <button type="button" className="share-send" onClick={send} disabled={!picked.size}>
@@ -182,6 +185,30 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
           </button>
         </footer>
       </div>
+
+      {menu && (
+        <div className="out-backdrop" onClick={(e) => { e.stopPropagation(); setMenu(null) }}>
+          <div className="out-menu" role="dialog" aria-modal="true" aria-labelledby="out-title" onClick={(e) => e.stopPropagation()}>
+            <MenuKeys onEscape={() => setMenu(menu === 'instagram' ? 'apps' : null)} />
+            {menu === 'apps' ? (
+              <>
+                <h3 id="out-title">分享球局</h3>
+                <button type="button" onClick={toLine}>LINE</button>
+                <button type="button" onClick={() => setMenu('instagram')}>Instagram</button>
+                <button type="button" onClick={toSystem}>分享到…</button>
+                <button type="button" onClick={() => setMenu(null)}>取消</button>
+              </>
+            ) : (
+              <>
+                <h3 id="out-title">分享到 Instagram</h3>
+                <button type="button" onClick={toStory} disabled={!story}>{story ? '限時動態' : '準備限動圖片中…'}</button>
+                <button type="button" onClick={toIgMessage}>訊息</button>
+                <button type="button" onClick={() => setMenu('apps')}>返回</button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -202,10 +229,12 @@ function useStoryFile(game: Game): File | null {
   return file
 }
 
-const IconInstagram = () => (
-  <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-    <rect x="3" y="3" width="18" height="18" rx="5.5" />
-    <circle cx="12" cy="12" r="4.2" />
-    <circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none" />
-  </svg>
-)
+/** Esc inside the 分享到… list: back one step. */
+function MenuKeys({ onEscape }: { onEscape: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onEscape()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onEscape])
+  return null
+}
