@@ -2,29 +2,36 @@ import QRCode from 'qrcode'
 import personSvg from '../assets/icons/person.svg?raw'
 import bill100Svg from '../assets/icons/bill-100.svg?raw'
 import pinSvg from '../assets/icons/pin.svg?raw'
+import dbjSvg from '../assets/DBJ.svg?raw'
 import type { Court, Game } from '../types'
 import { formatDotDate, INTENSITY_EN, INTENSITY_LABEL, MAX_PLAYERS } from './utils'
 import { gameUrl } from './returnTo'
 
 /**
  * 發限動: the game info card drawn as a 1080 × 1920 Instagram story, with the QR code (the game's link)
- * where the host sits in the app. Drawn on a canvas so it looks the same on every phone.
+ * where the host sits in the app, and "YOU. UP NEXT. · HOOPERALLY. | joji" under the card.
+ * Positions follow the Figma story frame. Drawn on a canvas so it looks the same on every phone.
  */
 
 const W = 1080
 const H = 1920
 const BG = '#641919'
 const CARD = '#161616'
-const CARD_X = 60
-const CARD_W = W - CARD_X * 2
-const PAD = 72
+
+// Figma frame (1080 × 1920)
+const CARD_X = 66
+const CARD_W = 948
+const CARD_TOP = 175
+const CARD_BOTTOM = 1625
+const L = 110 // left edge of the card's content
+const R = 960 // right edge of the card's content
 
 const SANS = `'Chiron Hei HK', 'PingFang TC', 'Noto Sans TC', sans-serif`
 const DISPLAY = `'Dela Gothic One', ${SANS}`
 const SERIF = `'Shuei Mincho', 'Noto Serif TC', 'Songti TC', serif`
 const NUM = `'Helvetica Neue', Helvetica, Roboto, Arial, ${SANS}`
 
-const INTENSITY_BG = { high: '#d9413a', mid: '#f2ae3d', low: '#2b8a9c' } as const
+const INTENSITY_BG = { high: '#e8322f', mid: '#f2ae3d', low: '#2b8a9c' } as const
 const INTENSITY_FG = { high: '#fff', mid: '#161616', low: '#fff' } as const
 
 const MAPS_PIN = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="26" viewBox="0 0 18 26"><path d="M9 0a9 9 0 0 0-6.9 14.8L9 7.6V0z" fill="#4285F4"/><path d="M9 0v7.6l6.9 7.2A9 9 0 0 0 9 0z" fill="#EA4335"/><path d="M2.1 14.8C4.6 17.9 7.6 20.6 9 26V7.6z" fill="#34A853"/><path d="M15.9 14.8 9 7.6V26c1.4-5.4 4.4-8.1 6.9-11.2z" fill="#FBBC04"/><circle cx="9" cy="9" r="3.3" fill="#fff"/></svg>`
@@ -82,16 +89,17 @@ export async function renderStory(game: Game, court: Court): Promise<Blob> {
     document.fonts.load(`700 30px ${SANS}`, all),
     document.fonts.load(`400 30px ${SANS}`, all),
     document.fonts.load(`700 80px ${SERIF}`, game.title),
-    document.fonts.load(`400 30px ${DISPLAY}`, 'HOOPERALLY.UPNEXT'),
+    document.fonts.load(`400 30px ${DISPLAY}`, 'HOOPERALLY.YOUPNEXT'),
   ]).catch(() => {})
 
-  const [qrUrl, seatOn, seatOff, bill, pin, mapsPin] = await Promise.all([
+  const [qrUrl, seatOn, seatOff, bill, pin, mapsPin, dbj] = await Promise.all([
     QRCode.toDataURL(gameUrl(game.id), { margin: 0, width: 400, errorCorrectionLevel: 'M', color: { dark: '#ffffffff', light: '#00000000' } }),
     loadSvg(personSvg, '#ffffff'),
     loadSvg(personSvg, '#8f8f8f'),
     loadSvg(bill100Svg, '#8f8f8f'),
     loadSvg(pinSvg, '#ffffff'),
     loadSvg(MAPS_PIN),
+    loadSvg(dbjSvg),
   ])
   const qr = await loadImage(qrUrl)
 
@@ -101,14 +109,26 @@ export async function renderStory(game: Game, court: Court): Promise<Blob> {
   const ctx = canvas.getContext('2d')!
   ctx.textBaseline = 'alphabetic'
 
-  // Measure the title first: the card grows with it.
-  ctx.font = `700 84px ${SERIF}`
-  spacing(ctx, 3)
-  const titleLines = wrap(ctx, game.title, CARD_W - PAD * 2).slice(0, 3)
-  const cardH = 1560 + (titleLines.length - 1) * 104
-  const top = Math.round((H - cardH) / 2)
-  const L = CARD_X + PAD
-  const R = CARD_X + CARD_W - PAD
+  // A title needing a second line makes the card grow upward: the top half moves up by `up`,
+  // the title's last line and everything under it keep their Figma place.
+  // Long titles: shrink (84 → 60px) to fit two lines; past that, cut the second line with "…".
+  let titleSize = 84
+  let titleLines: string[] = []
+  for (; titleSize >= 60; titleSize -= 4) {
+    ctx.font = `700 ${titleSize}px ${SERIF}`
+    spacing(ctx, 3)
+    titleLines = wrap(ctx, game.title, R - L)
+    if (titleLines.length <= 2) break
+  }
+  if (titleLines.length > 2) {
+    titleSize = 60
+    ctx.font = `700 ${titleSize}px ${SERIF}`
+    let second = titleLines.slice(1).join('')
+    while (second && ctx.measureText(second + '…').width > R - L) second = [...second].slice(0, -1).join('')
+    titleLines = [titleLines[0], second + '…']
+  }
+  const lineH = Math.round(titleSize * 1.24)
+  const up = (titleLines.length - 1) * lineH
 
   // background + card
   ctx.fillStyle = BG
@@ -118,147 +138,159 @@ export async function renderStory(game: Game, court: Court): Promise<Blob> {
   ctx.shadowBlur = 40
   ctx.shadowOffsetY = 16
   ctx.fillStyle = CARD
-  roundRect(ctx, CARD_X, top, CARD_W, cardH, 28)
+  roundRect(ctx, CARD_X, CARD_TOP - up, CARD_W, CARD_BOTTOM - CARD_TOP + up, 32)
   ctx.fill()
   ctx.restore()
 
   const label = (text: string, y: number) => {
     ctx.fillStyle = '#fff'
+    ctx.textAlign = 'left'
     ctx.font = `700 30px ${SANS}`
     spacing(ctx, 3)
-    ctx.textAlign = 'left'
     ctx.fillText(text, L, y)
   }
   const bigValue = (num: string | null, unit: string, y: number) => {
     ctx.fillStyle = '#fff'
     ctx.textAlign = 'left'
     if (num === null) {
-      ctx.font = `700 64px ${SANS}`
+      ctx.font = `700 72px ${SANS}`
       spacing(ctx, 6)
       ctx.fillText(unit, L, y)
       return
     }
-    ctx.font = `400 120px ${NUM}`
-    spacing(ctx, -1)
-    ctx.fillText(num, L - 4, y)
+    ctx.font = `400 110px ${NUM}`
+    spacing(ctx, -2)
+    ctx.fillText(num, L, y)
     const w = ctx.measureText(num).width
-    ctx.font = `700 32px ${SANS}`
+    ctx.font = `700 30px ${SANS}`
     spacing(ctx, 2)
-    ctx.fillText(unit, L + w + 6, y)
+    ctx.fillText(unit, L + w + 8, y)
   }
 
-  let y = top + 110
+  const t = -up // shift for the top half
+
   // 人數限制
-  label('人數限制', y)
-  bigValue(limited ? String(game.capacity) : null, limited ? '人' : '不限', y + 140)
+  label('人數限制', 278 + t)
+  bigValue(limited ? String(game.capacity) : null, limited ? '人' : '不限', 397 + t)
   const seats = limited ? game.capacity : Math.max(joined, 10)
   const empty = Math.max(0, seats - joined)
-  const small = seats > 10
-  const sw = small ? 22 : 30
-  const sh = small ? 43 : 58
-  const gap = small ? 6 : 9
-  const perRow = small ? 15 : 10
+  const perRow = 10
   const rows = Math.ceil(seats / perRow)
+  const scale = rows > 1 ? 0.6 : 1
+  const sw = 42 * scale
+  const sh = 82 * scale
+  const pitch = 54 * scale
+  const rowGap = 10 * scale
+  const rowsH = rows * sh + (rows - 1) * rowGap
+  const seatTop = 397 + t - rowsH
   for (let i = 0; i < seats; i++) {
     const row = Math.floor(i / perRow)
     const inRow = Math.min(perRow, seats - row * perRow)
     const col = i - row * perRow
-    const x = R - inRow * (sw + gap) + gap + col * (sw + gap)
-    ctx.drawImage(i < empty ? seatOff : seatOn, x, y + 40 + row * (sh + 10), sw, sh)
+    const x = R - (inRow - col) * pitch + (pitch - sw)
+    ctx.drawImage(i < empty ? seatOff : seatOn, x, seatTop + row * (sh + rowGap), sw, sh)
   }
   ctx.fillStyle = '#9b9b9b'
-  ctx.font = `700 26px ${SANS}`
+  ctx.font = `700 28px ${SANS}`
   spacing(ctx, 3)
   ctx.textAlign = 'right'
-  ctx.fillText(`${joined}人已加入`, R, y + 40 + rows * (sh + 10) + 30)
+  ctx.fillText(`${joined}人已加入`, R, 440 + t)
 
   // 收取費用
-  y += 290
-  label('收取費用', y)
-  bigValue(game.fee > 0 ? String(game.fee) : null, game.fee > 0 ? '元 / 人' : '免費', y + 140)
+  label('收取費用', 530 + t)
+  bigValue(game.fee > 0 ? String(game.fee) : null, game.fee > 0 ? '元 / 人' : '免費', 647 + t)
   const bills = game.fee >= 100 ? Math.min(5, Math.floor(game.fee / 100)) : 0
-  for (let i = 0; i < bills; i++) ctx.drawImage(bill, R - (bills - i) * 106 + 16, y + 74, 90, 54)
+  for (let i = 0; i < bills; i++) ctx.drawImage(bill, R - (bills - i) * 103 + 17, 593 + t, 86, 51)
 
   // 競技強度
-  y += 290
-  label('競技強度', y)
+  label('競技強度', 795 + t)
   ctx.font = `700 30px ${SANS}`
   spacing(ctx, 2)
   const zh = INTENSITY_LABEL[game.intensity]
   const zhW = ctx.measureText(zh).width
-  ctx.font = `400 28px ${SANS}`
+  ctx.font = `400 29px ${SANS}`
   spacing(ctx, 0)
   const en = INTENSITY_EN[game.intensity]
-  const tagW = zhW + ctx.measureText(en).width + 64
+  const tagW = zhW + ctx.measureText(en).width + 50
   ctx.fillStyle = INTENSITY_BG[game.intensity]
-  ctx.fillRect(L, y + 34, tagW, 72)
+  ctx.fillRect(L, 833 + t, tagW, 72)
   ctx.fillStyle = INTENSITY_FG[game.intensity]
   ctx.textAlign = 'left'
   ctx.font = `700 30px ${SANS}`
   spacing(ctx, 2)
-  ctx.fillText(zh, L + 24, y + 81)
-  ctx.font = `400 28px ${SANS}`
+  ctx.fillText(zh, L + 18, 883 + t)
+  ctx.font = `400 29px ${SANS}`
   spacing(ctx, 0)
-  ctx.fillText(en, L + 24 + zhW + 16, y + 81)
+  ctx.fillText(en, L + 18 + zhW + 14, 883 + t)
 
-  // title
-  y += 300
+  // title: the last line sits on the Figma baseline (1130)
   ctx.fillStyle = '#fff'
-  ctx.font = `700 84px ${SERIF}`
+  ctx.font = `700 ${titleSize}px ${SERIF}`
   spacing(ctx, 3)
-  titleLines.forEach((line, i) => ctx.fillText(line, L, y + i * 104))
-  y += (titleLines.length - 1) * 104
+  titleLines.forEach((line, i) => ctx.fillText(line, L, 1130 - up + i * lineH))
 
   // when / where, behind a white bar
-  y += 70
-  ctx.fillStyle = '#fff'
-  ctx.fillRect(L, y, 12, 170)
-  ctx.font = `700 38px ${SANS}`
+  ctx.fillRect(118, 1217, 17, 158)
+  ctx.font = `700 40px ${SANS}`
   spacing(ctx, 3)
-  ctx.fillText(when, L + 40, y + 56)
-  ctx.drawImage(pin, L + 40, y + 108, 22, 35)
+  ctx.fillText(when, 152, 1265)
+  ctx.drawImage(pin, 152, 1324, 23, 37)
   ctx.font = `700 32px ${SANS}`
   spacing(ctx, 2)
-  ctx.fillText(court.name, L + 76, y + 138)
+  ctx.fillText(court.name, 192, 1357)
   const nameW = ctx.measureText(court.name).width
-  ctx.drawImage(mapsPin, L + 76 + nameW + 14, y + 104, 30, 43)
+  ctx.drawImage(mapsPin, 192 + nameW + 18, 1320, 31, 45)
 
-  // foot: HOOPERALLY. and the QR box where the host would be
-  const boxW = 360
-  const boxH = 230
-  const boxX = R - boxW
-  const boxY = top + cardH - PAD + 10 - boxH
+  // UP NEXT + QR, where the host sits in the app
+  const boxX = 588
+  const boxY = 1357
+  const boxW = 372
+  const boxH = 226
   ctx.save()
-  ctx.shadowColor = 'rgba(0,0,0,.5)'
-  ctx.shadowBlur = 24
-  ctx.shadowOffsetY = 10
+  ctx.shadowColor = 'rgba(0,0,0,.6)'
+  ctx.shadowOffsetX = 6
+  ctx.shadowOffsetY = 6
   const glass = ctx.createLinearGradient(boxX, boxY, boxX + boxW, boxY + boxH)
-  glass.addColorStop(0, '#2a2a2a')
-  glass.addColorStop(0.45, '#1a1a1a')
-  glass.addColorStop(1, '#202020')
+  glass.addColorStop(0, '#262626')
+  glass.addColorStop(0.45, '#181818')
+  glass.addColorStop(1, '#1e1e1e')
   ctx.fillStyle = glass
-  roundRect(ctx, boxX, boxY, boxW, boxH, 26)
+  roundRect(ctx, boxX, boxY, boxW, boxH, 30)
   ctx.fill()
   ctx.restore()
   const rim = ctx.createLinearGradient(boxX, boxY, boxX + boxW, boxY + boxH)
-  rim.addColorStop(0, 'rgba(255,255,255,.75)')
-  rim.addColorStop(0.5, 'rgba(255,255,255,.25)')
-  rim.addColorStop(1, 'rgba(255,255,255,.45)')
+  rim.addColorStop(0, 'rgba(255,255,255,.7)')
+  rim.addColorStop(0.5, 'rgba(255,255,255,.3)')
+  rim.addColorStop(1, 'rgba(255,255,255,.55)')
   ctx.strokeStyle = rim
   ctx.lineWidth = 2.5
-  roundRect(ctx, boxX, boxY, boxW, boxH, 26)
+  roundRect(ctx, boxX, boxY, boxW, boxH, 30)
   ctx.stroke()
   ctx.fillStyle = '#fff'
-  ctx.font = `400 26px ${DISPLAY}`
+  ctx.font = `400 22px ${DISPLAY}`
   spacing(ctx, 3)
-  ctx.fillText('UP', boxX + 40, boxY + boxH / 2 - 8)
-  ctx.fillText('NEXT', boxX + 40, boxY + boxH / 2 + 36)
-  ctx.drawImage(qr, boxX + boxW - 40 - 160, boxY + (boxH - 160) / 2, 160, 160)
+  ctx.fillText('UP', 632, 1457)
+  ctx.fillText('NEXT', 632, 1497)
+  ctx.drawImage(qr, 762, 1395, 146, 146)
 
+  // HOOPERALLY. on the card
   ctx.fillStyle = '#8c8c8c'
-  ctx.font = `400 34px ${DISPLAY}`
+  ctx.font = `400 28px ${DISPLAY}`
   spacing(ctx, 5)
-  ctx.fillText('HOOPERALLY.', L, top + cardH - PAD - 30)
+  ctx.fillText('HOOPERALLY.', L, 1527)
+
+  // under the card: YOU. UP NEXT.    HOOPERALLY. | joji
+  ctx.fillStyle = '#fff'
+  ctx.font = `400 38px ${DISPLAY}`
+  spacing(ctx, 5)
+  ctx.fillText('YOU. UP NEXT.', 66, 1754)
+  ctx.font = `400 22px ${DISPLAY}`
+  spacing(ctx, 3)
+  ctx.textAlign = 'right'
+  ctx.fillText('HOOPERALLY.', 830, 1753) // ends just before the bar
+  ctx.textAlign = 'left'
+  ctx.fillRect(850, 1717, 5, 50)
+  ctx.drawImage(dbj, 873, 1719, 150, 150 * (66 / 213))
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'))
 }
