@@ -155,6 +155,8 @@ create index if not exists shoes_user on shoes (user_id, created_at);
 create unique index if not exists shoes_one_default on shoes (user_id) where is_default;
 -- Whether other players see your 實戰球鞋櫃 on your Hooper Profile.
 alter table users add column if not exists show_shoes boolean not null default true;
+-- Last time the app was open on screen (updated by each GET /api/state poll): skip chat pushes while it is.
+alter table users add column if not exists last_active_at timestamptz;
 
 -- Web Push: one row per browser / device that turned on notifications. The endpoint is unique to that
 -- browser; signing in as someone else on it moves the row to them. Dead endpoints are removed when a push fails.

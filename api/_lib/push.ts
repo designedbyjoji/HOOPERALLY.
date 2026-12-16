@@ -33,6 +33,40 @@ export interface PushPayload {
   icon?: string
 }
 
+/** The app polls every 5 s while on screen; allow for a slow request or two. */
+const ACTIVE_MS = 15_000
+
+/** Remember that the user has the app open right now. Never throws. */
+export async function markActive(userId: string): Promise<void> {
+  try {
+    await db()`update users set last_active_at = now() where id = ${userId}`
+  } catch (e) {
+    console.error('markActive failed', e)
+  }
+}
+
+/** True while the user has the app open on some device: they see the in-app banner instead of a push. */
+async function isActive(userId: string): Promise<boolean> {
+  try {
+    const rows = (await db()`
+      select 1 from users where id = ${userId} and last_active_at > now() - make_interval(secs => ${ACTIVE_MS / 1000})`) as unknown[]
+    return rows.length > 0
+  } catch (e) {
+    console.error('isActive failed', e)
+    return false // when unsure, notify
+  }
+}
+
+/**
+ * For chat messages: push only when the user is not in the app right now (the app shows its own banner,
+ * components/MessageBanner.tsx). iPhones revoke push for web apps that receive pushes without showing
+ * them, so this is decided here rather than by hiding the notification in the service worker.
+ */
+export async function pushIfAway(userId: string, payload: PushPayload): Promise<void> {
+  if (await isActive(userId)) return
+  await pushTo(userId, payload)
+}
+
 /** Send to every device of a user. Never throws: a failed push must not fail the action that caused it. */
 export async function pushTo(userId: string, payload: PushPayload): Promise<void> {
   if (!ready()) return

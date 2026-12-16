@@ -10,7 +10,7 @@ import { db, isUniqueViolation, newId, threadKeyOf } from './_lib/db.js'
 import { json, readSession } from './_lib/session.js'
 import { loadState } from './_lib/state.js'
 import { MusicLinkError, resolveMusicLink } from './_lib/music.js'
-import { pushTo } from './_lib/push.js'
+import { pushIfAway } from './_lib/push.js'
 
 class Fail extends Error {
   status: number
@@ -300,9 +300,9 @@ const actions: Record<string, Handler> = {
       insert into messages (id, thread_key, from_id, to_id, kind, text, game_id)
       values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, ${kind}, ${text}, ${gameId})`
 
-    // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
+    // Awaited: a serverless function may be frozen as soon as it responds. pushIfAway never throws.
     const [sender] = (await db()`select display_name from users where id = ${me}`) as { display_name: string }[]
-    await pushTo(to, {
+    await pushIfAway(to, {
       title: sender?.display_name ?? 'HOOPERALLY.',
       body: kind === 'game' ? `邀請你加入球局：${gameTitle}` : [...text].length > 120 ? [...text].slice(0, 120).join('') + '…' : text,
       url: `/#/chat/${me}`,
@@ -334,9 +334,9 @@ const actions: Record<string, Handler> = {
         insert into messages (id, thread_key, from_id, to_id, kind, text, game_id)
         values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, 'game', '', ${gameId})`),
     )
-    // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
+    // Awaited: a serverless function may be frozen as soon as it responds. pushIfAway never throws.
     await Promise.all(
-      toIds.map((to) => pushTo(to, { title: sender, body: `邀請你加入球局：${title}`, url: `/#/chat/${me}`, tag: `chat-${me}` })),
+      toIds.map((to) => pushIfAway(to, { title: sender, body: `邀請你加入球局：${title}`, url: `/#/chat/${me}`, tag: `chat-${me}` })),
     )
   },
 
