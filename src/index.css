@@ -3051,15 +3051,18 @@ span.gd-host-chip:hover { background-color: transparent; }
 /* ---------- page transitions (direction set from lib/pageTransition.ts) ---------- */
 /* Each page slides and fades in as it mounts: from the right going forward, from the left going
    back. Only the page moves; the menu stays a live element throughout.
-   Opacity and relative `left` (not transform) so fixed bars inside a page, like the 儲存 button,
-   keep sitting on the screen while it plays; fill `backwards` so nothing lingers afterwards. */
+   transform + opacity only, so it runs on the GPU and stays smooth on phones. The fade finishes
+   early (by 45%) so the empty background between pages barely shows; the slide eases on to the end.
+   Fill `backwards`: once it ends nothing is left on the page, so position: fixed inside works again.
+   A page that is itself position: fixed (賽事錄影) would be pulled into the moving box, so it only fades. */
 
-.page-enter { position: relative; }
-.shell-main { overflow-x: clip; } /* the 32px offset must not add a sideways scroll */
-:root[data-page-nav] .page-enter { animation: page-in .3s cubic-bezier(.2, .8, .2, 1) backwards; }
+.shell-main { overflow-x: clip; } /* the offset must not add a sideways scroll */
+:root[data-page-nav] .page-enter { animation: page-in .28s cubic-bezier(.22, .9, .3, 1) backwards; }
 :root[data-page-nav="back"] .page-enter { animation-name: page-in-back; }
-@keyframes page-in      { from { opacity: 0; left: 32px; } }
-@keyframes page-in-back { from { opacity: 0; left: -32px; } }
+:root[data-page-nav] .page-enter:has(.gc-page) { animation-name: page-fade; }
+@keyframes page-in      { from { opacity: 0; transform: translate3d(24px, 0, 0); } 45% { opacity: 1; } }
+@keyframes page-in-back { from { opacity: 0; transform: translate3d(-24px, 0, 0); } 45% { opacity: 1; } }
+@keyframes page-fade    { from { opacity: 0; } 45% { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   :root[data-page-nav] .page-enter { animation: none; }
