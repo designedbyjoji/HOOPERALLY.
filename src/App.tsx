@@ -5,6 +5,7 @@ import { HashRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } f
 import { StoreProvider, useStore } from './lib/store'
 import { resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
 import { AppNav, UIProvider } from './components/ui'
+import { MessageBanner } from './components/MessageBanner'
 import { Login, Splash, Welcome } from './pages/Auth'
 import { Home } from './pages/Home'
 import { About } from './pages/About'
@@ -54,6 +55,7 @@ function Shell() {
   return (
     <div className="shell">
       <AppNav hideOnPhone={!isTab} />
+      <MessageBanner />
       <main className={'shell-main' + (isTab ? ' has-tabbar' : '')}>
         {/* keyed by page so each page plays its slide-in (index.css, "page transitions") */}
         <div key={pathname} className="page-enter">

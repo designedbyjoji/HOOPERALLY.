@@ -71,7 +71,8 @@ function gameCaption(game: Game | undefined, mine: boolean, me: User, other: Use
   return game.hostId === other.id ? `${other.displayName} 邀請你加入球局` : `${other.displayName} 分享了一場球局`
 }
 
-function preview(db: DB, me: User, other: User, m: Message): string {
+/** One line for a message: the chat list's preview, and the in-app message banner. */
+export function preview(db: DB, me: User, other: User, m: Message): string {
   if (m.kind === 'game') return gameCaption(db.games.find((g) => g.id === m.gameId), m.fromId === me.id, me, other)
   return (m.fromId === me.id ? '你：' : '') + m.text
 }
@@ -79,7 +80,7 @@ function preview(db: DB, me: User, other: User, m: Message): string {
 function ThreadPane({ activeId }: { activeId?: string }) {
   const { db } = useStore()
   const me = useMe()
-  const seen = useSeen(me.id)
+  const seen = useSeen(db, me.id)
   const threads = useThreads()
   const [q, setQ] = useState('')
   const query = q.trim().toLowerCase()
@@ -138,18 +139,41 @@ function Conversation({ userId }: { userId: string }) {
   const { toast } = useUI()
   const [text, setText] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
   const other = userOf(db, userId)
   const aboutGame = db.games.find((g) => g.id === params.get('game'))
   const key = other ? threadKeyOf(me.id, other.id) : ''
   const messages = db.messages.filter((m) => m.threadKey === key)
 
+  // Messages already here when the conversation opened appear as they are; only new ones slide in.
+  const [initialIds] = useState(() => new Set(messages.map((m) => m.id)))
+  // What I just sent, shown (and animated) at once instead of after the server answers.
+  const [pending, setPending] = useState<{ id: number; text: string }[]>([])
+  const pendingSeq = useRef(0)
+  // pending id -> the real message that replaced it; that one takes over silently, without animating again
+  const claims = useRef(new Map<number, string>())
+  const claimedIds = new Set(claims.current.values())
+  for (const p of pending) {
+    if (claims.current.has(p.id)) continue
+    const real = messages.find((m) => m.fromId === me.id && m.kind === 'text' && m.text === p.text && !initialIds.has(m.id) && !claimedIds.has(m.id))
+    if (real) {
+      claims.current.set(p.id, real.id)
+      claimedIds.add(real.id)
+    }
+  }
+  const shownPending = pending.filter((p) => !claims.current.has(p.id))
+  const isFresh = (m: Message) => !initialIds.has(m.id) && !claimedIds.has(m.id)
+
   // where the unread messages started when this conversation was opened (null: no tracking yet)
-  const [since] = useState(() => (key ? seenAt(me.id, key) : null))
+  const [since] = useState(() => (key ? seenAt(db, me.id, key) : null))
   const firstUnread = since === null ? -1 : messages.findIndex((m) => m.fromId !== me.id && m.at > since)
 
+  const scrolled = useRef(false)
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' })
-  }, [messages.length])
+    // jump to the end on opening; glide there when a message comes in
+    endRef.current?.scrollIntoView({ block: 'end', behavior: scrolled.current ? 'smooth' : 'auto' })
+    scrolled.current = true
+  }, [messages.length, shownPending.length])
 
   const lastAt = messages.length ? messages[messages.length - 1].at : 0
   useEffect(() => {
@@ -172,6 +196,8 @@ function Conversation({ userId }: { userId: string }) {
     const t = text.trim()
     if (!t) return
     setText('')
+    // keep the keyboard up so the next message can be typed straight away
+    inputRef.current?.focus()
     // First question about a game: attach the game card so the host knows which one.
     if (aboutGame && !askedAlready) {
       const r = await sendMessage(other.id, { kind: 'game', text: '', gameId: aboutGame.id })
@@ -180,8 +206,11 @@ function Conversation({ userId }: { userId: string }) {
         return toast(r.error)
       }
     }
+    const id = ++pendingSeq.current
+    setPending((ps) => [...ps, { id, text: t }])
     const r = await sendMessage(other.id, { kind: 'text', text: t })
     if (!r.ok) {
+      setPending((ps) => ps.filter((p) => p.id !== id))
       setText(t) // give the text back so it can be resent
       toast(r.error)
     }
@@ -228,11 +257,11 @@ function Conversation({ userId }: { userId: string }) {
                 </div>
               )}
               {m.kind === 'game' ? (
-                <GameMessage mine={mine} me={me} other={other} game={db.games.find((g) => g.id === m.gameId)} />
+                <GameMessage mine={mine} me={me} other={other} game={db.games.find((g) => g.id === m.gameId)} fresh={isFresh(m)} />
               ) : (
                 <>
-                  {startsRun && <RunHead user={mine ? me : other} mine={mine} />}
-                  <div className={'cv-msg ' + (mine ? 'mine' : 'theirs')}>
+                  {startsRun && <RunHead user={mine ? me : other} mine={mine} fresh={isFresh(m)} />}
+                  <div className={'cv-msg ' + (mine ? 'mine' : 'theirs') + (isFresh(m) ? ' fresh' : '')}>
                     <span className={'cv-bubble' + (light ? ' light' : '')} title={formatTime(m.at)}>{m.text}</span>
                   </div>
                 </>
@@ -240,12 +269,26 @@ function Conversation({ userId }: { userId: string }) {
             </Fragment>
           )
         })}
+        {shownPending.map((p, i) => {
+          const last = messages[messages.length - 1]
+          const startsRun = i === 0 && (!last || last.fromId !== me.id || firstUnread === messages.length - 1)
+          return (
+            <Fragment key={'p' + p.id}>
+              {startsRun && <RunHead user={me} mine fresh />}
+              <div className="cv-msg mine fresh">
+                <span className="cv-bubble light">{p.text}</span>
+              </div>
+            </Fragment>
+          )
+        })}
         <div ref={endRef} />
       </div>
 
       <form className="cv-input glass-search" onSubmit={send}>
-        <input value={text} onChange={(e) => setText(e.target.value)} placeholder={aboutGame && !askedAlready ? '想問發起人什麼？' : '請輸入訊息'} aria-label="訊息" enterKeyHint="send" />
-        <button className="cv-send glass-circle" type="submit" aria-label="送出" disabled={!text.trim()}>
+        <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={aboutGame && !askedAlready ? '想問發起人什麼？' : '請輸入訊息'} aria-label="訊息" enterKeyHint="send" />
+        <button className="cv-send glass-circle" type="submit" aria-label="送出" disabled={!text.trim()}
+          // tapping send must not take focus from the input, or the phone keyboard closes
+          onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.preventDefault()}>
           <IconSend width={22} height={22} />
         </button>
       </form>
@@ -253,9 +296,9 @@ function Conversation({ userId }: { userId: string }) {
   )
 }
 
-function RunHead({ user, mine, children }: { user: User; mine: boolean; children?: ReactNode }) {
+function RunHead({ user, mine, fresh, children }: { user: User; mine: boolean; fresh?: boolean; children?: ReactNode }) {
   return (
-    <div className={'cv-run ' + (mine ? 'mine' : 'theirs')}>
+    <div className={'cv-run ' + (mine ? 'mine' : 'theirs') + (fresh ? ' fresh' : '')}>
       <Avatar user={user} size={36} />
       {children}
     </div>
@@ -263,14 +306,14 @@ function RunHead({ user, mine, children }: { user: User; mine: boolean; children
 }
 
 /** "SHAI 邀請你加入球局" + the game's ticket. */
-function GameMessage({ mine, me, other, game }: { mine: boolean; me: User; other: User; game: Game | undefined }) {
+function GameMessage({ mine, me, other, game, fresh }: { mine: boolean; me: User; other: User; game: Game | undefined; fresh?: boolean }) {
   return (
     <>
-      <RunHead user={mine ? me : other} mine={mine}>
+      <RunHead user={mine ? me : other} mine={mine} fresh={fresh}>
         <b className="cv-caption">{gameCaption(game, mine, me, other)}</b>
       </RunHead>
       {game && (
-        <div className={'cv-msg cv-game ' + (mine ? 'mine' : 'theirs')}>
+        <div className={'cv-msg cv-game ' + (mine ? 'mine' : 'theirs') + (fresh ? ' fresh' : '')}>
           <GameTicket game={game} chip={gameChip(game)} side={<Countdown game={game} />} className="ticket-chat" />
         </div>
       )}

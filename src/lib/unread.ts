@@ -43,6 +43,27 @@ function latestIncoming(db: DB, meId: string): Map<string, number> {
   return out
 }
 
+/**
+ * Newest message the user sent, per thread. Replying (from any device) means they had read
+ * everything before it, so it counts as seen here too: the server keeps no read receipts, but
+ * it does sync the messages themselves.
+ */
+function latestSent(db: DB, meId: string): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const m of db.messages) {
+    if (m.fromId !== meId) continue
+    out.set(m.threadKey, Math.max(out.get(m.threadKey) ?? 0, m.at))
+  }
+  return out
+}
+
+/** This device's seen times, raised to each thread's last reply. */
+function withReplies(db: DB, meId: string, seen: Seen): Seen {
+  const out = { ...seen }
+  for (const [key, at] of latestSent(db, meId)) out[key] = Math.max(out[key] ?? 0, at)
+  return out
+}
+
 /** Number of threads with a message the user has not opened yet. */
 export function useUnreadCount(db: DB, meId: string): number {
   const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(keyFor(meId)))
@@ -55,7 +76,7 @@ export function useUnreadCount(db: DB, meId: string): number {
   }, [raw, meId])
 
   if (raw === null) return 0
-  const seen = read(meId) ?? {}
+  const seen = withReplies(db, meId, read(meId) ?? {})
   let n = 0
   for (const [key, at] of latest) if (at > (seen[key] ?? 0)) n++
   return n
@@ -72,18 +93,20 @@ export function markThreadSeen(meId: string, threadKey: string, at: number) {
  * When the user last saw each thread (newest message time), or null on a device that has never
  * tracked it yet (then everything counts as read).
  */
-export function useSeen(meId: string): Seen | null {
+export function useSeen(db: DB, meId: string): Seen | null {
   const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(keyFor(meId)))
   if (raw === null) return null
+  let seen: Seen = {}
   try {
-    return JSON.parse(raw) as Seen
+    seen = JSON.parse(raw) as Seen
   } catch {
-    return {}
+    // unreadable: start over
   }
+  return withReplies(db, meId, seen)
 }
 
 /** Read once, e.g. to remember where the unread messages started when a thread was opened. */
-export function seenAt(meId: string, threadKey: string): number | null {
+export function seenAt(db: DB, meId: string, threadKey: string): number | null {
   const seen = read(meId)
-  return seen ? (seen[threadKey] ?? 0) : null
+  return seen ? (withReplies(db, meId, seen)[threadKey] ?? 0) : null
 }
