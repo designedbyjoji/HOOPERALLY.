@@ -3046,9 +3046,12 @@ span.gd-host-chip:hover { background-color: transparent; }
 
 /* ---------- page transitions (View Transitions, started from lib/pageTransition.ts) ---------- */
 /* The page slides and fades into the next one; going back runs it the other way.
-   The menu is captured on its own so it stays put (and fades when a page hides the phone tab bar). */
+   The menu is captured on its own so it holds still: always on tablet / desktop, and on phones only
+   when both pages have the tab bar. Otherwise the tab bar leaves / arrives as part of its page,
+   because a separate snapshot of it loses the glass blur and leaves a tinted ghost behind. */
 
-.app-nav { view-transition-name: app-nav; }
+:root[data-page-nav-keep-bar] .app-nav { view-transition-name: app-nav; }
+@media (min-width: 768px) { .app-nav { view-transition-name: app-nav; } }
 
 ::view-transition { background: var(--bg); }
 
@@ -3063,13 +3066,10 @@ span.gd-host-chip:hover { background-color: transparent; }
 @keyframes page-out-back { to   { opacity: 0; translate: 28px 0; } }
 @keyframes page-in-back  { from { opacity: 0; translate: -36px 0; } }
 
-/* the menu: on both pages it just shows its new state (the active pill glides live); otherwise it fades */
-::view-transition-group(app-nav) { animation-duration: .25s; }
+/* the held menu just shows its new state (the active pill glides live) */
+::view-transition-group(app-nav) { animation: none; }
 ::view-transition-old(app-nav) { display: none; }
 ::view-transition-new(app-nav) { animation: none; }
-::view-transition-old(app-nav):only-child { display: block; animation: nav-fade .18s ease-in reverse both; }
-::view-transition-new(app-nav):only-child { animation: nav-fade .25s ease-out both; }
-@keyframes nav-fade { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }

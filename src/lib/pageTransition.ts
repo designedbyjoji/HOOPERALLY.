@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import type { Location } from 'react-router-dom'
+import { showsTabBar } from './tabBar'
 
 /**
  * The location the routes should render, trailing the real one so a page change can run as a
@@ -43,10 +44,16 @@ export function useTransitionLocation(): Location {
     }
     const root = document.documentElement
     root.dataset.pageNav = back ? 'back' : 'forward'
+    // the phone tab bar holds still only when both pages have it; otherwise it leaves / arrives
+    // with its page, so its glass blur stays whole (a separate snapshot of it has no blur)
+    if (showsTabBar(prev.pathname) && showsTabBar(location.pathname)) root.dataset.pageNavKeepBar = ''
+    else delete root.dataset.pageNavKeepBar
     const vt = document.startViewTransition(update)
     vt.finished.finally(() => {
       // a newer transition may have taken over; leave its direction in place
-      if (shownRef.current === location) delete root.dataset.pageNav
+      if (shownRef.current !== location) return
+      delete root.dataset.pageNav
+      delete root.dataset.pageNavKeepBar
     })
   }, [location, navType])
 

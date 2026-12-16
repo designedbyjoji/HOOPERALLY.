@@ -23,9 +23,7 @@ import { Playlists } from './pages/Playlists'
 import { FavoriteCourts } from './pages/FavoriteCourts'
 import { ShoeCabinet } from './pages/ShoeCabinet'
 import { useTransitionLocation } from './lib/pageTransition'
-
-/** Pages that show the bottom tab bar on phones. Tablet / desktop always show the side nav. */
-const PHONE_TABS = ['/', '/create', '/me', '/me/records', '/me/courts', '/me/shoes', '/chats', '/me/edit']
+import { showsTabBar } from './lib/tabBar'
 
 function RequireAuth() {
   const { me } = useStore()
@@ -52,7 +50,7 @@ function GuestOnly({ children }: { children: ReactNode }) {
 
 function Shell() {
   const { pathname } = useLocation()
-  const isTab = PHONE_TABS.some((p) => matchPath({ path: p, end: true }, pathname))
+  const isTab = showsTabBar(pathname)
   return (
     <div className="shell">
       <AppNav hideOnPhone={!isTab} />
