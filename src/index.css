@@ -3377,7 +3377,6 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   .ts-top { gap: clamp(16px, 12vw, 48px); margin-bottom: 30px; }
   .ts-top .ts-roster-pill { padding: 0 24px; }
   .ts-top .ts-split-pill { padding: 0 22px 0 18px; }
-  .ts-pill-count { display: none; }
   .ts-teams { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .ts-vs { display: none; }
   .ts-team { border-radius: 16px; }
