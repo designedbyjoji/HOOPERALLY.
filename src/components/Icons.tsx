@@ -120,6 +120,42 @@ export const IconRecord = (p: P) => (
     </g>
   </svg>
 )
+/** 賽事錄影: a movie camera */
+export const IconVideoCam = (p: P) => (
+  <svg width={46} height={36} viewBox="0 0 46 36" aria-hidden {...p}>
+    <circle cx="10" cy="8" r="7" fill="currentColor" />
+    <circle cx="25" cy="8" r="7" fill="currentColor" />
+    <circle cx="10" cy="8" r="2.6" fill="#161616" />
+    <circle cx="25" cy="8" r="2.6" fill="#161616" />
+    <rect x="1" y="14" width="32" height="21" rx="3" fill="currentColor" />
+    <path d="M35 20.5 45 14.5v20l-10-6z" fill="currentColor" />
+  </svg>
+)
+/** 分隊器: a blue side and a red side */
+export const IconTeamSplit = (p: P) => (
+  <svg width={44} height={40} viewBox="0 0 44 40" aria-hidden {...p}>
+    <rect x="1" y="7" width="15" height="31" rx="3" fill="#2b6ae6" />
+    <rect x="28" y="7" width="15" height="31" rx="3" fill="#d9413a" />
+    <rect x="20.6" y="0" width="2.8" height="40" rx="1.4" fill="currentColor" />
+  </svg>
+)
+/** 球員卡生成器: an ID card with a portrait */
+export const IconPlayerCard = (p: P) => (
+  <svg width={34} height={46} viewBox="0 0 34 46" aria-hidden {...p}>
+    <rect x="1.5" y="1.5" width="31" height="43" rx="3" fill="none" stroke="currentColor" strokeWidth="2.6" />
+    <rect x="6" y="6" width="22" height="18" rx="1.5" fill="none" stroke="currentColor" strokeWidth="2" />
+    <circle cx="17" cy="13" r="3.6" fill="none" stroke="currentColor" strokeWidth="1.8" />
+    <path d="M10.5 23.5c.8-4 3.4-6 6.5-6s5.7 2 6.5 6" fill="none" stroke="currentColor" strokeWidth="1.8" />
+    <path d="M6 29h22M6 32.5h22M6 36h22M6 39.5h22" stroke="currentColor" strokeWidth="1.4" />
+  </svg>
+)
+/** 數據記錄: a bar chart in a frame */
+export const IconStats = (p: P) => (
+  <svg width={40} height={40} viewBox="0 0 40 40" aria-hidden {...p}>
+    <rect x="1.5" y="1.5" width="37" height="37" rx="2" fill="none" stroke="currentColor" strokeWidth="2.4" />
+    <path d="M11 30V13M20 30V20M29 30V17" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+  </svg>
+)
 export const IconBill = ({ value, ...p }: P & { value: number }) => (
   <svg width={46} height={28} viewBox="0 0 46 28" aria-hidden {...p}>
     <rect x="1.5" y="1.5" width="43" height="25" rx="1.5" fill="none" stroke="currentColor" strokeWidth="2.2" />

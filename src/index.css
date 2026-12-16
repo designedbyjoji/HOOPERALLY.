@@ -770,7 +770,8 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 .ticket-empty .ticket-title { font-size: 19px; }
 .glass-chip { padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; letter-spacing: .14em; color: #fff; }
 
-.quick-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.quick-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px 8px; }
+.quick-actions .glass-circle { background-color: var(--surface); }
 .quick-action { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; color: #fff; }
 .glass-circle {
   width: min(68px, 17vw);
@@ -785,6 +786,7 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 .glass-circle > svg, .glass-circle > img { max-width: 78%; height: auto; }
 .quick-action:active .glass-circle { transform: scale(.93); }
 .quick-label { font-size: 13.5px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+button.quick-action { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
 
 .music-card {
   display: flex; flex-direction: column;
@@ -1168,7 +1170,7 @@ img.svg-file { height: auto; }
   .event-card { padding: 34px 32px 26px; }
   .ev-title { font-size: clamp(20px, 1.9vw, 30px); }
   .ev-name { font-size: clamp(16px, 1.4vw, 21px); }
-  .quick-actions { gap: 16px; }
+  .quick-actions { gap: 36px 16px; }
   .glass-circle { width: min(84px, 100%); } /* never wider than its column, or the four run together */
 
   /* create game */
