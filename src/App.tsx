@@ -18,6 +18,7 @@ import { Chat, ChatList } from './pages/Chat'
 import { Scoreboard } from './pages/Scoreboard'
 import { Clipboard } from './pages/Clipboard'
 import { GameCam } from './pages/GameCam'
+import { TeamSplit } from './pages/TeamSplit'
 import { Playlists } from './pages/Playlists'
 import { FavoriteCourts } from './pages/FavoriteCourts'
 import { ShoeCabinet } from './pages/ShoeCabinet'
@@ -136,6 +137,7 @@ function AppRoutes() {
           <Route path="/about" element={<About />} />
           <Route path="/scoreboard" element={<Scoreboard />} />
           <Route path="/clipboard" element={<Clipboard />} />
+          <Route path="/teams" element={<TeamSplit />} />
           <Route path="/chat/:userId" element={<Chat />} />
         </Route>
       </Route>

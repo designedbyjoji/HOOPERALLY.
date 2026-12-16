@@ -3257,3 +3257,146 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-set-show button.on { background: #fff; border-color: #fff; color: #161616; }
 .gc-set-show button:disabled { opacity: .35; }
 .gc-page.tall .gc-zoom button.on { background: rgb(255 255 255 / .14); }
+
+/* ---------- 分隊器 (SPLIT-UP) ---------- */
+
+.ts-page { --team-a: #3f89dc; --team-b: #b13f3b; min-height: 100dvh; background: #fff; color: #161616; }
+.ts-head { position: sticky; top: 0; z-index: 10; }
+.ts-copy { grid-column: 3; justify-self: end; padding: 8px 4px; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: rgb(0 0 0 / .45); }
+.ts-copy:hover { color: #161616; }
+
+.ts-body {
+  display: flex; flex-direction: column; align-items: stretch; gap: 0;
+  max-width: 440px; margin: 0 auto; padding: 34px 26px calc(var(--safe-b) + 28px);
+}
+
+.ts-roster-pill {
+  position: relative; align-self: center;
+  display: inline-flex; align-items: center; gap: 8px;
+  height: 40px; padding: 0 28px; margin-bottom: 34px; border-radius: 999px;
+  background: #161616; color: #fff;
+  font-size: 16px; font-weight: 900; letter-spacing: .14em; text-indent: .14em;
+  box-shadow: 0 6px 10px rgb(0 0 0 / .3);
+}
+.ts-roster-pill:active { transform: scale(.97); }
+.ts-pill-count { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #161616; font: 800 12px/22px var(--font-num); text-indent: 0; letter-spacing: 0; }
+
+.ts-teams { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.ts-team { display: flex; flex-direction: column; min-width: 0; border-radius: 18px; overflow: hidden; background: var(--surface); color: #fff; box-shadow: 0 10px 22px rgb(0 0 0 / .25); }
+.ts-team-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 14px 24px 12px 14px; }
+.ts-a .ts-team-head { background: var(--team-a); }
+.ts-b .ts-team-head { background: var(--team-b); flex-direction: row-reverse; padding-left: 24px; padding-right: 14px; }
+.ts-team-head h2 { font-family: var(--font-display); font-weight: 400; font-size: 18px; letter-spacing: .08em; white-space: nowrap; }
+.ts-count { font: 800 22px/1 var(--font-num); }
+.ts-count small { font-size: 12px; font-weight: 700; font-family: var(--font-sans); opacity: .8; }
+.ts-vs {
+  position: absolute; left: 50%; top: 10px; translate: -50% 0; z-index: 1;
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+  background: #161616; color: #fff; font-family: var(--font-display); font-size: 13px; letter-spacing: .02em;
+  box-shadow: 0 0 0 4px #fff, 0 4px 10px rgb(0 0 0 / .3);
+}
+
+.ts-members { list-style: none; margin: 0; padding: 8px 6px 10px; min-height: 220px; display: flex; flex-direction: column; gap: 2px; }
+.ts-members li { animation: ts-deal .34s cubic-bezier(.2, .9, .3, 1.2) both; animation-delay: calc(var(--i) * 55ms); }
+@keyframes ts-deal { from { opacity: 0; transform: translateY(-10px) scale(.94); } }
+.ts-member { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border-radius: 10px; text-align: left; transition: background .15s; }
+.ts-member:hover { background: rgb(255 255 255 / .06); }
+.ts-member:active { background: rgb(255 255 255 / .1); }
+.ts-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; }
+.ts-swap { flex: none; font-size: 13px; color: rgb(255 255 255 / .28); }
+.ts-team-empty { display: grid; place-items: center; min-height: 220px; padding: 12px; font-size: 13px; color: rgb(255 255 255 / .45); text-align: center; }
+
+.ts-face { flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: #444; color: #fff; font-weight: 800; }
+.ts-a .ts-face { background: var(--team-a); }
+.ts-b .ts-face { background: var(--team-b); }
+
+.ts-actions { position: sticky; z-index: 5; bottom: calc(var(--safe-b) + 16px); display: flex; justify-content: center; margin-top: 24px; }
+.ts-split {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  height: 52px; padding: 0 30px; border-radius: 999px;
+  background: #161616; color: #fff;
+  font-size: 18px; font-weight: 900; letter-spacing: .2em; text-indent: .2em;
+  box-shadow: 0 8px 18px rgb(0 0 0 / .35);
+}
+.ts-split:active { transform: scale(.98); }
+
+/* 球局名單 sheet */
+.ts-sheet { max-height: 88dvh; overflow-y: auto; color: var(--text); }
+.ts-sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.ts-sheet-head h2 { display: flex; align-items: center; gap: 8px; }
+.ts-sheet-head h2 b { min-width: 24px; padding: 1px 8px; border-radius: 999px; background: rgb(255 255 255 / .12); font: 700 13px/1.6 var(--font-num); text-align: center; }
+.ts-clear { font-size: 13px; font-weight: 600; color: rgb(255 255 255 / .55); }
+.ts-clear:hover { color: #fff; }
+
+.ts-add { display: flex; gap: 10px; }
+.ts-add input {
+  flex: 1; min-width: 0; height: 48px; padding: 0 16px; border-radius: 12px;
+  border: 1.5px solid rgb(255 255 255 / .14); background: var(--surface-2); outline: 0;
+  font-size: 16px; font-weight: 600;
+}
+.ts-add input::placeholder { color: rgb(255 255 255 / .35); }
+.ts-add input:focus { border-color: rgb(255 255 255 / .6); }
+.ts-add-btn { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #fff; color: #161616; }
+.ts-add-btn:disabled { opacity: .35; }
+
+.ts-import {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  height: 46px; border-radius: 999px; border: 1.5px dashed rgb(255 255 255 / .45);
+  font-size: 14.5px; font-weight: 700; letter-spacing: .04em; color: #fff;
+  transition: background .15s, border-color .15s;
+}
+.ts-import:hover { background: rgb(255 255 255 / .05); border-color: rgb(255 255 255 / .8); }
+
+.ts-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ts-chip { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 3px 4px 3px 3px; border-radius: 999px; background: var(--surface-2); border: 1.5px solid transparent; font-size: 14px; font-weight: 700; }
+.ts-chip > span:not(.ts-face):not(.avatar) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-chip .ts-face { background: #444; color: #fff; }
+.ts-chip.in-a { border-color: var(--team-a); }
+.ts-chip.in-b { border-color: var(--team-b); }
+.ts-chip button { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: rgb(255 255 255 / .5); }
+.ts-chip button:hover { background: rgb(255 255 255 / .1); color: #fff; }
+.ts-empty { font-size: 13.5px; line-height: 1.7; color: rgb(255 255 255 / .5); }
+
+.ts-games { display: flex; flex-direction: column; gap: 8px; max-height: 56dvh; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.ts-game { gap: 6px; }
+.ts-game-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.ts-game-top b { font-size: 15.5px; }
+.ts-game-top em { flex: none; padding: 1px 8px; border-radius: 999px; background: rgb(255 255 255 / .1); font-style: normal; font-size: 11.5px; color: var(--muted); }
+.ts-game-meta { font-size: 12.5px; color: var(--muted); }
+.ts-game-faces { display: flex; align-items: center; padding-left: 6px; }
+.ts-game-faces .avatar { margin-left: -6px; box-shadow: 0 0 0 2px var(--surface-2); }
+.ts-game-faces i { margin-left: 6px; font-style: normal; font-size: 12px; color: var(--muted); }
+
+@media (min-width: 768px) {
+  .ts-head { padding-top: 22px; }
+  .ts-body { max-width: 880px; padding: 44px 36px 40px; }
+  .ts-teams { gap: 20px; }
+  .ts-team-head { padding-block: 18px 16px; }
+  .ts-team-head h2 { font-size: 24px; }
+  .ts-members, .ts-team-empty { min-height: 340px; }
+  .ts-members { padding: 12px 10px 14px; }
+  .ts-vs { top: 14px; width: 44px; height: 44px; font-size: 15px; }
+}
+@media (min-width: 1200px) {
+  /* desktop: a size up, with the cards only as tall as leaves room for 重新分隊 on screen */
+  .ts-body { max-width: 1180px; padding: 36px 56px 32px; }
+  .ts-roster-pill { height: 48px; padding: 0 38px; margin-bottom: 32px; font-size: 18px; }
+  .ts-pill-count { min-width: 24px; height: 24px; font-size: 13px; line-height: 24px; }
+  .ts-teams { gap: 28px; }
+  .ts-team { border-radius: 22px; }
+  .ts-team-head { padding: 20px 34px 18px 24px; }
+  .ts-b .ts-team-head { padding-left: 34px; padding-right: 24px; }
+  .ts-team-head h2 { font-size: 28px; }
+  .ts-count { font-size: 27px; }
+  .ts-count small { font-size: 14px; }
+  .ts-vs { top: 16px; width: 54px; height: 54px; font-size: 18px; box-shadow: 0 0 0 5px #fff, 0 6px 14px rgb(0 0 0 / .3); }
+  .ts-members, .ts-team-empty { min-height: clamp(260px, 100dvh - 500px, 460px); }
+  .ts-members { padding: 12px 12px 14px; gap: 2px; }
+  .ts-member { gap: 14px; padding: 9px 14px; border-radius: 12px; }
+  .ts-member .avatar, .ts-member .ts-face { width: 42px !important; height: 42px !important; font-size: 18px !important; }
+  .ts-name { font-size: 18px; }
+  .ts-swap { font-size: 15px; }
+  .ts-team-empty { font-size: 15px; }
+  .ts-actions { margin-top: 26px; }
+  .ts-split { height: 56px; padding: 0 38px; font-size: 20px; gap: 12px; }
+}

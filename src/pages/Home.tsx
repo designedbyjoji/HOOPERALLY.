@@ -61,7 +61,7 @@ export function Home() {
         <QuickAction label="計分版" icon={<FigmaScoreboard width={34} height={29} />} to="/scoreboard" />
         <QuickAction label="戰術版" icon={<FigmaTactics width={32} height={32} />} to="/clipboard" />
         <QuickAction label="賽事錄影" icon={<IconVideoCam width={40} height={31} />} to="/gamecam" />
-        <QuickAction label="分隊器" icon={<IconTeamSplit width={36} height={33} />} onClick={soon} />
+        <QuickAction label="分隊器" icon={<IconTeamSplit width={36} height={33} />} to="/teams" />
         <QuickAction label="球員卡生成器" icon={<IconPlayerCard width={27} height={37} />} onClick={soon} />
         <QuickAction label="數據記錄" icon={<IconStats width={32} height={32} />} onClick={soon} />
       </div>
