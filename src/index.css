@@ -3050,15 +3050,15 @@ span.gd-host-chip:hover { background-color: transparent; }
    when both pages have the tab bar (data-page-nav-bar="keep").
    Phone tab bar leaving: it goes with its page (a separate snapshot of it loses the glass blur
    and leaves a tinted ghost behind).
-   Phone tab bar coming back ("arrive"): it sits the animation out and simply appears once the page
-   has landed. Safari draws no backdrop blur inside a transition, and fading the glass in after it
-   draws a blurred square, so it is not animated at all. */
+   Phone tab bar coming back ("arrive"): it is taken out (display: none) until the page has landed,
+   then simply appears. Safari draws no backdrop blur inside a transition, and glass that is only
+   made transparent (opacity) still shows as a blurred square, so it must be removed outright.
+   (AppNav re-places its pill when the bar shows again: its ResizeObserver sees the size change.) */
 
 :root[data-page-nav-bar="keep"] .app-nav { view-transition-name: app-nav; }
 @media (min-width: 768px) { .app-nav { view-transition-name: app-nav; } }
 @media (max-width: 767px) {
-  :root[data-page-nav-bar="arrive"] .app-nav { view-transition-name: app-nav; opacity: 0; }
-  :root[data-page-nav-bar="arrive"]::view-transition-new(app-nav) { display: none; }
+  :root[data-page-nav-bar="arrive"] .app-nav { display: none; }
 }
 
 ::view-transition { background: var(--bg); }
