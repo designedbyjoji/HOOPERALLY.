@@ -3084,7 +3084,7 @@ span.gd-host-chip:hover { background-color: transparent; }
   --gc-t: max(14px, env(safe-area-inset-top)); --gc-b: max(14px, env(safe-area-inset-bottom));
   --gc-l: max(16px, env(safe-area-inset-left)); --gc-r: max(18px, env(safe-area-inset-right));
 }
-.gc-stage { position: relative; width: min(100vw, 100dvh * 16 / 9); aspect-ratio: 16 / 9; }
+.gc-stage { position: relative; width: min(100vw, 100dvh * 16 / 9); aspect-ratio: 16 / 9; touch-action: none; /* pinch zooms the camera, not the page */ }
 .gc-canvas { display: block; width: 100%; height: 100%; }
 .gc-src { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
 .gc-hits { position: absolute; }
@@ -3105,12 +3105,29 @@ span.gd-host-chip:hover { background-color: transparent; }
 }
 .gc-shutter { position: absolute; right: var(--gc-r); top: 50%; translate: 0 -50%; z-index: 2; display: flex; align-items: center; gap: 12px; }
 .gc-shutter[hidden] { display: none; }
-.gc-zoom { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+/* the presets and the dial: drag on them to turn it */
+.gc-zoomer { touch-action: none; }
+.gc-zoom { display: flex; flex-direction: column; align-items: center; gap: 6px; transition: opacity .2s; }
+.gc-zoom.away { opacity: 0; }
 .gc-zoom button {
   display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
   font: 700 13px/1 var(--font-num); color: #ffcc33; text-shadow: 0 1px 3px rgb(0 0 0 / .6);
 }
-.gc-zoom button.on { background: rgb(0 0 0 / .62); color: #ffcc33; text-shadow: none; }
+.gc-zoom button.on { min-width: 38px; width: auto; padding: 0 6px; border-radius: 99px; background: rgb(0 0 0 / .62); color: #ffcc33; text-shadow: none; font-variant-numeric: tabular-nums; }
+/* the dial: an arc round the record button, shown while zooming */
+.gc-dial {
+  position: absolute; top: 50%; right: calc(37px - 195px); translate: 0 -50%;
+  pointer-events: none; opacity: 0; transition: opacity .2s; overflow: visible;
+  font-family: var(--font-num);
+}
+.gc-dial.on { opacity: 1; }
+.gc-dial.on .gc-dial-band { pointer-events: auto; }
+.gc-dial-band { fill: rgb(0 0 0 / .45); }
+.gc-dial line { stroke: rgb(255 255 255 / .55); stroke-width: 1.5; stroke-linecap: round; }
+.gc-dial line.major { stroke: #fff; stroke-width: 2; }
+.gc-dial text { fill: #fff; font-size: 12px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.gc-dial .gc-dial-mark { fill: #ffcc33; }
+.gc-dial .gc-dial-value { fill: #ffcc33; font-size: 15px; text-anchor: end; paint-order: stroke; stroke: rgb(0 0 0 / .5); stroke-width: 3px; }
 .gc-rec {
   display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%;
   border: 3px solid rgb(255 255 255 / .85); background: rgb(0 0 0 / .22);
@@ -3134,15 +3151,17 @@ span.gd-host-chip:hover { background-color: transparent; }
 /* toasts sit up top here: the scorebug is at the bottom */
 html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 58px); }
 
-/* the SCOREBUG card, drawn at 720 × ~640 design units (min font sizes take up the rest) and shrunk to fit a phone lying sideways */
+/* the SCOREBUG card, drawn at 720 × ~700 design units (min font sizes take up the rest) and shrunk to fit a phone lying sideways */
 .gc-set-backdrop {
   position: fixed; inset: 0; z-index: 45; display: grid; place-items: center;
-  --u: min(1px, (100dvh - 24px) / 720, (100vw - 24px) / 720);
+  --u: min(1px, (100dvh - 24px) / 800, (100vw - 24px) / 720);
 }
 .gc-set {
   position: relative; /* above the dimming */
-  width: calc(720 * var(--u)); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
-  padding: calc(32 * var(--u)) calc(44 * var(--u)) calc(28 * var(--u));
+  /* short and wide (a phone lying sideways): the sizes shrink with the height, but the card may stay
+     wider than that, so the help keeps to two lines */
+  width: max(calc(720 * var(--u)), min(600px, 100vw - 170px)); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
+  padding: calc(32 * var(--u)) calc(44 * var(--u)) calc(30 * var(--u));
   border-radius: calc(30 * var(--u)); background: #161616; color: #fff;
   display: flex; flex-direction: column; align-items: center;
   /* no shadow: the open / close morph clips the card, which would cut a shadow off mid-way */
@@ -3191,7 +3210,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-set-formats { display: flex; gap: calc(30 * var(--u)); margin-top: calc(14 * var(--u)); }
 .gc-set-formats button { padding: calc(4 * var(--u)) 0; font-size: max(13px, calc(16 * var(--u))); font-weight: 700; letter-spacing: .04em; color: #8c8c8c; }
 .gc-set-formats button.on { color: #fff; }
-.gc-set-times { align-self: stretch; display: flex; justify-content: space-between; margin-top: calc(32 * var(--u)); }
+.gc-set-times { align-self: stretch; display: flex; justify-content: space-between; margin-top: calc(24 * var(--u)); }
 .gc-set-times label { display: flex; align-items: center; gap: calc(14 * var(--u)); }
 .gc-set-label { font-size: max(13px, calc(20 * var(--u))); font-weight: 700; letter-spacing: .04em; color: #8c8c8c; }
 .gc-set-unit { font-family: var(--font-num); font-size: calc(22 * var(--u)); font-weight: 700; }
@@ -3200,7 +3219,6 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   font: 700 max(16px, calc(27 * var(--u))) var(--font-num);
 }
 .gc-set .gc-set-num:focus { box-shadow: 0 0 0 calc(3 * var(--u)) #3d82dc; }
-.gc-set-help { margin: calc(22 * var(--u)) 0 0; font-size: max(10px, calc(13 * var(--u))); line-height: 1.7; color: rgb(255 255 255 / .38); text-align: center; }
 
 .gc-review-backdrop { z-index: 50; align-items: center; }
 .gc-review { max-width: 520px; max-height: calc(100dvh - 24px); overflow: auto; border-radius: 22px; }
@@ -3208,3 +3226,34 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 
 .gc-set-backdrop[inert] { pointer-events: none; }
 .gc-set-dim { position: absolute; inset: 0; background: rgb(0 0 0 / .4); will-change: opacity; }
+
+/* 賽事錄影, phone upright: the picture across the top, a big scorebug to score with under it,
+   the record button bottom centre with the zoom presets in a row above it */
+.gc-page.tall {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
+  /* centred between the top buttons and the record button */
+  padding: calc(var(--gc-t) + 62px) 0 calc(var(--gc-b) + 150px);
+}
+.gc-page.tall .gc-stage { width: 100vw; }
+.gc-panel { position: relative; width: min(100vw - 20px, 540px); }
+.gc-panel canvas { display: block; width: 100%; height: 100%; }
+.gc-page.tall .gc-bug-btn { left: auto; bottom: auto; right: var(--gc-r); top: var(--gc-t); padding: 11px 16px 11px 12px; font-size: 13px; }
+.gc-page.tall .gc-shutter { top: auto; right: auto; left: 50%; bottom: calc(var(--gc-b) + 12px); translate: -50% 0; flex-direction: column; gap: 14px; }
+.gc-page.tall .gc-zoom { flex-direction: row; }
+.gc-page.tall .gc-dial { top: auto; right: auto; left: 50%; bottom: calc(37px - 195px); translate: -50% 0; }
+.gc-dial .gc-dial-value.up { text-anchor: middle; }
+
+/* SCOREBUG card: which parts show; settings for a hidden part fade back */
+.gc-set .off { opacity: .35; transition: opacity .2s; }
+.gc-set-show { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(7 * var(--u)); margin-top: calc(40 * var(--u)); }
+/* smaller than the settings above it: this row is about the look, not the game */
+.gc-set-show .gc-set-label { margin-right: calc(4 * var(--u)); font-size: max(11px, calc(14 * var(--u))); }
+.gc-set-show button {
+  padding: calc(4 * var(--u)) calc(11 * var(--u)); border-radius: 99px;
+  border: 1px solid #5a5a5a; color: #8c8c8c;
+  font-size: max(11px, calc(12.5 * var(--u))); font-weight: 700; letter-spacing: .04em;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.gc-set-show button.on { background: #fff; border-color: #fff; color: #161616; }
+.gc-set-show button:disabled { opacity: .35; }
+.gc-page.tall .gc-zoom button.on { background: rgb(255 255 255 / .14); }

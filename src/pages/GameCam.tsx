@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { CSSProperties, RefObject } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUI } from '../components/ui'
 import { IconBack } from '../components/Icons'
@@ -8,10 +8,10 @@ import { canRecord, pickVideoType } from '../lib/tacticVideo'
 import { buzz, useWakeLock } from '../lib/gameClock'
 import { addChunk, beginClip, clearClip, readClip } from '../lib/clipStore'
 import {
-  FRAME, bugBox, bugHits, clockLeft, drawFrame, hasSavedBug, loadBug, nextPeriod, pause,
-  TEAM_MAX, fontsChanged, periodName, resetShot, saveBug, shotEnd, toPeriod, toggleClock,
+  FRAME, PANEL_PAD, TEAM_MAX, bugBox, bugHits, bugSize, clockLeft, drawFrame, fontsChanged, hasSavedBug, loadBug,
+  nextPeriod, paintPanel, pause, periodName, resetShot, saveBug, shotEnd, shotOn, toPeriod, toggleClock,
 } from '../lib/scorebug'
-import type { Brand, Bug, Periods, Side } from '../lib/scorebug'
+import type { Brand, Bug, Periods, Show, Side } from '../lib/scorebug'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import dbjSvg from '../assets/DBJ.svg'
 
@@ -53,8 +53,69 @@ export function GameCam() {
 
   const videoRef = useRef<HTMLVideoElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const cam = useCamera(videoRef)
+  const panelRef = useRef<HTMLCanvasElement>(null)
+  const liveRef = useRef(false)
+  const cam = useCamera(videoRef, liveRef)
   const rec = useRecorder(canvasRef)
+  useLayoutEffect(() => {
+    liveRef.current = rec.phase === 'recording'
+  })
+
+  // this page is made for lying sideways: the phone's own width, not the zoomed-out desktop layout
+  // other pages get when the phone turns (that layout pushed this page off the screen's edge)
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const fit = (window as Window & { __fitViewport?: () => void }).__fitViewport
+    root.classList.add('vp-native')
+    fit?.()
+    return () => {
+      root.classList.remove('vp-native')
+      fit?.()
+    }
+  }, [])
+
+  // the zoom dial shows while the zoom is being turned, and a moment after
+  const [dial, setDial] = useState(false)
+  const dialTimer = useRef<number | undefined>(undefined)
+  const showDial = useCallback((keep: boolean) => {
+    clearTimeout(dialTimer.current)
+    setDial(true)
+    if (!keep) dialTimer.current = window.setTimeout(() => setDial(false), 1200)
+  }, [])
+  useEffect(() => () => clearTimeout(dialTimer.current), [])
+
+  // two fingers on the picture: pinch to zoom
+  const pinch = useRef<{ pts: Map<number, { x: number; y: number }>; base: number; z: number }>({ pts: new Map(), base: 0, z: 1 })
+  const spread = () => {
+    const [a, c] = [...pinch.current.pts.values()]
+    return Math.hypot(a.x - c.x, a.y - c.y)
+  }
+  const pinchDown = (e: ReactPointerEvent) => {
+    if (cam.status !== 'on' || (e.target as HTMLElement).closest('.gc-hits')) return
+    const p = pinch.current
+    p.pts.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (p.pts.size === 2) {
+      p.base = spread()
+      p.z = cam.zoom
+    }
+  }
+  const pinchMove = (e: ReactPointerEvent) => {
+    const p = pinch.current
+    if (!p.pts.has(e.pointerId)) return
+    p.pts.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (p.pts.size === 2 && p.base > 0) {
+      showDial(true)
+      cam.zoomTo(p.z * (spread() / p.base))
+    }
+  }
+  const pinchUp = (e: ReactPointerEvent) => {
+    const p = pinch.current
+    if (!p.pts.delete(e.pointerId)) return
+    if (p.pts.size < 2 && p.base) {
+      p.base = 0
+      showDial(false)
+    }
+  }
 
   // draw every frame; the scorebug reads the latest state straight from the ref
   useEffect(() => {
@@ -69,7 +130,20 @@ export function GameCam() {
     void document.fonts?.load('20px "Dela Gothic One"')
     let raf = 0
     const frame = () => {
-      drawFrame(ctx, videoRef.current, cam.digital.current, brand, bugRef.current, Date.now())
+      const t = Date.now()
+      drawFrame(ctx, videoRef.current, cam.digital.current, brand, bugRef.current, t)
+      // the big scorebug under the picture (phone upright), at its own size on the screen
+      const pc = panelRef.current
+      if (pc && pc.clientWidth) {
+        const dpr = Math.min(3, window.devicePixelRatio || 1)
+        const w = Math.round(pc.clientWidth * dpr)
+        const h = Math.round(pc.clientHeight * dpr)
+        if (pc.width !== w || pc.height !== h) {
+          pc.width = w
+          pc.height = h
+        }
+        paintPanel(pc, bugRef.current, t)
+      }
       raf = requestAnimationFrame(frame)
     }
     frame()
@@ -92,7 +166,7 @@ export function GameCam() {
       const cur = bugRef.current
       if (cur.endAt === null) return
       const left = cur.endAt - Date.now()
-      const se = cur.shot ? shotEnd(cur) : 0
+      const se = shotOn(cur) ? shotEnd(cur) : 0
       if (left > 0 && !(se > 0 && left <= se)) return
       const stopped = { ...cur, left: left <= 0 ? 0 : se, endAt: null }
       bugRef.current = stopped
@@ -141,35 +215,56 @@ export function GameCam() {
 
   const startRec = () => {
     if (cam.status !== 'on') return toast('相機還沒開啟')
-    if (portrait) return toast('請把手機橫放再錄影')
     rec.start()
   }
 
-  const box = bugBox()
-  const hits = bugHits(b.shot > 0)
-  const pct = (r: { left: number; top: number; width: number; height: number }): CSSProperties => ({
-    left: `${r.left * 100}%`, top: `${r.top * 100}%`, width: `${r.width * 100}%`, height: `${r.height * 100}%`,
-  })
+  const box = bugBox(b)
+  const size = bugSize(b)
   const live = rec.phase === 'recording'
+  const hitProps = {
+    b,
+    running,
+    name,
+    onScore: score,
+    onClock: tapClock,
+    onClockHold: () => setB((s) => toPeriod(s, s.period)),
+    onPeriod: tapPeriod,
+    onShot: () => {
+      setB((s) => resetShot(s, Date.now()))
+      navigator.vibrate?.(15)
+    },
+    onTimeout: timeout,
+    onSettings: () => setSettings(true),
+  }
 
   return (
-    <div className="gc-page">
-      <div className="gc-stage">
+    <div className={'gc-page' + (portrait ? ' tall' : '')}>
+      <div className="gc-stage" onPointerDown={pinchDown} onPointerMove={pinchMove} onPointerUp={pinchUp} onPointerCancel={pinchUp}>
         <canvas ref={canvasRef} className="gc-canvas" aria-label="相機畫面與計分條" role="img" />
         <div
           className="gc-hits"
           style={{ left: `${(box.x / FRAME.w) * 100}%`, top: `${(box.y / FRAME.h) * 100}%`, width: `${(box.w / FRAME.w) * 100}%`, height: `${(box.h / FRAME.h) * 100}%` }}
         >
-          <Hit style={pct(hits.away)} label={`${name('away')} ${b.score.away} 分，點一下加 1 分，長按減 1 分`} onTap={() => score('away', 1)} onHold={() => score('away', -1)} />
-          <Hit style={pct(hits.home)} label={`${name('home')} ${b.score.home} 分，點一下加 1 分，長按減 1 分`} onTap={() => score('home', 1)} onHold={() => score('home', -1)} />
-          <Hit style={pct(hits.clock)} label={running ? '暫停計時，長按重設本節時間' : '開始計時，長按重設本節時間'} onTap={tapClock} onHold={() => setB((s) => toPeriod(s, s.period))} />
-          <Hit style={pct(hits.period)} label={`第 ${periodName(b.period, b.periods)} 節，點一下換下一節`} onTap={tapPeriod} />
-          {hits.shot && <Hit style={pct(hits.shot)} label="進攻時間重跑" onTap={() => { setB((s) => resetShot(s, Date.now())); navigator.vibrate?.(15) }} />}
-          <Hit style={pct(hits.awayTO)} label={`${name('away')} 叫暫停，長按退回`} onTap={() => timeout('away', 1)} onHold={() => timeout('away', -1)} />
-          <Hit style={pct(hits.homeTO)} label={`${name('home')} 叫暫停，長按退回`} onTap={() => timeout('home', 1)} onHold={() => timeout('home', -1)} />
-          <Hit style={pct(hits.game)} label="SCOREBUG 設定" onTap={() => setSettings(true)} />
+          <BugHits {...hitProps} />
         </div>
       </div>
+      {/* phone upright: the picture is small, so a big scorebug under it to score with */}
+      {portrait && (
+        <div className="gc-panel" style={{ aspectRatio: `${size.w + PANEL_PAD * 2} / ${size.h + PANEL_PAD * 2}` }}>
+          <canvas ref={panelRef} aria-hidden />
+          <div
+            className="gc-hits"
+            style={{
+              left: `${(PANEL_PAD / (size.w + PANEL_PAD * 2)) * 100}%`,
+              top: `${(PANEL_PAD / (size.h + PANEL_PAD * 2)) * 100}%`,
+              width: `${(size.w / (size.w + PANEL_PAD * 2)) * 100}%`,
+              height: `${(size.h / (size.h + PANEL_PAD * 2)) * 100}%`,
+            }}
+          >
+            <BugHits {...hitProps} />
+          </div>
+        </div>
+      )}
       {/* the camera's own picture: in the page (some browsers send no frames otherwise) but unseen */}
       <video ref={videoRef} className="gc-src" playsInline muted autoPlay aria-hidden />
 
@@ -181,12 +276,6 @@ export function GameCam() {
         <div className="gc-msg" role="alert">
           <p>{cam.message}</p>
           <button className="btn btn-primary" onClick={cam.retry}>再試一次</button>
-        </div>
-      )}
-      {cam.status === 'on' && portrait && !live && (
-        <div className="gc-msg gc-rotate" role="status">
-          <RotateIcon />
-          <p>請把手機橫放，錄出橫向的比賽影片</p>
         </div>
       )}
 
@@ -201,22 +290,9 @@ export function GameCam() {
         <span>SCOREBUG</span>
       </button>
 
-      <div className="gc-shutter" hidden={portrait && !live}>
-        {cam.status === 'on' && cam.zooms.length > 1 && (
-          <div className="gc-zoom" role="radiogroup" aria-label="鏡頭倍率">
-            {[...cam.zooms].reverse().map((z) => (
-              <button
-                key={z}
-                role="radio"
-                aria-checked={cam.zoom === z}
-                className={cam.zoom === z ? 'on' : ''}
-                onClick={() => void cam.setZoom(z, live)}
-                aria-label={`${z} 倍`}
-              >
-                {zoomText(z, cam.zoom === z)}
-              </button>
-            ))}
-          </div>
+      <div className="gc-shutter">
+        {cam.status === 'on' && (
+          <ZoomControl tall={portrait} zoom={cam.zoom} range={cam.range} presets={cam.presets} dial={dial} onZoom={cam.zoomTo} onDial={showDial} />
         )}
         <button
           className={'gc-rec' + (live ? ' live' : '')}
@@ -241,12 +317,168 @@ export function GameCam() {
   )
 }
 
-const zoomText = (z: number, on: boolean) => {
-  const n = z === 0.5 ? '.5' : String(z)
-  return on ? `${n}x` : n
+/** 0.5 → ".5", 0.75 → ".8", 1 → "1", 1.43 → "1.4" (as the phone's camera writes them) */
+const zoomText = (z: number) => {
+  const r = Math.round(z * 10) / 10
+  return r < 1 ? `.${Math.round(r * 10)}` : String(r)
+}
+
+/* ---------- zoom: presets, dial, pinch (like the phone's camera app) ---------- */
+
+/** drag this far to double (or halve) the zoom */
+const PX_PER_STOP = 90
+const DIAL_R = 165
+/** degrees of the dial per doubling of the zoom */
+const DIAL_DEG = 34
+const DIAL_SHOWN = 56
+const DIAL_MAJOR = [0.5, 1, 2, 3, 5, 10]
+
+/**
+ * The zoom presets beside the record button. Tap one to jump there; press and drag on them to turn a
+ * dial for any zoom in between. The preset in use shows the exact zoom. Phone sideways: presets in a
+ * column, drag up = closer, the dial arcs left of the button. Upright (`tall`): presets in a row,
+ * drag left = closer, the dial arcs above the button.
+ */
+function ZoomControl({ tall, zoom, range, presets, dial, onZoom, onDial }: {
+  tall: boolean
+  zoom: number
+  range: { min: number; max: number }
+  presets: number[]
+  dial: boolean
+  onZoom: (z: number) => void
+  onDial: (keep: boolean) => void
+}) {
+  const drag = useRef<{ at: number; z: number; moved: boolean; preset: number | null } | null>(null)
+  const pos = (e: ReactPointerEvent) => (tall ? e.clientX : e.clientY)
+  // the preset the zoom is at or past
+  const active = [...presets].reverse().find((p) => zoom >= p - 0.01) ?? presets[0]
+
+  const down = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-z]')
+    drag.current = { at: pos(e), z: zoom, moved: false, preset: el ? Number(el.dataset.z) : null }
+  }
+  const move = (e: ReactPointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    if (!d.moved) {
+      if (Math.abs(d.at - pos(e)) < 8) return
+      // start turning from here, so the zoom doesn't jump by the dead zone
+      d.moved = true
+      d.at = pos(e)
+    }
+    onDial(true)
+    onZoom(d.z * 2 ** ((d.at - pos(e)) / PX_PER_STOP))
+  }
+  const up = () => {
+    const d = drag.current
+    drag.current = null
+    if (!d) return
+    if (d.moved) onDial(false)
+    else if (d.preset !== null) onZoom(d.preset)
+  }
+
+  // the dial's ticks: twelve to each doubling, longer ones (with labels) at the usual zooms
+  // the marker points at the button's side of the dial: left (180°) or, upright, up (270°)
+  const base = tall ? 270 : 180
+  const angle = (v: number) => base + (tall ? 1 : -1) * (Math.log2(v) - Math.log2(zoom)) * DIAL_DEG
+  const ticks: { v: number; major: boolean }[] = []
+  for (let k = Math.ceil(Math.log2(range.min) * 12); k <= Math.floor(Math.log2(range.max) * 12); k++) ticks.push({ v: 2 ** (k / 12), major: false })
+  for (const v of DIAL_MAJOR) if (v >= range.min - 0.001 && v <= range.max + 0.001) ticks.push({ v, major: true })
+  const c = DIAL_R + 30
+  const at = (deg: number, r: number) => {
+    const a = (deg * Math.PI) / 180
+    return { x: c + r * Math.cos(a), y: c + r * Math.sin(a) }
+  }
+  const band = (() => {
+    const [r1, r2, a1, a2] = [DIAL_R - 46, DIAL_R + 6, base - DIAL_SHOWN - 4, base + DIAL_SHOWN + 4]
+    const p = [at(a1, r2), at(a2, r2), at(a2, r1), at(a1, r1)]
+    return `M${p[0].x} ${p[0].y} A${r2} ${r2} 0 0 1 ${p[1].x} ${p[1].y} L${p[2].x} ${p[2].y} A${r1} ${r1} 0 0 0 ${p[3].x} ${p[3].y}Z`
+  })()
+
+  return (
+    <div className="gc-zoomer" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div className={'gc-zoom' + (dial ? ' away' : '')} role="radiogroup" aria-label={`鏡頭倍率，目前 ${zoomText(zoom)} 倍，按住${tall ? '左右' : '上下'}拖曳可微調`}>
+        {(tall ? presets : [...presets].reverse()).map((p) => (
+          <button
+            key={p}
+            data-z={p}
+            role="radio"
+            aria-checked={p === active}
+            className={p === active ? 'on' : ''}
+            // pointer taps are handled above; this is for the keyboard
+            onClick={(e) => e.detail === 0 && onZoom(p)}
+            aria-label={`${zoomText(p)} 倍`}
+          >
+            {p === active ? `${zoomText(zoom)}x` : zoomText(p)}
+          </button>
+        ))}
+      </div>
+      <svg className={'gc-dial' + (dial ? ' on' : '')} width={c * 2} height={c * 2} viewBox={`0 0 ${c * 2} ${c * 2}`} aria-hidden>
+        <path className="gc-dial-band" d={band} />
+        {ticks.map(({ v, major }) => {
+          const a = angle(v)
+          const off = Math.abs(a - base)
+          if (off > DIAL_SHOWN) return null
+          const o = 1 - Math.max(0, off - DIAL_SHOWN + 14) / 14
+          const p1 = at(a, DIAL_R - 4)
+          const p2 = at(a, DIAL_R - (major ? 16 : 10))
+          const t = at(a, DIAL_R - 30)
+          return (
+            <g key={(major ? 'm' : 't') + v} opacity={o}>
+              <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} className={major ? 'major' : ''} />
+              {major && <text x={t.x} y={t.y}>{zoomText(v)}</text>}
+            </g>
+          )
+        })}
+        {tall ? (
+          <>
+            <path className="gc-dial-mark" d={`M${c - 6} ${c - DIAL_R - 2} l6 10 l6 -10z`} />
+            <text className="gc-dial-value up" x={c} y={c - DIAL_R - 16}>{zoomText(zoom)}x</text>
+          </>
+        ) : (
+          <>
+            <path className="gc-dial-mark" d={`M${c - DIAL_R - 2} ${c - 6} l10 6 l-10 6z`} />
+            <text className="gc-dial-value" x={c - DIAL_R - 10} y={c}>{zoomText(zoom)}x</text>
+          </>
+        )}
+      </svg>
+    </div>
+  )
 }
 
 /* ---------- the scorebug's tap targets ---------- */
+
+/** Clear buttons over each part of a scorebug (the small one in the picture, or the big one under it). */
+function BugHits({ b, running, name, onScore, onClock, onClockHold, onPeriod, onShot, onTimeout, onSettings }: {
+  b: Bug
+  running: boolean
+  name: (s: Side) => string
+  onScore: (s: Side, d: 1 | -1) => void
+  onClock: () => void
+  onClockHold: () => void
+  onPeriod: () => void
+  onShot: () => void
+  onTimeout: (s: Side, d: 1 | -1) => void
+  onSettings: () => void
+}) {
+  const h = bugHits(b)
+  const pct = (r: { left: number; top: number; width: number; height: number }): CSSProperties => ({
+    left: `${r.left * 100}%`, top: `${r.top * 100}%`, width: `${r.width * 100}%`, height: `${r.height * 100}%`,
+  })
+  return (
+    <>
+      <Hit style={pct(h.away)} label={`${name('away')} ${b.score.away} 分，點一下加 1 分，長按減 1 分`} onTap={() => onScore('away', 1)} onHold={() => onScore('away', -1)} />
+      <Hit style={pct(h.home)} label={`${name('home')} ${b.score.home} 分，點一下加 1 分，長按減 1 分`} onTap={() => onScore('home', 1)} onHold={() => onScore('home', -1)} />
+      {h.clock && <Hit style={pct(h.clock)} label={running ? '暫停計時，長按重設本節時間' : '開始計時，長按重設本節時間'} onTap={onClock} onHold={onClockHold} />}
+      {h.period && <Hit style={pct(h.period)} label={`第 ${periodName(b.period, b.periods)} 節，點一下換下一節`} onTap={onPeriod} />}
+      {h.shot && <Hit style={pct(h.shot)} label="進攻時間重跑" onTap={onShot} />}
+      {h.awayTO && <Hit style={pct(h.awayTO)} label={`${name('away')} 叫暫停，長按退回`} onTap={() => onTimeout('away', 1)} onHold={() => onTimeout('away', -1)} />}
+      {h.homeTO && <Hit style={pct(h.homeTO)} label={`${name('home')} 叫暫停，長按退回`} onTap={() => onTimeout('home', 1)} onHold={() => onTimeout('home', -1)} />}
+      {h.game && <Hit style={pct(h.game)} label="SCOREBUG 設定" onTap={onSettings} />}
+    </>
+  )
+}
 
 function Hit({ style, label, onTap, onHold }: { style: CSSProperties; label: string; onTap: () => void; onHold?: () => void }) {
   const timer = useRef<number | undefined>(undefined)
@@ -285,6 +517,14 @@ function Hit({ style, label, onTap, onHold }: { style: CSSProperties; label: str
 }
 
 /* ---------- SCOREBUG settings ---------- */
+
+const SHOW_ITEMS: { k: keyof Show; label: string }[] = [
+  { k: 'clock', label: '比賽時間' },
+  { k: 'period', label: '節次' },
+  { k: 'shot', label: '進攻時間' },
+  { k: 'timeouts', label: '暫停次數' },
+  { k: 'game', label: '比賽名稱' },
+]
 
 const FORMATS: { n: Periods; label: string }[] = [
   { n: 1, label: '一節制' },
@@ -410,6 +650,15 @@ function BugSettings({ open, b, setB, origin, onClose, onReset }: {
     toast(`隊名最多 ${TEAM_MAX} 個字`)
     return chars.slice(0, TEAM_MAX).join('')
   }
+  const setShow = (k: keyof Show, on: boolean) =>
+    setB((s) => {
+      const t = Date.now()
+      // a hidden clock can't be seen running, so it stops; a shot clock coming back starts full
+      let next: Bug = { ...s, show: { ...s.show, [k]: on } }
+      if (k === 'clock' && !on) next = pause(next, t)
+      if ((k === 'shot' || k === 'clock') && on) next = resetShot(next, t)
+      return next
+    })
   const setTimeouts = (n: number) =>
     setB((s) => ({ ...s, timeouts: n, used: { away: Math.min(s.used.away, n), home: Math.min(s.used.home, n) } }))
   const setFormat = (n: Periods) =>
@@ -444,7 +693,7 @@ function BugSettings({ open, b, setB, origin, onClose, onReset }: {
           ))}
         </div>
 
-        <div className="gc-set-to">
+        <div className={'gc-set-to' + (b.show.timeouts ? '' : ' off')}>
           <Bars n={b.timeouts} />
           <div className="gc-set-step">
             <button onClick={() => setTimeouts(Math.max(0, b.timeouts - 1))} disabled={b.timeouts <= 0} aria-label="暫停次數減一">−</button>
@@ -454,7 +703,7 @@ function BugSettings({ open, b, setB, origin, onClose, onReset }: {
           <Bars n={b.timeouts} />
         </div>
 
-        <div className="gc-set-periods" role="radiogroup" aria-label="目前節次">
+        <div className={'gc-set-periods' + (b.show.period ? '' : ' off')} role="radiogroup" aria-label="目前節次">
           {chips.map((i) => (
             <button
               key={i}
@@ -467,7 +716,7 @@ function BugSettings({ open, b, setB, origin, onClose, onReset }: {
             </button>
           ))}
         </div>
-        <div className="gc-set-formats" role="radiogroup" aria-label="賽制">
+        <div className={'gc-set-formats' + (b.show.period ? '' : ' off')} role="radiogroup" aria-label="賽制">
           {FORMATS.map((f) => (
             <button key={f.n} role="radio" aria-checked={b.periods === f.n} className={b.periods === f.n ? 'on' : ''} onClick={() => setFormat(f.n)}>
               {f.label}
@@ -476,7 +725,7 @@ function BugSettings({ open, b, setB, origin, onClose, onReset }: {
         </div>
 
         <div className="gc-set-times">
-          <label>
+          <label className={b.show.clock ? '' : 'off'}>
             <span className="gc-set-label">單節時間</span>
             <NumBox
               value={b.minutes}
@@ -488,13 +737,13 @@ function BugSettings({ open, b, setB, origin, onClose, onReset }: {
             />
             <span className="gc-set-unit">min.</span>
           </label>
-          <label>
+          <label className={shotOn(b) ? '' : 'off'}>
             <span className="gc-set-label">進攻時間</span>
             <NumBox
               value={b.shot}
-              label="進攻時間（秒），0 表示不使用"
+              label="進攻時間（秒）"
               onCommit={(v) => {
-                if (v > 99) return toast('進攻時間請輸入 0–99 秒（0 = 不使用）')
+                if (v < 1 || v > 99) return toast('進攻時間請輸入 1–99 秒')
                 if (v !== b.shot) setB((s) => ({ ...s, shot: v, shotAnchor: clockLeft(s, Date.now()) }))
               }}
             />
@@ -502,11 +751,26 @@ function BugSettings({ open, b, setB, origin, onClose, onReset }: {
           </label>
         </div>
 
-        <p className="gc-set-help">
-          點比分 +1（長按 −1）・點時間 開始／暫停（長按 重設本節）・點節次 換下一節
-          <br />
-          點進攻時間 重跑・點暫停條 叫暫停（長按 退回）・點比賽名稱 打開這裡
-        </p>
+        <div className="gc-set-show" role="group" aria-label="SCOREBUG 顯示項目">
+          <span className="gc-set-label">顯示項目</span>
+          {SHOW_ITEMS.map(({ k, label }) => {
+            // the shot clock runs with the game clock, so it goes when the clock does
+            const blocked = k === 'shot' && !b.show.clock
+            const on = b.show[k] && !blocked
+            return (
+              <button
+                key={k}
+                aria-pressed={on}
+                className={on ? 'on' : ''}
+                disabled={blocked}
+                title={blocked ? '進攻時間需要比賽時間' : undefined}
+                onClick={() => setShow(k, !b.show[k])}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
       </section>
     </div>
   )
@@ -548,16 +812,22 @@ function NumBox({ value, label, onCommit }: { value: number; label: string; onCo
 /* ---------- camera ---------- */
 
 type ZoomCaps = { min: number; max: number }
+/** the most zoom offered (beyond what the camera does itself, it's cropping) */
+const MAX_ZOOM = 10
+/** how much wider a separate ultra-wide camera sees than the main one */
+const WIDE_LENS = 0.5
 
-function useCamera(videoRef: RefObject<HTMLVideoElement | null>) {
+function useCamera(videoRef: RefObject<HTMLVideoElement | null>, recordingRef: RefObject<boolean>) {
   const { toast } = useUI()
   const [status, setStatus] = useState<'starting' | 'on' | 'error'>('starting')
   const [message, setMessage] = useState('')
   const [zoom, setZoomState] = useState(1)
-  const [zooms, setZooms] = useState<number[]>([1, 2])
+  const [range, setRange] = useState({ min: 1, max: MAX_ZOOM })
   const stream = useRef<MediaStream | null>(null)
   const lens = useRef<{ main?: string; wide?: string; current?: string }>({})
   const hw = useRef<ZoomCaps | null>(null)
+  /** the main camera's own zoom range, kept while the ultra-wide is open */
+  const hwMain = useRef<ZoomCaps | null>(null)
   /** extra zoom done by cropping, where the camera can't zoom itself */
   const digital = useRef(1)
   /** bumped on each fresh start and on leaving, so a camera that opens late is let go */
@@ -606,9 +876,14 @@ function useCamera(videoRef: RefObject<HTMLVideoElement | null>) {
       // an ultra-wide lens (iPhone: "Back Ultra Wide Camera") gives the .5 button
       const devices = await navigator.mediaDevices.enumerateDevices().catch(() => [])
       lens.current.wide = devices.find((d) => d.kind === 'videoinput' && /ultra ?wide|超廣角/i.test(d.label))?.deviceId
-      const half = (hw.current && hw.current.min <= 0.5) || !!lens.current.wide
-      setZooms(half ? [0.5, 1, 2] : [1, 2])
+      hwMain.current = hw.current
+      const h = hw.current
+      // a camera whose own zoom goes below 1 has its ultra-wide built in (some Android phones)
+      const min = h && h.min < 1 ? Math.max(h.min, 0.5) : lens.current.wide ? 0.5 : 1
+      // cropping alone goes to 5×; a camera that zooms itself, as far as it goes (up to 10×)
+      setRange({ min, max: h ? Math.min(MAX_ZOOM, Math.max(h.max, 5)) : 5 })
       digital.current = 1
+      want.current = 1
       setZoomState(1)
       setStatus('on')
     } catch (e) {
@@ -638,36 +913,73 @@ function useCamera(videoRef: RefObject<HTMLVideoElement | null>) {
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [open, start])
 
-  const setZoom = async (z: number, recording: boolean) => {
+  /*
+   * Zoom is one number, as in the phone's camera app: 0.5 (ultra-wide) up to MAX_ZOOM. Where the
+   * camera can zoom itself (track constraint `zoom`) it does; the rest is done by cropping (`digital`).
+   * Below 1, on a phone whose ultra-wide is a separate camera, that camera is opened and cropped
+   * (it sees twice as wide as the main one). Swapping cameras blanks the picture for a moment, so it
+   * isn't done while recording: the zoom then stays within the lens in use.
+   */
+  const want = useRef(1)
+  const busy = useRef(false)
+  const warned = useRef(0)
+  const onWide = () => !!lens.current.wide && lens.current.current === lens.current.wide
+  const needsWide = (z: number) => z < 1 && !!lens.current.wide && !(hwMain.current && hwMain.current.min <= z)
+
+  const applyZoom = async (z: number) => {
     const l = lens.current
-    const toWide = z === 0.5 && !(hw.current && hw.current.min <= 0.5) && !!l.wide
-    const fromWide = !toWide && !!l.wide && l.current === l.wide
-    // swapping lenses blanks the picture for a moment, which would show in the video
-    if ((toWide || fromWide) && recording) return toast('錄影中無法切換超廣角鏡頭')
-    try {
-      if (toWide) {
-        if (l.current !== l.wide) await open(l.wide)
-        digital.current = 1
-      } else {
-        if (fromWide) await open(l.main)
-        const track = stream.current?.getVideoTracks()[0]
-        const h = hw.current
-        if (h && track) {
-          const applied = Math.min(h.max, Math.max(h.min, z))
-          await track.applyConstraints({ advanced: [{ zoom: applied } as MediaTrackConstraintSet] })
-          digital.current = Math.max(1, z / applied)
-        } else {
-          digital.current = Math.max(1, z)
-        }
-      }
-      setZoomState(z)
-    } catch (e) {
-      console.warn('[賽事錄影] 倍率', e)
-      toast('無法切換倍率')
+    const wide = recordingRef.current ? onWide() : needsWide(z)
+    if (wide && !onWide()) await open(l.wide)
+    if (!wide && onWide()) await open(l.main)
+    if (wide) {
+      digital.current = Math.max(1, z / WIDE_LENS)
+      return
+    }
+    const track = stream.current?.getVideoTracks()[0]
+    const h = hw.current
+    if (h && track) {
+      const applied = Math.min(h.max, Math.max(h.min, z))
+      await track.applyConstraints({ advanced: [{ zoom: applied } as MediaTrackConstraintSet] })
+      digital.current = Math.max(1, z / applied)
+    } else {
+      digital.current = Math.max(1, z)
     }
   }
 
-  return { status, message, zoom, zooms, digital, setZoom, retry: () => void start() }
+  /** Zoom to `z` (clamped). Fine to call on every pointer move: only the latest value is applied. */
+  const zoomTo = (z: number) => {
+    let lo = range.min
+    let hi = range.max
+    if (recordingRef.current && lens.current.wide) {
+      // stay on the lens that is recording
+      if (onWide()) hi = 1
+      else lo = Math.max(1, hwMain.current?.min ?? 1)
+      if ((z < lo - 0.01 || z > hi + 0.01) && Date.now() - warned.current > 3000) {
+        warned.current = Date.now()
+        toast('錄影中無法切換超廣角鏡頭')
+      }
+    }
+    const next = Math.round(Math.min(hi, Math.max(lo, z)) * 100) / 100
+    want.current = next
+    setZoomState(next)
+    if (busy.current) return
+    busy.current = true
+    void (async () => {
+      try {
+        for (;;) {
+          const target = want.current
+          await applyZoom(target)
+          if (want.current === target) break
+        }
+      } catch (e) {
+        console.warn('[賽事錄影] 倍率', e)
+      } finally {
+        busy.current = false
+      }
+    })()
+  }
+
+  return { status, message, zoom, range, presets: range.min < 1 ? [0.5, 1, 2] : [1, 2], digital, zoomTo, retry: () => void start() }
 }
 
 function cameraProblem(e: unknown): string {
@@ -967,11 +1279,3 @@ function useMedia(query: string): boolean {
   return on
 }
 
-const RotateIcon = () => (
-  <svg width="56" height="56" viewBox="0 0 56 56" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <rect x="17" y="6" width="22" height="38" rx="4" />
-    <path d="M8 34a20 20 0 0 0 16 16" />
-    <path d="M8 44v-10h10" />
-    <rect x="22" y="38" width="28" height="12" rx="3" opacity=".45" />
-  </svg>
-)

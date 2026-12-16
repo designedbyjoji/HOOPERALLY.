@@ -10,17 +10,21 @@
     <script>
       // A phone held sideways lays the page out at a desktop width (1180px) and shrinks it to fit,
       // so it gets exactly the computer layout instead of a squeezed in-between one.
+      // Full-screen pages that are made for lying sideways (賽事錄影) opt out with <html class="vp-native">
+      // and call window.__fitViewport(); they get the phone's own width, unzoomed.
       (function () {
         var meta = document.querySelector('meta[name="viewport"]')
         var phone = 'width=device-width, initial-scale=1.0, viewport-fit=cover'
         var wide = 'width=1180, viewport-fit=cover' // under 1200, so the nav stays an icon rail
+        var native = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover'
         function fit() {
           var short = Math.min(screen.width, screen.height)
           var sideways = Math.abs(window.orientation || 0) === 90 || (screen.orientation && screen.orientation.type.indexOf('landscape') === 0)
-          var want = short <= 500 && sideways ? wide : phone
+          var want = document.documentElement.classList.contains('vp-native') ? native : short <= 500 && sideways ? wide : phone
           if (meta.content !== want) meta.content = want
           document.documentElement.classList.toggle('sideways', want === wide)
         }
+        window.__fitViewport = fit
         fit()
         window.addEventListener('orientationchange', fit)
         if (screen.orientation) screen.orientation.addEventListener('change', fit)
