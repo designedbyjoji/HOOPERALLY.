@@ -154,18 +154,26 @@ export function TeamSplit() {
       </header>
 
       <div className="ts-body">
-        <button type="button" className="ts-roster-pill" onClick={() => setRosterOpen(true)}>
-          球局名單
-          {st.roster.length > 0 && <span className="ts-pill-count">{st.roster.length}</span>}
-        </button>
+        <div className="ts-top">
+          <button type="button" className="ts-roster-pill" onClick={() => setRosterOpen(true)}>
+            球局名單
+            {st.roster.length > 0 && <span className="ts-pill-count">{st.roster.length}</span>}
+          </button>
+          {/* phone: 隨機分隊 sits next to 球局名單; wider screens have it under the teams */}
+          <button type="button" className="ts-roster-pill ts-split-pill phone-only" onClick={split}>
+            <IconShuffle />
+            {hasTeams ? '重新分隊' : '隨機分隊'}
+          </button>
+        </div>
 
         <section className="ts-teams" aria-label="分隊結果">
           {card('a')}
+          <div className="ts-divider phone-only" aria-hidden><span>HOOPERALLY.</span></div>
           {card('b')}
           <span className="ts-vs" aria-hidden>VS</span>
         </section>
 
-        <div className="ts-actions">
+        <div className="ts-actions wide-only">
           <button type="button" className="ts-split" onClick={split}>
             <IconShuffle />
             {hasTeams ? '重新分隊' : '隨機分隊'}
@@ -291,7 +299,7 @@ function RosterSheet({ st, setSt, onClose }: { st: Saved; setSt: (f: (s: Saved) 
                 ))}
               </ul>
             ) : (
-              <p className="ts-empty">還沒有人。輸入名字（可用逗號一次加多位），或從你的球局匯入。</p>
+              <p className="ts-empty">輸入球員名字，或從你的球局匯入。</p>
             )}
 
             <button className="btn btn-primary btn-block" onClick={onClose}>完成</button>
