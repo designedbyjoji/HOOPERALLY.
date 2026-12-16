@@ -3072,8 +3072,8 @@ span.gd-host-chip:hover { background-color: transparent; }
 /* when the phone tab bar comes back it can only appear once the animation is over (see above),
    so that one runs shorter and without the long settle: the bar shows the moment the page stops */
 @media (max-width: 767px) {
-  :root[data-page-nav-bar="arrive"]::view-transition-old(root) { animation-duration: .14s; }
-  :root[data-page-nav-bar="arrive"]::view-transition-new(root) { animation-duration: .2s; animation-timing-function: cubic-bezier(.3, .7, .4, 1); }
+  :root[data-page-nav-bar="arrive"]::view-transition-old(root) { animation-duration: .1s; }
+  :root[data-page-nav-bar="arrive"]::view-transition-new(root) { animation-duration: .14s; animation-timing-function: cubic-bezier(.3, .7, .4, 1); }
 }
 
 @keyframes page-out      { to   { opacity: 0; translate: -28px 0; } }
