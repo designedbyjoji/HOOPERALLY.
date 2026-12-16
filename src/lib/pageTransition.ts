@@ -2,16 +2,19 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import type { Location } from 'react-router-dom'
-import { showsTabBar } from './tabBar'
 
 /**
- * The location the routes should render, trailing the real one so a page change can run as a
- * View Transition: the browser snapshots the old page, we swap in the new one, and CSS
- * (index.css, "page transitions") slides one into the other. Going back plays it in reverse.
+ * The location the routes should render, trailing the real one by a moment so a page change can
+ * note its direction and keep scroll right before the new page is drawn.
  *
- * Also owns scroll on page changes: a new page opens at the top, going back returns to where
- * that page was left. Changes that stay on the same page (search params) swap instantly.
- * Browsers without View Transitions, and reduced motion, get the same swap without the animation.
+ * The animation itself is plain CSS on the page alone (index.css, "page transitions"): each page
+ * slides in as it mounts, from the right going forward, from the left going back
+ * (<html data-page-nav="forward|back">). The menu is never part of it, so the phone tab bar stays
+ * the real, live glass element the whole time. (A whole-screen View Transition was tried first:
+ * Safari draws no backdrop blur in its snapshots, and re-showing the bar flashed a square.)
+ *
+ * Scroll: a new page opens at the top, going back returns to where that page was left.
+ * Changes that stay on the same page (search params) swap without any of this.
  */
 export function useTransitionLocation(): Location {
   const location = useLocation()
@@ -31,35 +34,10 @@ export function useTransitionLocation(): Location {
     }
 
     const back = navType === 'POP'
-    const update = () => {
-      scrolls.current.set(prev.key, window.scrollY)
-      flushSync(() => setShown(location))
-      window.scrollTo({ top: back ? (scrolls.current.get(location.key) ?? 0) : 0, behavior: 'instant' })
-    }
-
-    const animate = typeof document.startViewTransition === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (!animate) {
-      update()
-      return
-    }
-    const root = document.documentElement
-    root.dataset.pageNav = back ? 'back' : 'forward'
-    // The phone tab bar (see index.css): 'keep' holds it still when both pages have it; 'arrive'
-    // leaves it out of the animation when it comes back, and it simply appears once the page has
-    // landed (Safari draws no glass blur inside a transition, and fading glass in draws a blurred
-    // square). Leaving, it goes with its page.
-    const barBefore = showsTabBar(prev.pathname)
-    const barAfter = showsTabBar(location.pathname)
-    const bar = barBefore && barAfter ? 'keep' : barAfter ? 'arrive' : ''
-    if (bar) root.dataset.pageNavBar = bar
-    else delete root.dataset.pageNavBar
-    const vt = document.startViewTransition(update)
-    vt.finished.finally(() => {
-      // a newer transition may have taken over; leave its direction in place
-      if (shownRef.current !== location) return
-      delete root.dataset.pageNav
-      delete root.dataset.pageNavBar
-    })
+    scrolls.current.set(prev.key, window.scrollY)
+    document.documentElement.dataset.pageNav = back ? 'back' : 'forward'
+    flushSync(() => setShown(location))
+    window.scrollTo({ top: back ? (scrolls.current.get(location.key) ?? 0) : 0, behavior: 'instant' })
   }, [location, navType])
 
   return shown

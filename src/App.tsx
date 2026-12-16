@@ -55,7 +55,10 @@ function Shell() {
     <div className="shell">
       <AppNav hideOnPhone={!isTab} />
       <main className={'shell-main' + (isTab ? ' has-tabbar' : '')}>
-        <Outlet />
+        {/* keyed by page so each page plays its slide-in (index.css, "page transitions") */}
+        <div key={pathname} className="page-enter">
+          <Outlet />
+        </div>
       </main>
     </div>
   )

@@ -198,7 +198,11 @@ body { background: var(--bg); }
 }
 .nav-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .nav-item .avatar { box-shadow: 0 2px 6px #0007; }
-@media (max-width: 767px) { .app-nav.phone-hidden { display: none; } }
+/* pages without the tab bar slide it down out of sight rather than removing it: on iPhone, glass
+   that is re-shown is first drawn as a blurred square before its rounded corners apply */
+.app-nav { transition: translate .32s cubic-bezier(.2, .8, .2, 1); }
+@media (max-width: 767px) { .app-nav.phone-hidden { translate: 0 calc(100% + 60px); pointer-events: none; } }
+@media (prefers-reduced-motion: reduce) { .app-nav { transition: none; } }
 
 /* tablet: glass icon rail */
 @media (min-width: 768px) {
@@ -3044,50 +3048,21 @@ span.gd-host-chip:hover { background-color: transparent; }
 .history-meta svg { flex: none; width: 13px; height: 13px; }
 .history-int { padding: 1px 6px; font-size: 11.5px; font-weight: 700; }
 
-/* ---------- page transitions (View Transitions, started from lib/pageTransition.ts) ---------- */
-/* The page slides and fades into the next one; going back runs it the other way.
-   The menu is captured on its own so it holds still: always on tablet / desktop, and on phones
-   when both pages have the tab bar (data-page-nav-bar="keep").
-   Phone tab bar leaving: it goes with its page (a separate snapshot of it loses the glass blur
-   and leaves a tinted ghost behind).
-   Phone tab bar coming back ("arrive"): it is taken out (display: none) until the page has landed,
-   then simply appears. Safari draws no backdrop blur inside a transition, and glass that is only
-   made transparent (opacity) still shows as a blurred square, so it must be removed outright.
-   (AppNav re-places its pill when the bar shows again: its ResizeObserver sees the size change.) */
+/* ---------- page transitions (direction set from lib/pageTransition.ts) ---------- */
+/* Each page slides and fades in as it mounts: from the right going forward, from the left going
+   back. Only the page moves; the menu stays a live element throughout.
+   Opacity and relative `left` (not transform) so fixed bars inside a page, like the 儲存 button,
+   keep sitting on the screen while it plays; fill `backwards` so nothing lingers afterwards. */
 
-:root[data-page-nav-bar="keep"] .app-nav { view-transition-name: app-nav; }
-@media (min-width: 768px) { .app-nav { view-transition-name: app-nav; } }
-@media (max-width: 767px) {
-  :root[data-page-nav-bar="arrive"] .app-nav { display: none; }
-}
-
-::view-transition { background: var(--bg); }
-
-::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
-::view-transition-old(root) { animation: page-out .2s cubic-bezier(.4, 0, 1, 1) both; }
-::view-transition-new(root) { animation: page-in .34s cubic-bezier(.2, .8, .2, 1) both; }
-:root[data-page-nav="back"]::view-transition-old(root) { animation-name: page-out-back; }
-:root[data-page-nav="back"]::view-transition-new(root) { animation-name: page-in-back; }
-
-/* when the phone tab bar comes back it can only appear once the animation is over (see above),
-   so that one runs shorter and without the long settle: the bar shows the moment the page stops */
-@media (max-width: 767px) {
-  :root[data-page-nav-bar="arrive"]::view-transition-old(root) { animation-duration: .1s; }
-  :root[data-page-nav-bar="arrive"]::view-transition-new(root) { animation-duration: .14s; animation-timing-function: cubic-bezier(.3, .7, .4, 1); }
-}
-
-@keyframes page-out      { to   { opacity: 0; translate: -28px 0; } }
-@keyframes page-in       { from { opacity: 0; translate: 36px 0; } }
-@keyframes page-out-back { to   { opacity: 0; translate: 28px 0; } }
-@keyframes page-in-back  { from { opacity: 0; translate: -36px 0; } }
-
-/* the held menu just shows its new state (the active pill glides live) */
-::view-transition-group(app-nav) { animation: none; }
-::view-transition-old(app-nav) { display: none; }
-::view-transition-new(app-nav) { animation: none; }
+.page-enter { position: relative; }
+.shell-main { overflow-x: clip; } /* the 32px offset must not add a sideways scroll */
+:root[data-page-nav] .page-enter { animation: page-in .3s cubic-bezier(.2, .8, .2, 1) backwards; }
+:root[data-page-nav="back"] .page-enter { animation-name: page-in-back; }
+@keyframes page-in      { from { opacity: 0; left: 32px; } }
+@keyframes page-in-back { from { opacity: 0; left: -32px; } }
 
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+  :root[data-page-nav] .page-enter { animation: none; }
 }
 
 /* ---------- 賽事錄影 (GameCam) ----------
