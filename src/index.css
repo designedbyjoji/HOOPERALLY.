@@ -3050,17 +3050,16 @@ span.gd-host-chip:hover { background-color: transparent; }
    when both pages have the tab bar (data-page-nav-bar="keep").
    Phone tab bar leaving: it goes with its page (a separate snapshot of it loses the glass blur
    and leaves a tinted ghost behind).
-   Phone tab bar coming back ("arrive"): it sits the animation out, then rises in for real once the
-   page has landed ("arrived"), since Safari draws no backdrop blur inside a transition. */
+   Phone tab bar coming back ("arrive"): it sits the animation out and simply appears once the page
+   has landed. Safari draws no backdrop blur inside a transition, and fading the glass in after it
+   draws a blurred square, so it is not animated at all. */
 
 :root[data-page-nav-bar="keep"] .app-nav { view-transition-name: app-nav; }
 @media (min-width: 768px) { .app-nav { view-transition-name: app-nav; } }
 @media (max-width: 767px) {
   :root[data-page-nav-bar="arrive"] .app-nav { view-transition-name: app-nav; opacity: 0; }
   :root[data-page-nav-bar="arrive"]::view-transition-new(app-nav) { display: none; }
-  :root[data-page-nav-bar="arrived"] .app-nav { animation: nav-arrive .32s cubic-bezier(.2, .8, .2, 1) both; }
 }
-@keyframes nav-arrive { from { opacity: 0; translate: 0 14px; } }
 
 ::view-transition { background: var(--bg); }
 
@@ -3082,7 +3081,6 @@ span.gd-host-chip:hover { background-color: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
-  :root[data-page-nav-bar="arrived"] .app-nav { animation: none; }
 }
 
 /* ---------- 賽事錄影 (GameCam) ----------

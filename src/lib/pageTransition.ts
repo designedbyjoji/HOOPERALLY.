@@ -45,8 +45,9 @@ export function useTransitionLocation(): Location {
     const root = document.documentElement
     root.dataset.pageNav = back ? 'back' : 'forward'
     // The phone tab bar (see index.css): 'keep' holds it still when both pages have it; 'arrive'
-    // leaves it out of the animation when it comes back, and it rises in once the page has landed,
-    // because Safari draws no glass blur inside a transition. Leaving, it goes with its page.
+    // leaves it out of the animation when it comes back, and it simply appears once the page has
+    // landed (Safari draws no glass blur inside a transition, and fading glass in draws a blurred
+    // square). Leaving, it goes with its page.
     const barBefore = showsTabBar(prev.pathname)
     const barAfter = showsTabBar(location.pathname)
     const bar = barBefore && barAfter ? 'keep' : barAfter ? 'arrive' : ''
@@ -57,8 +58,7 @@ export function useTransitionLocation(): Location {
       // a newer transition may have taken over; leave its direction in place
       if (shownRef.current !== location) return
       delete root.dataset.pageNav
-      if (bar === 'arrive') root.dataset.pageNavBar = 'arrived'
-      else delete root.dataset.pageNavBar
+      delete root.dataset.pageNavBar
     })
   }, [location, navType])
 
