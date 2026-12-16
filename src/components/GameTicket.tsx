@@ -39,11 +39,11 @@ export function GameTicket({
       </div>
       {side && <div className="ticket-side">{side}</div>}
       <div className="ticket-foot">
-        <span>
+        <span className="ticket-when">
           {formatDotDate(game.date)}&emsp;{game.startTime} ~ {game.endTime}
         </span>
         <span className="ticket-place">
-          <IconPinSolid width={12} height={17} /> {court.name}
+          <IconPinSolid width={12} height={17} /> <span className="ticket-place-name">{court.name}</span>
         </span>
       </div>
     </article>
