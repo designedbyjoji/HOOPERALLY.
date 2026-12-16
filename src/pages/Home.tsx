@@ -30,7 +30,7 @@ export function Home() {
   const next = upcomingOf(db, me.id)[0]
   const unread = useUnreadCount(db, me.id)
   const { toast } = useUI()
-  // the four new tools have no page yet
+  // the other new tools have no page yet
   const soon = () => toast('即將推出，敬請期待')
   // The user's own 球局歌單 (default first, from the server's order); the built-in examples until they add one.
   // Home shows only the default 球局歌單; the rest live on /me/playlists.
@@ -60,7 +60,7 @@ export function Home() {
         <QuickAction to="/me/records" label="我的戰績" icon={<IconRecord width={44} height={34} />} />
         <QuickAction label="計分版" icon={<FigmaScoreboard width={34} height={29} />} to="/scoreboard" />
         <QuickAction label="戰術版" icon={<FigmaTactics width={32} height={32} />} to="/clipboard" />
-        <QuickAction label="賽事錄影" icon={<IconVideoCam width={40} height={31} />} onClick={soon} />
+        <QuickAction label="賽事錄影" icon={<IconVideoCam width={40} height={31} />} to="/gamecam" />
         <QuickAction label="分隊器" icon={<IconTeamSplit width={36} height={33} />} onClick={soon} />
         <QuickAction label="球員卡生成器" icon={<IconPlayerCard width={27} height={37} />} onClick={soon} />
         <QuickAction label="數據記錄" icon={<IconStats width={32} height={32} />} onClick={soon} />

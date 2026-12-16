@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLightChrome, useUI } from '../components/ui'
 import { IconBack } from '../components/Icons'
+import { buzz, formatClock, tenths, useWakeLock } from '../lib/gameClock'
 
 /**
  * 計分版 (SCOREBOARD): tap a team's half to add a point (hold to take one back).
@@ -53,18 +54,6 @@ function load(): Saved {
   } catch {
     return DEFAULT
   }
-}
-
-const pad = (n: number) => String(n).padStart(2, '0')
-/** Under 10 s: tenths, "9.4" (rounded down, so it never shows 10.0); otherwise whole seconds, rounded up. */
-function tenths(ms: number): string | null {
-  return ms < 10_000 ? (Math.floor(ms / 100) / 10).toFixed(1) : null
-}
-function formatClock(ms: number): string {
-  const t = tenths(ms)
-  if (t) return t
-  const s = Math.ceil(ms / 1000)
-  return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`
 }
 
 /** "15" → 15:00, "1230" → 12:30, "12:30" → 12:30, "90" → 90:00. Null if it isn't a time. */
@@ -527,49 +516,6 @@ function ClockInput({ initial, onDone }: { initial: string; onDone: (v: string) 
       aria-label="輸入時間（分鐘，或 分:秒）"
     />
   )
-}
-
-/** Keeps the screen on while the clock runs, where the browser allows it. */
-function useWakeLock(on: boolean) {
-  useEffect(() => {
-    if (!on || !('wakeLock' in navigator)) return
-    let lock: WakeLockSentinel | null = null
-    let cancelled = false
-    const take = () =>
-      navigator.wakeLock.request('screen').then((l) => {
-        if (cancelled) void l.release()
-        else lock = l
-      }).catch(() => {})
-    void take()
-    const onVis = () => document.visibilityState === 'visible' && void take()
-    document.addEventListener('visibilitychange', onVis)
-    return () => {
-      cancelled = true
-      document.removeEventListener('visibilitychange', onVis)
-      void lock?.release()
-    }
-  }, [on])
-}
-
-/** Time's up: vibrate and a short double beep. */
-function buzz() {
-  navigator.vibrate?.([300, 120, 300])
-  try {
-    const ctx = new AudioContext()
-    for (const at of [0, 0.35]) {
-      const o = ctx.createOscillator()
-      const g = ctx.createGain()
-      o.frequency.value = 880
-      g.gain.setValueAtTime(0.25, ctx.currentTime + at)
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + at + 0.28)
-      o.connect(g).connect(ctx.destination)
-      o.start(ctx.currentTime + at)
-      o.stop(ctx.currentTime + at + 0.3)
-    }
-    setTimeout(() => void ctx.close(), 1000)
-  } catch {
-    /* no audio: the vibration and the red 00:00 still show it */
-  }
 }
 
 const PlayIcon = () => (

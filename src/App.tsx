@@ -17,6 +17,7 @@ import { Records } from './pages/Records'
 import { Chat, ChatList } from './pages/Chat'
 import { Scoreboard } from './pages/Scoreboard'
 import { Clipboard } from './pages/Clipboard'
+import { GameCam } from './pages/GameCam'
 import { Playlists } from './pages/Playlists'
 import { FavoriteCourts } from './pages/FavoriteCourts'
 import { ShoeCabinet } from './pages/ShoeCabinet'
@@ -115,6 +116,8 @@ function AppRoutes() {
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route element={<RequireAuth />}>
         <Route path="/welcome" element={<Welcome />} />
+        {/* full screen camera: no nav */}
+        <Route path="/gamecam" element={<GameCam />} />
         <Route element={<Shell />}>
           <Route path="/" element={<Home />} />
           <Route path="/explore" element={<Explore />} />

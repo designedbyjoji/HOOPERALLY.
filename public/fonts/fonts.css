@@ -339,7 +339,6 @@
 @font-face { font-family: 'Chiron Hei HK'; font-style: normal; font-weight: 900; font-display: swap; src: url('/fonts/chiron/900-23.woff2') format('woff2'); unicode-range: U+965B-99D0; }
 @font-face { font-family: 'Chiron Hei HK'; font-style: normal; font-weight: 900; font-display: swap; src: url('/fonts/chiron/900-24.woff2') format('woff2'); unicode-range: U+99D1-9F9C; }
 @font-face { font-family: 'Chiron Hei HK'; font-style: normal; font-weight: 900; font-display: swap; src: url('/fonts/chiron/900-00.woff2') format('woff2'); unicode-range: U+20-FF5E; }
-@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-00.woff2') format('woff2'); unicode-range: U+20-2122; }
 @font-face { font-family: 'Shuei Mincho'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/mincho/100-82.woff2') format('woff2'); unicode-range: U+0-6765; }
 @font-face { font-family: 'Shuei Mincho'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/mincho/100-83.woff2') format('woff2'); unicode-range: U+6766-2F920; }
 @font-face { font-family: 'Shuei Mincho'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/mincho/100-76.woff2') format('woff2'); unicode-range: U+4E07-61C3; }
@@ -424,3 +423,94 @@
 @font-face { font-family: 'Shuei Mincho'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/mincho/100-74.woff2') format('woff2'); unicode-range: U+9B4E-9E1E; }
 @font-face { font-family: 'Shuei Mincho'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/mincho/100-75.woff2') format('woff2'); unicode-range: U+9E75-9F9C; }
 @font-face { font-family: 'Shuei Mincho'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/mincho/100-00.woff2') format('woff2'); unicode-range: U+20-FF5E; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-89.woff2') format('woff2'); unicode-range: U+D-723C; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-90.woff2') format('woff2'); unicode-range: U+7240-2A190; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-81.woff2') format('woff2'); unicode-range: U+4E07-5CA3; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-82.woff2') format('woff2'); unicode-range: U+5CA6-678C; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-83.woff2') format('woff2'); unicode-range: U+6798-6F82; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-84.woff2') format('woff2'); unicode-range: U+6F8C-7AD1; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-85.woff2') format('woff2'); unicode-range: U+7AE6-83D6; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-86.woff2') format('woff2'); unicode-range: U+83D8-8DD6; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-87.woff2') format('woff2'); unicode-range: U+8DD7-9874; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-88.woff2') format('woff2'); unicode-range: U+98C6-9FA2; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-01.woff2') format('woff2'); unicode-range: U+4E00-4EAD; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-02.woff2') format('woff2'); unicode-range: U+4EAE-4F5D; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-03.woff2') format('woff2'); unicode-range: U+4F5E-501F; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-04.woff2') format('woff2'); unicode-range: U+5021-5132; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-05.woff2') format('woff2'); unicode-range: U+5137-51E0; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-06.woff2') format('woff2'); unicode-range: U+51E1-52A9; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-07.woff2') format('woff2'); unicode-range: U+52AA-5354; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-08.woff2') format('woff2'); unicode-range: U+5357-540B; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-09.woff2') format('woff2'); unicode-range: U+540C-54C2; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-10.woff2') format('woff2'); unicode-range: U+54C4-55DC; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-11.woff2') format('woff2'); unicode-range: U+55DF-570D; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-12.woff2') format('woff2'); unicode-range: U+5712-5854; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-13.woff2') format('woff2'); unicode-range: U+5857-5948; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-14.woff2') format('woff2'); unicode-range: U+5949-5A18; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-15.woff2') format('woff2'); unicode-range: U+5A1C-5B71; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-16.woff2') format('woff2'); unicode-range: U+5B73-5BFA; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-17.woff2') format('woff2'); unicode-range: U+5C01-5CF4; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-18.woff2') format('woff2'); unicode-range: U+5CF6-5E2D; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-19.woff2') format('woff2'); unicode-range: U+5E33-5EF6; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-20.woff2') format('woff2'); unicode-range: U+5EF7-5F9C; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-21.woff2') format('woff2'); unicode-range: U+5F9E-606C; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-22.woff2') format('woff2'); unicode-range: U+606D-6144; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-23.woff2') format('woff2'); unicode-range: U+6147-620E; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-24.woff2') format('woff2'); unicode-range: U+6210-62C9; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-25.woff2') format('woff2'); unicode-range: U+62CC-63A0; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-26.woff2') format('woff2'); unicode-range: U+63A1-64B2; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-27.woff2') format('woff2'); unicode-range: U+64BB-6574; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-28.woff2') format('woff2'); unicode-range: U+6575-6631; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-29.woff2') format('woff2'); unicode-range: U+6641-6708; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-30.woff2') format('woff2'); unicode-range: U+6709-67CF; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-31.woff2') format('woff2'); unicode-range: U+67D0-68D5; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-32.woff2') format('woff2'); unicode-range: U+68D7-6A35; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-33.woff2') format('woff2'); unicode-range: U+6A38-6B67; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-34.woff2') format('woff2'); unicode-range: U+6B6A-6C68; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-35.woff2') format('woff2'); unicode-range: U+6C6A-6D25; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-36.woff2') format('woff2'); unicode-range: U+6D29-6DEB; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-37.woff2') format('woff2'); unicode-range: U+6DEC-6ED3; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-38.woff2') format('woff2'); unicode-range: U+6ED4-6FC2; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-39.woff2') format('woff2'); unicode-range: U+6FC3-70E4; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-40.woff2') format('woff2'); unicode-range: U+70F9-721B; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-41.woff2') format('woff2'); unicode-range: U+7228-7334; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-42.woff2') format('woff2'); unicode-range: U+7336-745B; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-43.woff2') format('woff2'); unicode-range: U+745C-7559; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-44.woff2') format('woff2'); unicode-range: U+755A-7624; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-45.woff2') format('woff2'); unicode-range: U+7626-76F8; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-46.woff2') format('woff2'); unicode-range: U+76FC-782D; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-47.woff2') format('woff2'); unicode-range: U+7832-796D; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-48.woff2') format('woff2'); unicode-range: U+797A-7A79; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-49.woff2') format('woff2'); unicode-range: U+7A7A-7B8B; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-50.woff2') format('woff2'); unicode-range: U+7B8F-7CCA; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-51.woff2') format('woff2'); unicode-range: U+7CD5-7D93; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-52.woff2') format('woff2'); unicode-range: U+7D9C-7E6A; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-53.woff2') format('woff2'); unicode-range: U+7E6B-7FF3; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-54.woff2') format('woff2'); unicode-range: U+7FF9-80B1; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-55.woff2') format('woff2'); unicode-range: U+80B2-81A0; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-56.woff2') format('woff2'); unicode-range: U+81A8-828B; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-57.woff2') format('woff2'); unicode-range: U+828D-8386; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-58.woff2') format('woff2'); unicode-range: U+8389-84B2; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-59.woff2') format('woff2'); unicode-range: U+84B8-85F7; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-60.woff2') format('woff2'); unicode-range: U+85F9-8734; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-61.woff2') format('woff2'); unicode-range: U+8737-8877; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-62.woff2') format('woff2'); unicode-range: U+887D-89A6; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-63.woff2') format('woff2'); unicode-range: U+89AA-8A7C; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-64.woff2') format('woff2'); unicode-range: U+8A85-8B41; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-65.woff2') format('woff2'); unicode-range: U+8B46-8CB3; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-66.woff2') format('woff2'); unicode-range: U+8CB4-8DBE; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-67.woff2') format('woff2'); unicode-range: U+8DCB-8EFE; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-68.woff2') format('woff2'); unicode-range: U+8F03-8FF8; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-69.woff2') format('woff2'); unicode-range: U+8FFA-907D; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-70.woff2') format('woff2'); unicode-range: U+907F-91AB; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-71.woff2') format('woff2'); unicode-range: U+91AC-92FC; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-72.woff2') format('woff2'); unicode-range: U+9304-947D; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-73.woff2') format('woff2'); unicode-range: U+947E-9676; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-74.woff2') format('woff2'); unicode-range: U+9677-9711; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-75.woff2') format('woff2'); unicode-range: U+9713-9812; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-76.woff2') format('woff2'); unicode-range: U+9813-9945; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-77.woff2') format('woff2'); unicode-range: U+9949-9AEF; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-78.woff2') format('woff2'); unicode-range: U+9AFB-9D3F; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-79.woff2') format('woff2'); unicode-range: U+9D51-9F3B; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-80.woff2') format('woff2'); unicode-range: U+9F3E-9F9C; }
+@font-face { font-family: 'Dela Gothic One'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/dela/100-00.woff2') format('woff2'); unicode-range: U+20-FF5E; }

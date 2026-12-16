@@ -3074,3 +3074,137 @@ span.gd-host-chip:hover { background-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* ---------- 賽事錄影 (GameCam) ----------
+   The canvas is the video: 16 : 9, as big as fits. Buttons over it are not recorded. */
+.gc-page {
+  position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
+  background: #000; color: #fff; overflow: hidden;
+  -webkit-user-select: none; user-select: none; touch-action: manipulation;
+  --gc-t: max(14px, env(safe-area-inset-top)); --gc-b: max(14px, env(safe-area-inset-bottom));
+  --gc-l: max(16px, env(safe-area-inset-left)); --gc-r: max(18px, env(safe-area-inset-right));
+}
+.gc-stage { position: relative; width: min(100vw, 100dvh * 16 / 9); aspect-ratio: 16 / 9; }
+.gc-canvas { display: block; width: 100%; height: 100%; }
+.gc-src { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
+.gc-hits { position: absolute; }
+.gc-hit { position: absolute; border-radius: 6px; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+.gc-hit:active { background: rgb(0 0 0 / .08); }
+.gc-hit:focus-visible { outline: 2px solid #ffd60a; outline-offset: -2px; }
+
+.gc-back {
+  position: absolute; top: var(--gc-t); left: var(--gc-l); z-index: 2;
+  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
+  background: rgb(0 0 0 / .55); color: #fff; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.gc-bug-btn {
+  position: absolute; left: var(--gc-l); bottom: var(--gc-b); z-index: 2;
+  display: flex; align-items: center; gap: 10px; padding: 13px 20px 13px 14px; border-radius: 12px;
+  background: #161616; color: #fff; box-shadow: 0 6px 18px rgb(0 0 0 / .45);
+  font-family: var(--font-display); font-size: 14px; letter-spacing: .14em;
+}
+.gc-shutter { position: absolute; right: var(--gc-r); top: 50%; translate: 0 -50%; z-index: 2; display: flex; align-items: center; gap: 12px; }
+.gc-shutter[hidden] { display: none; }
+.gc-zoom { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.gc-zoom button {
+  display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%;
+  font: 700 13px/1 var(--font-num); color: #ffcc33; text-shadow: 0 1px 3px rgb(0 0 0 / .6);
+}
+.gc-zoom button.on { background: rgb(0 0 0 / .62); color: #ffcc33; text-shadow: none; }
+.gc-rec {
+  display: grid; place-items: center; width: 74px; height: 74px; border-radius: 50%;
+  border: 3px solid rgb(255 255 255 / .85); background: rgb(0 0 0 / .22);
+}
+.gc-rec:disabled { opacity: .5; }
+.gc-rec-dot { width: 56px; height: 56px; border-radius: 50%; background: #e0523e; transition: width .18s, height .18s, border-radius .18s; }
+.gc-rec.live .gc-rec-dot { width: 32px; height: 32px; border-radius: 7px; }
+.gc-rec-time {
+  position: absolute; top: var(--gc-t); left: 50%; translate: -50% 0; z-index: 2;
+  display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+  background: #e0523e; font: 700 15px/1.2 var(--font-num); font-variant-numeric: tabular-nums;
+}
+.gc-rec-time i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: gc-blink 1s steps(2) infinite; }
+@keyframes gc-blink { 50% { opacity: 0; } }
+.gc-msg {
+  position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 16px;
+  padding: 24px 32px; background: rgb(0 0 0 / .72); text-align: center;
+}
+.gc-msg p { margin: 0; max-width: 420px; white-space: pre-line; font-size: 15px; line-height: 1.7; }
+.gc-rotate { pointer-events: none; }
+/* toasts sit up top here: the scorebug is at the bottom */
+html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 58px); }
+
+/* the SCOREBUG card, drawn at 720 × ~640 design units (min font sizes take up the rest) and shrunk to fit a phone lying sideways */
+.gc-set-backdrop {
+  position: fixed; inset: 0; z-index: 45; display: grid; place-items: center;
+  --u: min(1px, (100dvh - 24px) / 720, (100vw - 24px) / 720);
+}
+.gc-set {
+  position: relative; /* above the dimming */
+  width: calc(720 * var(--u)); max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain;
+  padding: calc(32 * var(--u)) calc(44 * var(--u)) calc(28 * var(--u));
+  border-radius: calc(30 * var(--u)); background: #161616; color: #fff;
+  display: flex; flex-direction: column; align-items: center;
+  /* no shadow: the open / close morph clips the card, which would cut a shadow off mid-way */
+  will-change: transform, clip-path;
+}
+.gc-set-head { align-self: stretch; display: flex; align-items: center; justify-content: space-between; }
+.gc-set-back { display: flex; align-items: center; gap: calc(16 * var(--u)); margin-left: calc(-6 * var(--u)); color: #fff; }
+.gc-set-back svg { width: calc(34 * var(--u)); height: calc(34 * var(--u)); stroke-width: 2.6; }
+.gc-set-back span { font-family: var(--font-display); font-size: calc(22 * var(--u)); letter-spacing: .14em; }
+.gc-set-reset { padding: calc(8 * var(--u)) 0; font-size: max(13px, calc(15 * var(--u))); font-weight: 700; letter-spacing: .08em; color: rgb(255 255 255 / .45); }
+.gc-set-reset:hover { color: #fff; }
+.gc-set input { background: none; border: 0; color: #fff; outline: 0; font-family: var(--font-display); text-align: center; text-transform: uppercase; }
+.gc-set input::placeholder { color: #fff; opacity: 1; }
+.gc-set input:focus::placeholder { opacity: .3; }
+.gc-set-game {
+  width: calc(500 * var(--u)); margin-top: calc(26 * var(--u)); padding: 0 0 calc(10 * var(--u));
+  font-size: max(16px, calc(36 * var(--u))); letter-spacing: .1em;
+  border-bottom: calc(3 * var(--u)) solid #fff !important;
+}
+.gc-set-teams { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: calc(40 * var(--u)); margin-top: calc(40 * var(--u)); }
+.gc-set-team { display: flex; flex-direction: column; align-items: center; gap: calc(14 * var(--u)); }
+.gc-set-team input { width: 100%; font-size: max(16px, calc(27 * var(--u))); letter-spacing: .08em; }
+.gc-set-team span { font-family: var(--font-display); font-size: calc(18 * var(--u)); letter-spacing: .14em; }
+.gc-set-team .away { color: #3d82dc; }
+.gc-set-team .home { color: #c8423f; }
+.gc-set-to { align-self: stretch; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: calc(40 * var(--u)); }
+.gc-set-bars { justify-self: center; display: flex; justify-content: center; gap: calc(12 * var(--u)); width: calc(125 * var(--u)); }
+/* one fixed-length track, split into as many bars as there are timeouts */
+.gc-set-bars i { flex: 1; height: calc(7 * var(--u)); border-radius: 99px; background: #fff; }
+.gc-set-bars span { font-size: calc(14 * var(--u)); color: rgb(255 255 255 / .4); }
+.gc-set-step { display: flex; align-items: center; white-space: nowrap; margin: 0 calc(16 * var(--u)); gap: calc(12 * var(--u)); font-size: max(13px, calc(16 * var(--u))); font-weight: 700; letter-spacing: .04em; }
+.gc-set-step button {
+  display: grid; place-items: center; width: calc(30 * var(--u)); height: calc(30 * var(--u)); border-radius: 50%;
+  font: 900 calc(16 * var(--u))/1 var(--font-num); color: #161616; background: #8c8c8c;
+  /* a finger-sized target round a small dot */
+  box-shadow: 0 0 0 calc(5 * var(--u)) #161616;
+}
+.gc-set-step button:disabled { opacity: .35; }
+.gc-set-periods { display: flex; gap: calc(14 * var(--u)); margin-top: calc(40 * var(--u)); }
+.gc-set-periods button {
+  min-width: calc(56 * var(--u)); padding: calc(4 * var(--u)) calc(8 * var(--u)); border-radius: calc(4 * var(--u));
+  background: #b83c3a; color: #fff; font-family: var(--font-display); font-size: calc(16 * var(--u)); letter-spacing: .04em;
+  opacity: .42; transition: opacity .15s;
+}
+.gc-set-periods button.on { opacity: 1; }
+.gc-set-formats { display: flex; gap: calc(30 * var(--u)); margin-top: calc(14 * var(--u)); }
+.gc-set-formats button { padding: calc(4 * var(--u)) 0; font-size: max(13px, calc(16 * var(--u))); font-weight: 700; letter-spacing: .04em; color: #8c8c8c; }
+.gc-set-formats button.on { color: #fff; }
+.gc-set-times { align-self: stretch; display: flex; justify-content: space-between; margin-top: calc(32 * var(--u)); }
+.gc-set-times label { display: flex; align-items: center; gap: calc(14 * var(--u)); }
+.gc-set-label { font-size: max(13px, calc(20 * var(--u))); font-weight: 700; letter-spacing: .04em; color: #8c8c8c; }
+.gc-set-unit { font-family: var(--font-num); font-size: calc(22 * var(--u)); font-weight: 700; }
+.gc-set .gc-set-num {
+  width: calc(56 * var(--u)); height: calc(64 * var(--u)); background: #fff; color: #161616;
+  font: 700 max(16px, calc(27 * var(--u))) var(--font-num);
+}
+.gc-set .gc-set-num:focus { box-shadow: 0 0 0 calc(3 * var(--u)) #3d82dc; }
+.gc-set-help { margin: calc(22 * var(--u)) 0 0; font-size: max(10px, calc(13 * var(--u))); line-height: 1.7; color: rgb(255 255 255 / .38); text-align: center; }
+
+.gc-review-backdrop { z-index: 50; align-items: center; }
+.gc-review { max-width: 520px; max-height: calc(100dvh - 24px); overflow: auto; border-radius: 22px; }
+.gc-review .cb-review-video { max-height: 46dvh; }
+
+.gc-set-backdrop[inert] { pointer-events: none; }
+.gc-set-dim { position: absolute; inset: 0; background: rgb(0 0 0 / .4); will-change: opacity; }
