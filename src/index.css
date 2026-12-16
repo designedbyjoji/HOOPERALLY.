@@ -3299,7 +3299,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 
 /* ---------- 分隊器 (SPLIT-UP) ---------- */
 
-.ts-page { --team-a: #3f89dc; --team-b: #b13f3b; min-height: 100dvh; background: #fff; color: #161616; }
+.ts-page { min-height: 100dvh; background: #fff; color: #161616; }
 .ts-head { position: sticky; top: 0; z-index: 10; }
 .ts-copy { grid-column: 3; justify-self: end; padding: 8px 4px; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: rgb(0 0 0 / .45); }
 .ts-copy:hover { color: #161616; }
@@ -3315,7 +3315,8 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   height: 40px; padding: 0 28px; margin-bottom: 34px; border-radius: 999px;
   background: #161616; color: #fff;
   font-size: 16px; font-weight: 900; letter-spacing: .14em; text-indent: .14em;
-  box-shadow: 0 6px 10px rgb(0 0 0 / .3);
+  border: 1px solid rgb(255 255 255 / .28);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .5), 0 6px 14px rgb(0 0 0 / .35), 0 2px 4px rgb(0 0 0 / .2);
 }
 .ts-roster-pill:active { transform: scale(.97); }
 .ts-pill-count { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--accent); color: #161616; font: 800 12px/22px var(--font-num); text-indent: 0; letter-spacing: 0; }
@@ -3323,8 +3324,10 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .ts-teams { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .ts-team { display: flex; flex-direction: column; min-width: 0; border-radius: 18px; overflow: hidden; background: var(--surface); color: #fff; box-shadow: 0 10px 22px rgb(0 0 0 / .25); }
 .ts-team-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 14px 24px 12px 14px; }
-.ts-a .ts-team-head { background: var(--team-a); }
-.ts-b .ts-team-head { background: var(--team-b); flex-direction: row-reverse; padding-left: 24px; padding-right: 14px; }
+.ts-team-head { background: var(--team); }
+/* two teams side by side mirror each other around the VS */
+.ts-right .ts-team-head { flex-direction: row-reverse; padding-left: 24px; padding-right: 14px; }
+.ts-teams.multi .ts-team-head { padding-inline: 14px; }
 .ts-team-head h2 { font-family: var(--font-display); font-weight: 400; font-size: 18px; letter-spacing: .08em; white-space: nowrap; }
 .ts-count { font: 800 22px/1 var(--font-num); }
 .ts-count small { font-size: 12px; font-weight: 700; font-family: var(--font-sans); opacity: .8; }
@@ -3346,8 +3349,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .ts-team-empty { display: grid; place-items: center; min-height: 220px; padding: 12px; font-size: 13px; color: rgb(255 255 255 / .45); text-align: center; }
 
 .ts-face { flex: none; display: inline-grid; place-items: center; border-radius: 50%; background: #444; color: #fff; font-weight: 800; }
-.ts-a .ts-face { background: var(--team-a); }
-.ts-b .ts-face { background: var(--team-b); }
+.ts-team .ts-face { background: var(--team); }
 
 .ts-actions { position: sticky; z-index: 5; bottom: calc(var(--safe-b) + 16px); display: flex; justify-content: center; margin-top: 24px; }
 .ts-split {
@@ -3355,7 +3357,9 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   height: 52px; padding: 0 30px; border-radius: 999px;
   background: #161616; color: #fff;
   font-size: 18px; font-weight: 900; letter-spacing: .2em; text-indent: .2em;
-  box-shadow: 0 8px 18px rgb(0 0 0 / .35);
+  /* it floats over the dark team cards: a hairline light edge and a deeper shadow keep it apart */
+  border: 1px solid rgb(255 255 255 / .28);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .5), 0 10px 24px rgb(0 0 0 / .45), 0 2px 6px rgb(0 0 0 / .3);
 }
 .ts-split:active { transform: scale(.98); }
 
@@ -3390,8 +3394,6 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .ts-chip { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 3px 4px 3px 3px; border-radius: 999px; background: var(--surface-2); border: 1.5px solid transparent; font-size: 14px; font-weight: 700; }
 .ts-chip > span:not(.ts-face):not(.avatar) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ts-chip .ts-face { background: #444; color: #fff; }
-.ts-chip.in-a { border-color: var(--team-a); }
-.ts-chip.in-b { border-color: var(--team-b); }
 .ts-chip button { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: rgb(255 255 255 / .5); }
 .ts-chip button:hover { background: rgb(255 255 255 / .1); color: #fff; }
 .ts-empty { font-size: 13.5px; line-height: 1.7; color: rgb(255 255 255 / .5); }
@@ -3406,20 +3408,38 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .ts-game-faces .avatar { margin-left: -6px; box-shadow: 0 0 0 2px var(--surface-2); }
 .ts-game-faces i { margin-left: 6px; font-style: normal; font-size: 12px; color: var(--muted); }
 
-.ts-top { display: flex; justify-content: center; gap: 48px; margin-bottom: 34px; }
+.ts-top { display: flex; justify-content: center; gap: 48px; margin-bottom: 20px; }
+
+/* 分成 − 2 + 隊 */
+.ts-count-step { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 26px; font-size: 14px; font-weight: 700; color: rgb(0 0 0 / .6); }
+.ts-count-step button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid #161616; color: #161616; font-size: 18px; font-weight: 700; line-height: 1; }
+.ts-count-step button:disabled { opacity: .25; }
+.ts-count-step b { min-width: 1.4ch; text-align: center; font: 800 22px/1 var(--font-num); color: #161616; }
+
+/* three or more teams */
+.ts-teams.multi { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.ts-teams.multi .ts-members, .ts-teams.multi .ts-team-empty { min-height: 160px; }
+
+/* 把 X 換到…: one button per team */
+.ts-move-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ts-move-team { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border-radius: 12px; background: var(--team); color: #fff; text-align: left; }
+.ts-move-team b { font-family: var(--font-display); font-weight: 400; font-size: 16px; letter-spacing: .06em; }
+.ts-move-team span { font-size: 12.5px; opacity: .85; }
+.ts-move-team:disabled { opacity: .35; cursor: default; }
 .ts-top .ts-roster-pill { margin-bottom: 0; }
 .ts-split-pill { gap: 12px; padding: 0 24px 0 20px; }
 
 @media (max-width: 767px) {
   /* phone: Team A, the HOOPERALLY. mark, then Team B; players in a four-across grid */
   .ts-body { padding-top: 30px; }
-  .ts-top { gap: clamp(16px, 12vw, 48px); margin-bottom: 30px; }
+  .ts-top { gap: clamp(16px, 12vw, 48px); margin-bottom: 18px; }
   .ts-top .ts-roster-pill { padding: 0 24px; }
   .ts-top .ts-split-pill { padding: 0 22px 0 18px; }
   .ts-teams { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .ts-vs { display: none; }
   .ts-team { border-radius: 16px; }
-  .ts-team-head, .ts-b .ts-team-head { flex-direction: row; align-items: center; padding: 16px 16px 14px 14px; }
+  .ts-teams.multi { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .ts-team-head, .ts-right .ts-team-head, .ts-teams.multi .ts-team-head { flex-direction: row; align-items: center; padding: 16px 16px 14px 14px; }
   .ts-team-head h2 { font-size: 18px; }
   .ts-members { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: center; gap: 18px 4px; min-height: 196px; padding: 22px 8px; }
   .ts-member { flex-direction: column; gap: 8px; padding: 2px 0; text-align: center; }
@@ -3429,6 +3449,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   .ts-name { flex: none; max-width: 100%; font-size: 12.5px; letter-spacing: .04em; line-height: 1.3; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .ts-swap { display: none; }
   .ts-team-empty { min-height: 196px; }
+  .ts-teams.multi .ts-members, .ts-teams.multi .ts-team-empty { min-height: 120px; }
   /* the mark's lines run out to the screen edges */
   .ts-divider { display: flex; align-items: center; gap: 18px; margin: 26px -26px; }
   .ts-divider::before, .ts-divider::after { content: ''; flex: 1; height: 4px; background: #161616; }
@@ -3443,6 +3464,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   .ts-members, .ts-team-empty { min-height: 340px; }
   .ts-members { padding: 12px 10px 14px; }
   .ts-vs { top: 14px; width: 44px; height: 44px; font-size: 15px; }
+  .ts-teams.multi .ts-members, .ts-teams.multi .ts-team-empty { min-height: 200px; }
 }
 @media (min-width: 1200px) {
   /* desktop: a size up, with the cards only as tall as leaves room for 重新分隊 on screen */
@@ -3452,7 +3474,9 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   .ts-teams { gap: 28px; }
   .ts-team { border-radius: 22px; }
   .ts-team-head { padding: 20px 34px 18px 24px; }
-  .ts-b .ts-team-head { padding-left: 34px; padding-right: 24px; }
+  .ts-right .ts-team-head { padding-left: 34px; padding-right: 24px; }
+  .ts-teams.multi .ts-team-head { padding-inline: 24px; }
+  .ts-teams.multi .ts-members, .ts-teams.multi .ts-team-empty { min-height: clamp(180px, 50dvh - 260px, 340px); }
   .ts-team-head h2 { font-size: 28px; }
   .ts-count { font-size: 27px; }
   .ts-count small { font-size: 14px; }

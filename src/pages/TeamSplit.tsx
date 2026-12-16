@@ -10,11 +10,10 @@ import type { Game } from '../types'
 
 /**
  * 分隊器 (SPLIT-UP): a 球局名單 of names — typed in, or imported from a game's 已加入 Hooper —
- * split at random into Team A and Team B. Tap a player in a team to move them to the other side.
+ * split at random into 2–8 teams (Team A, Team B, …). Tap a player to move them: with two teams straight to
+ * the other one, with more a sheet asks which team.
  * The 球局名單 pill opens the list in a sheet. Everything is kept in localStorage.
  */
-
-type Side = 'a' | 'b'
 
 interface Player {
   id: string
@@ -25,19 +24,29 @@ interface Player {
 
 interface Saved {
   roster: Player[]
-  a: string[]
-  b: string[]
+  /** how many teams to split into */
+  count: number
+  /** player ids per team; empty until the first split */
+  teams: string[][]
 }
 
 const KEY = 'hooperally.teamsplit'
-const EMPTY: Saved = { roster: [], a: [], b: [] }
-const LABEL: Record<Side, string> = { a: 'TEAM A', b: 'TEAM B' }
-const other = (s: Side): Side => (s === 'a' ? 'b' : 'a')
+const MIN_TEAMS = 2
+const MAX_TEAMS = 8
+const EMPTY: Saved = { roster: [], count: 2, teams: [] }
+/** Team A blue and Team B red as before, then six more that read apart from them */
+const TEAM_COLORS = ['#3f89dc', '#b13f3b', '#d99a1e', '#2f8f5b', '#7a4fd0', '#1f9aa6', '#e2702b', '#c94f8e']
+const teamLabel = (i: number) => `TEAM ${String.fromCharCode(65 + i)}`
 
 function load(): Saved {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null
-    if (s && Array.isArray(s.roster)) return { roster: s.roster, a: s.a ?? [], b: s.b ?? [] }
+    const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as (Partial<Saved> & { a?: string[]; b?: string[] }) | null
+    if (s && Array.isArray(s.roster)) {
+      // saved before more than two teams: { a, b }
+      const teams = Array.isArray(s.teams) ? s.teams : s.a || s.b ? [s.a ?? [], s.b ?? []] : []
+      const count = Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, s.count ?? (teams.length || 2)))
+      return { roster: s.roster, count, teams: teams.length === count ? teams : [] }
+    }
   } catch {
     /* start fresh */
   }
@@ -69,40 +78,50 @@ export function TeamSplit() {
   const { toast } = useUI()
   const [st, setSt] = useState<Saved>(load)
   const [rosterOpen, setRosterOpen] = useState(false)
+  // a player tapped when there are more than two teams: pick where they go
+  const [moving, setMoving] = useState<{ p: Player; from: number } | null>(null)
   // bumped on every split so the teams replay their deal-in animation
   const [round, setRound] = useState(0)
 
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(st)), [st])
 
   const byId = useMemo(() => new Map(st.roster.map((p) => [p.id, p])), [st.roster])
-  const team = (side: Side) => st[side].map((id) => byId.get(id)).filter((p): p is Player => !!p)
-  const hasTeams = st.a.length + st.b.length > 0
+  const hasTeams = st.teams.some((t) => t.length > 0)
+  const teams = Array.from({ length: st.count }, (_, i) => (st.teams[i] ?? []).map((id) => byId.get(id)).filter((p): p is Player => !!p))
+  const duo = st.count === 2
+
+  /** a different number of teams: the old split no longer fits, so it is cleared */
+  const setCount = (n: number) => {
+    const count = Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, n))
+    if (count !== st.count) setSt((s) => ({ ...s, count, teams: [] }))
+  }
 
   const split = () => {
-    if (st.roster.length < 2) {
-      toast('至少要有 2 位球員才能分隊')
+    if (st.roster.length < st.count) {
+      toast(`分成 ${st.count} 隊至少要有 ${st.count} 位球員`)
       setRosterOpen(true)
       return
     }
     const ids = shuffle(st.roster.map((p) => p.id))
-    // an odd player out joins a random side
-    const half = ids.length % 2 && crypto.getRandomValues(new Uint8Array(1))[0] & 1 ? Math.ceil(ids.length / 2) : Math.floor(ids.length / 2)
-    setSt((s) => ({ ...s, a: ids.slice(0, half), b: ids.slice(half) }))
+    // deal round the teams in a shuffled order, so the extra players land on random teams
+    const order = shuffle(Array.from({ length: st.count }, (_, i) => i))
+    const next: string[][] = Array.from({ length: st.count }, () => [])
+    ids.forEach((id, i) => next[order[i % st.count]].push(id))
+    setSt((s) => ({ ...s, teams: next }))
     setRound((r) => r + 1)
     navigator.vibrate?.([20, 40, 20])
   }
 
-  const move = (id: string, from: Side) => {
-    const to = other(from)
-    setSt((s) => ({ ...s, [from]: s[from].filter((x) => x !== id), [to]: [...s[to], id] }))
+  const moveTo = (id: string, from: number, to: number) => {
+    setMoving(null)
+    if (from === to) return
+    setSt((s) => ({ ...s, teams: s.teams.map((t, i) => (i === from ? t.filter((x) => x !== id) : i === to ? [...t, id] : t)) }))
     navigator.vibrate?.(12)
   }
+  const tap = (p: Player, from: number) => (duo ? moveTo(p.id, from, 1 - from) : setMoving({ p, from }))
 
   const copy = async () => {
-    const lines = (['a', 'b'] as Side[]).flatMap((side) => {
-      const t = team(side)
-      return [`${LABEL[side]}（${t.length}）`, t.map((p) => p.name).join('、'), '']
-    })
+    const lines = teams.flatMap((t, i) => [`${teamLabel(i)}（${t.length}）`, t.map((p) => p.name).join('、'), ''])
     try {
       await navigator.clipboard.writeText([...lines, '— HOOPERALLY. 分隊器'].join('\n'))
       toast('已複製分隊結果')
@@ -111,29 +130,34 @@ export function TeamSplit() {
     }
   }
 
-  const card = (side: Side) => {
-    const t = team(side)
+  const card = (i: number) => {
+    const t = teams[i]
     return (
-      <div className={'ts-team ts-' + side}>
+      <div key={i} className={'ts-team' + (duo && i === 1 ? ' ts-right' : '')} style={{ '--team': TEAM_COLORS[i] } as CSSProperties}>
         <div className="ts-team-head">
-          <h2>{LABEL[side]}</h2>
+          <h2>{teamLabel(i)}</h2>
           <span className="ts-count">{t.length}<small> 人</small></span>
         </div>
         {t.length ? (
           <ul className="ts-members" key={round}>
-            {t.map((p, i) => (
-              <li key={p.id} style={{ '--i': i } as CSSProperties}>
-                <button type="button" className="ts-member" onClick={() => move(p.id, side)} aria-label={`${p.name}，點一下換到 ${LABEL[other(side)]}`}>
+            {t.map((p, j) => (
+              <li key={p.id} style={{ '--i': j } as CSSProperties}>
+                <button
+                  type="button"
+                  className="ts-member"
+                  onClick={() => tap(p, i)}
+                  aria-label={duo ? `${p.name}，點一下換到 ${teamLabel(1 - i)}` : `${p.name}，點一下選擇要換到哪一隊`}
+                >
                   <PlayerFace p={p} size={32} />
                   <span className="ts-name">{p.name}</span>
-                  <span className="ts-swap" aria-hidden>{side === 'a' ? '→' : '←'}</span>
+                  <span className="ts-swap" aria-hidden>{duo ? (i === 0 ? '→' : '←') : '⇄'}</span>
                 </button>
               </li>
             ))}
           </ul>
         ) : (
           <p className="ts-team-empty">
-            {hasTeams ? '沒有球員' : st.roster.length < 2 ? '先在「球局名單」加入隊友' : '按「隨機分隊」'}
+            {hasTeams ? '沒有球員' : st.roster.length < st.count ? '請先在「球局名單」加入參賽球員' : '按「隨機分隊」'}
           </p>
         )}
       </div>
@@ -166,11 +190,25 @@ export function TeamSplit() {
           </button>
         </div>
 
-        <section className="ts-teams" aria-label="分隊結果">
-          {card('a')}
-          <div className="ts-divider phone-only" aria-hidden><span>HOOPERALLY.</span></div>
-          {card('b')}
-          <span className="ts-vs" aria-hidden>VS</span>
+        <div className="ts-count-step" role="group" aria-label="隊數">
+          <span>分成</span>
+          <button type="button" onClick={() => setCount(st.count - 1)} disabled={st.count <= MIN_TEAMS} aria-label="少一隊">−</button>
+          <b aria-live="polite">{st.count}</b>
+          <button type="button" onClick={() => setCount(st.count + 1)} disabled={st.count >= MAX_TEAMS} aria-label="多一隊">+</button>
+          <span>隊</span>
+        </div>
+
+        <section className={'ts-teams' + (duo ? ' duo' : ' multi')} aria-label="分隊結果">
+          {duo ? (
+            <>
+              {card(0)}
+              <div className="ts-divider phone-only" aria-hidden><span>HOOPERALLY.</span></div>
+              {card(1)}
+              <span className="ts-vs" aria-hidden>VS</span>
+            </>
+          ) : (
+            teams.map((_, i) => card(i))
+          )}
         </section>
 
         <div className="ts-actions wide-only">
@@ -182,6 +220,30 @@ export function TeamSplit() {
       </div>
 
       {rosterOpen && <RosterSheet st={st} setSt={setSt} onClose={() => setRosterOpen(false)} />}
+
+      {moving && (
+        <div className="sheet-backdrop" onClick={() => setMoving(null)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="ts-move-title" onClick={(e) => e.stopPropagation()}>
+            <h2 id="ts-move-title" className="ellipsis">把 {moving.p.name} 換到…</h2>
+            <div className="ts-move-list">
+              {teams.map((t, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className="ts-move-team"
+                  style={{ '--team': TEAM_COLORS[i] } as CSSProperties}
+                  onClick={() => moveTo(moving.p.id, moving.from, i)}
+                  disabled={i === moving.from}
+                >
+                  <b>{teamLabel(i)}</b>
+                  <span>{i === moving.from ? '目前' : `${t.length} 人`}</span>
+                </button>
+              ))}
+            </div>
+            <button className="btn btn-ghost btn-block" onClick={() => setMoving(null)}>取消</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -234,11 +296,13 @@ function RosterSheet({ st, setSt, onClose }: { st: Saved; setSt: (f: (s: Saved) 
     setName('')
   }
 
+  const teamOf = (id: string) => st.teams.findIndex((t) => t.includes(id))
+
   const remove = (id: string) =>
-    setSt((s) => ({ roster: s.roster.filter((p) => p.id !== id), a: s.a.filter((x) => x !== id), b: s.b.filter((x) => x !== id) }))
+    setSt((s) => ({ ...s, roster: s.roster.filter((p) => p.id !== id), teams: s.teams.map((t) => t.filter((x) => x !== id)) }))
 
   const clearAll = async () => {
-    if (await confirm({ title: '清空球局名單？', message: '名單和分隊結果都會清除。', confirmText: '清空', danger: true })) setSt(() => EMPTY)
+    if (await confirm({ title: '清空球局名單？', message: '名單和分隊結果都會清除。', confirmText: '清空', danger: true })) setSt((s) => ({ ...EMPTY, count: s.count }))
   }
 
   const importGame = (g: Game) => {
@@ -289,7 +353,7 @@ function RosterSheet({ st, setSt, onClose }: { st: Saved; setSt: (f: (s: Saved) 
             {st.roster.length > 0 ? (
               <ul className="ts-chips">
                 {st.roster.map((p) => (
-                  <li key={p.id} className={'ts-chip' + (st.a.includes(p.id) ? ' in-a' : st.b.includes(p.id) ? ' in-b' : '')}>
+                  <li key={p.id} className="ts-chip" style={teamOf(p.id) >= 0 ? { borderColor: TEAM_COLORS[teamOf(p.id)] } : undefined}>
                     <PlayerFace p={p} size={24} />
                     <span>{p.name}</span>
                     <button type="button" onClick={() => remove(p.id)} aria-label={`從名單移除 ${p.name}`}>
@@ -299,7 +363,7 @@ function RosterSheet({ st, setSt, onClose }: { st: Saved; setSt: (f: (s: Saved) 
                 ))}
               </ul>
             ) : (
-              <p className="ts-empty">輸入球員名字，或從你的球局匯入。</p>
+              <p className="ts-empty">請輸入球員名字，或從你的球局匯入。</p>
             )}
 
             <button className="btn btn-primary btn-block" onClick={onClose}>完成</button>
