@@ -138,7 +138,7 @@ function Conversation({ userId }: { userId: string }) {
   const nav = useNavigate()
   const { toast } = useUI()
   const [text, setText] = useState('')
-  const endRef = useRef<HTMLDivElement>(null)
+  const logRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const other = userOf(db, userId)
   const aboutGame = db.games.find((g) => g.id === params.get('game'))
@@ -171,9 +171,37 @@ function Conversation({ userId }: { userId: string }) {
   const scrolled = useRef(false)
   useEffect(() => {
     // jump to the end on opening; glide there when a message comes in
-    endRef.current?.scrollIntoView({ block: 'end', behavior: scrolled.current ? 'smooth' : 'auto' })
+    // scroll the log itself: scrollIntoView would also scroll the page, which iOS has already moved for the keyboard
+    const log = logRef.current
+    log?.scrollTo({ top: log.scrollHeight, behavior: scrolled.current ? 'smooth' : 'auto' })
     scrolled.current = true
   }, [messages.length, shownPending.length])
+
+  // Phone keyboard: iOS doesn't shrink the page for it (or for the ⌃ ⌄ ✓ bar it adds above it in a web
+  // app), it pans the page instead, which can leave the input under that bar. Size the conversation to
+  // what is actually visible and keep the page unpanned, so the input sits right above the keyboard.
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const root = document.documentElement
+    const update = () => {
+      const kb = window.innerHeight - vv.height > 120
+      root.style.setProperty('--vvh', `${Math.round(vv.height)}px`)
+      root.classList.toggle('kb-open', kb)
+      if (window.scrollY || vv.offsetTop) window.scrollTo(0, 0)
+      const log = logRef.current
+      if (kb && log) log.scrollTop = log.scrollHeight // keep the newest message in view
+    }
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+      root.style.removeProperty('--vvh')
+      root.classList.remove('kb-open')
+    }
+  }, [])
 
   const lastAt = messages.length ? messages[messages.length - 1].at : 0
   useEffect(() => {
@@ -233,7 +261,7 @@ function Conversation({ userId }: { userId: string }) {
         </Link>
       </header>
 
-      <div className="cv-log" aria-live="polite">
+      <div className="cv-log" ref={logRef} aria-live="polite">
         {aboutGame && !askedAlready && (
           <div className="cv-about">
             <span>你正在詢問這場球局</span>
@@ -281,7 +309,6 @@ function Conversation({ userId }: { userId: string }) {
             </Fragment>
           )
         })}
-        <div ref={endRef} />
       </div>
 
       <form className="cv-input glass-search" onSubmit={send}>

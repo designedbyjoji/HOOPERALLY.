@@ -1915,6 +1915,12 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 
 .cv-input { flex: none; height: 58px; margin: 6px 16px calc(14px + var(--safe-b)); padding: 0 6px 0 22px; }
 .cv-input input { font-size: 17px; letter-spacing: .06em; }
+/* phones: the conversation fills only what the keyboard leaves visible (--vvh, set in Chat.tsx) */
+@media (max-width: 1023px) {
+  .chat-main { height: var(--vvh, 100dvh); }
+  html.kb-open, html.kb-open body { overflow: hidden; }
+  html.kb-open .cv-input { margin-bottom: 8px; } /* no home-indicator gap above the keyboard */
+}
 .cv-send.glass-circle { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #fff; background-color: var(--bg); }
 .cv-send:disabled { color: rgb(255 255 255 / .45); }
 
