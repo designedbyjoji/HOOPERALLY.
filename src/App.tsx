@@ -20,6 +20,7 @@ import { Scoreboard } from './pages/Scoreboard'
 import { Clipboard } from './pages/Clipboard'
 import { GameCam } from './pages/GameCam'
 import { TeamSplit } from './pages/TeamSplit'
+import { PlayerCard } from './pages/PlayerCard'
 import { Playlists } from './pages/Playlists'
 import { FavoriteCourts } from './pages/FavoriteCourts'
 import { ShoeCabinet } from './pages/ShoeCabinet'
@@ -141,6 +142,7 @@ function AppRoutes() {
           <Route path="/scoreboard" element={<Scoreboard />} />
           <Route path="/clipboard" element={<Clipboard />} />
           <Route path="/teams" element={<TeamSplit />} />
+          <Route path="/card" element={<PlayerCard />} />
           <Route path="/chat/:userId" element={<Chat />} />
         </Route>
       </Route>
