@@ -84,7 +84,7 @@ export async function renderStory(game: Game, court: Court): Promise<Blob> {
   // The fonts are split by unicode range: ask for exactly the characters we draw.
   const all = `人數限制收取費用競技強度元/人已加入不限免費${INTENSITY_LABEL[game.intensity]}${INTENSITY_EN[game.intensity]}${game.title}${when}${court.name}0123456789`
   await Promise.all([
-    document.fonts.load(`700 30px ${SANS}`, all),
+    document.fonts.load(`700 30px ${SANS}`, all + 'hooperally.com'),
     document.fonts.load(`400 30px ${SANS}`, all),
     document.fonts.load(`700 80px ${SERIF}`, game.title),
     document.fonts.load(`400 30px ${DISPLAY}`, 'HOOPERALLY.YOUPNEXT'),
@@ -278,14 +278,18 @@ export async function renderStory(game: Game, court: Court): Promise<Blob> {
   ctx.fillStyle = '#fff'
   ctx.font = `400 38px ${DISPLAY}`
   spacing(ctx, 5)
-  ctx.fillText('YOU. UP NEXT.', 66, 1754)
+  ctx.fillText('YOU. UP NEXT.', 66, 1704)
   ctx.font = `400 22px ${DISPLAY}`
   spacing(ctx, 3)
   ctx.textAlign = 'right'
-  ctx.fillText('HOOPERALLY.', 830, 1753) // ends just before the bar
+  ctx.fillText('HOOPERALLY.', 830, 1703) // ends just before the bar
   ctx.textAlign = 'left'
-  ctx.fillRect(850, 1717, 5, 50)
-  ctx.drawImage(dbj, 873, 1719, 150, 150 * (66 / 213))
+  ctx.fillRect(850, 1667, 5, 50)
+  ctx.drawImage(dbj, 873, 1669, 150, 150 * (66 / 213))
+  // 宣傳: the site's address under YOU. UP NEXT. (as on the player card story)
+  ctx.font = `700 26px ${SANS}`
+  spacing(ctx, 0)
+  ctx.fillText('hooperally.com', 68, 1788)
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'))
 }

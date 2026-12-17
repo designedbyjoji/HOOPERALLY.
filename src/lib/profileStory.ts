@@ -126,7 +126,7 @@ export async function renderProfileStory(user: User, stats: ProfileStats, locati
   // The fonts are split by unicode range: ask for exactly the characters we draw.
   const zh = `好友總約局數勝場/敗場${user.displayName}${handle}${location ?? ''}`
   await Promise.all([
-    document.fonts.load(`700 30px ${SANS}`, zh),
+    document.fonts.load(`700 30px ${SANS}`, zh + 'hooperally.com'),
     document.fonts.load(`500 30px ${SANS}`, zh),
     document.fonts.load(`400 30px ${DISPLAY}`, `HOOPERPROFILEYOU.UPNEXTALLY${strip?.join('') ?? ''}`),
   ]).catch(() => {})
@@ -315,14 +315,18 @@ export async function renderProfileStory(user: User, stats: ProfileStats, locati
   ctx.textAlign = 'left'
   ctx.font = `400 32px ${DISPLAY}`
   spacing(ctx, 5)
-  ctx.fillText('YOU. UP NEXT.', 66, 1754)
+  ctx.fillText('YOU. UP NEXT.', 66, 1704)
   ctx.font = `400 19px ${DISPLAY}`
   spacing(ctx, 3)
   ctx.textAlign = 'right'
-  ctx.fillText('HOOPERALLY.', 830, 1753)
+  ctx.fillText('HOOPERALLY.', 830, 1703)
   ctx.textAlign = 'left'
-  ctx.fillRect(850, 1717, 5, 50)
-  ctx.drawImage(dbj, 873, 1719, 150, 150 * (66 / 213))
+  ctx.fillRect(850, 1667, 5, 50)
+  ctx.drawImage(dbj, 873, 1669, 150, 150 * (66 / 213))
+  // 宣傳: the site's address under YOU. UP NEXT. (as on the player card story)
+  ctx.font = `700 26px ${SANS}`
+  spacing(ctx, 0)
+  ctx.fillText('hooperally.com', 68, 1788)
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'))
 }
