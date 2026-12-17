@@ -561,7 +561,8 @@ function timeoutBars(ctx: CanvasRenderingContext2D, b: Bug, side: Side, x: numbe
  * The right-hand part holds whichever of period, clock and shot clock are on; the lower row is there
  * when timeouts or the game name are.
  */
-const BAR = { brand: 62, team: 118, score: 58, top: 46, low: 24 }
+// the score box has room for three digits; team names are at most TEAM_MAX characters anyway
+const BAR = { brand: 62, team: 106, score: 70, top: 46, low: 24 }
 const BAR_TEAMS = BAR.brand + (BAR.team + BAR.score) * 2 + 2
 const BAR_PARTS = { period: 42, clock: 92, shot: 36 }
 /** the bar with everything on (it sets the scale, so turning parts off makes it shorter, not bigger) */
@@ -644,7 +645,7 @@ function drawBar(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
     ctx.fillRect(x + BAR.team, 0, BAR.score, BAR.top)
     ctx.fillStyle = INK
     const n = String(b.score[side])
-    ctx.font = `${n.length > 2 ? 22 : 28}px ${DISPLAY}`
+    ctx.font = `${n.length > 2 ? 21 : 28}px ${DISPLAY}`
     mono(ctx, n, x + BAR.team + BAR.score / 2, BAR.top / 2)
 
     if (b.show.timeouts) timeoutBars(ctx, b, side, x + 14, BAR.top + 10, BAR.team + BAR.score - 28, 4, '#fff', '#444')
@@ -708,7 +709,7 @@ function drawBar(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
  * ▌HOME        ▬▬ ▬▬  | 00 |
  * [1ST]   12:00    24     (dark, when any is on)
  */
-const ST = { w: 250, head: 24, row: 46, foot: 30, score: 62 }
+const ST = { w: 250, head: 24, row: 46, foot: 30, score: 70 }
 
 function stackLayout(b: Bug) {
   const head = b.show.game ? ST.head : 0
@@ -781,7 +782,7 @@ function drawStack(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
     ctx.fillRect(ST.w - ST.score, y, ST.score, ST.row)
     ctx.fillStyle = '#fff'
     const n = String(b.score[side])
-    ctx.font = `${n.length > 2 ? 21 : 26}px ${DISPLAY}`
+    ctx.font = `${n.length > 2 ? 20 : 26}px ${DISPLAY}`
     mono(ctx, n, ST.w - ST.score / 2, y + ST.row / 2)
   }
   ctx.fillStyle = '#e2e2e2'
