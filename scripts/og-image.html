@@ -24,7 +24,16 @@
       }
       .wordmark { width: 640px; height: auto; display: block; }
       .tagline { font-size: 56px; font-weight: 700; letter-spacing: .08em; }
-      .credit { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); width: 190px; height: auto; }
+      /* Same as the copyright footer at the bottom of Home (.home-footer in src/index.css) */
+      .footer {
+        position: absolute; left: 0; right: 0; bottom: 34px;
+        display: flex; flex-direction: column; align-items: center; gap: 12px;
+      }
+      .marks { display: flex; align-items: center; gap: 14px; }
+      .marks-wordmark { width: 150px; height: auto; }
+      .marks-divider { align-self: stretch; width: 2px; min-height: 28px; background: #fff; }
+      .marks-credit { width: 110px; height: auto; }
+      .copy { font-size: 15px; font-weight: 700; letter-spacing: .03em; }
     </style>
   </head>
   <body>
@@ -41,6 +50,13 @@
       <img class="wordmark" src="/assets/HOOPERALLY..svg" alt="HOOPERALLY." />
       <p class="tagline">球友集結，就在球聚</p>
     </div>
-    <img class="credit" src="/assets/DBJ.svg" alt="Designed by Joji Co., Ltd presents" />
+    <div class="footer">
+      <div class="marks">
+        <img class="marks-wordmark" src="/assets/HOOPERALLY..svg" alt="HOOPERALLY." />
+        <span class="marks-divider"></span>
+        <img class="marks-credit" src="/assets/DBJ.svg" alt="Designed by Joji Co., Ltd presents" />
+      </div>
+      <p class="copy">© 2026 Designed by Joji Co., Ltd. All Rights Reserved.</p>
+    </div>
   </body>
 </html>
