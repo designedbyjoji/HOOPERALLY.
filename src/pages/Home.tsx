@@ -60,7 +60,7 @@ export function Home() {
         <QuickAction label="賽事錄影" icon={<IconVideoCam width={40} height={31} />} to="/gamecam" />
         <QuickAction label="分隊器" icon={<IconTeamSplit width={36} height={33} />} to="/teams" />
         <QuickAction label="球員卡生成器" icon={<IconPlayerCard width={27} height={37} />} to="/card" />
-        <QuickAction label="記錄台" icon={<IconStats width={32} height={32} />} to="/stats" />
+        <QuickAction label="紀錄台" icon={<IconStats width={32} height={32} />} to="/stats" />
       </div>
 
       <h2 className="home-title">關於 HOOPERALLY. 球聚</h2>

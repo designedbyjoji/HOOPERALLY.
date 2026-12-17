@@ -3665,7 +3665,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 }
 .hc-head .share-btn:disabled { opacity: .3; }
 
-/* ---------- 記錄台 (SCORER'S TABLE) ---------- */
+/* ---------- 紀錄台 (SCORER'S TABLE) ---------- */
 
 .st-page { min-height: 100dvh; background: #fff; color: #161616; }
 .st-head { position: sticky; top: 0; z-index: 10; }
@@ -3692,7 +3692,10 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .st-dots { display: flex; gap: 3px; }
 .st-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgb(255 255 255 / .18); }
 .st-dots i.on { background: var(--accent); }
-.st-bonus { padding: 0 6px; border-radius: 999px; background: var(--high); color: #fff; font-style: normal; font-size: 10.5px; line-height: 16px; }
+/* the 5th team foul: every dot turns red (加罰) */
+.st-dots.bonus i { background: var(--high); }
+.st-fouls { white-space: nowrap; }
+.st-bonus-label { color: #ff6b62; }
 .st-to { padding: 3px 10px; border-radius: 999px; border: 1px solid rgb(255 255 255 / .25); font-size: 11.5px; font-weight: 700; color: rgb(255 255 255 / .8); }
 .st-to b { font-family: var(--font-num); color: #fff; }
 .st-to.out { opacity: .45; }
@@ -3922,7 +3925,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 }
 @media (prefers-reduced-motion: reduce) { .st-chip.ask, .st-score { animation: none; } }
 
-/* 記錄台: keyboard hint (only where there is a keyboard and mouse), PDF export */
+/* 紀錄台: keyboard hint (only where there is a keyboard and mouse), PDF export */
 .st-key { display: none; margin: -4px 0 0; font-size: 11.5px; font-weight: 600; color: rgb(0 0 0 / .45); text-align: center; }
 .st-key kbd { display: inline-block; padding: 1px 7px; margin-right: 4px; border-radius: 5px; border: 1px solid rgb(0 0 0 / .2); border-bottom-width: 2px; background: #fff; font: inherit; font-weight: 800; color: #161616; }
 @media (hover: hover) and (pointer: fine) { .st-key { display: block; } }
@@ -3935,3 +3938,13 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .st-head-pdf:disabled { opacity: .35; }
 /* 開始新比賽 under the 記錄 tab: some room above it */
 .st-body > .st-end { margin-top: 26px; }
+/* 其他: cards in two independent columns on wide screens; one list in reading order on phones */
+.st-col { display: contents; }
+.st-col-a > :nth-child(1) { order: 1; }
+.st-col-b > :nth-child(1) { order: 2; }
+.st-col-a > :nth-child(2) { order: 3; }
+.st-col-b > :nth-child(2) { order: 4; }
+.st-pane > .st-end { order: 5; }
+@media (min-width: 1100px) {
+  .st-col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+}

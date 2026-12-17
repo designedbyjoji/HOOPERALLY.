@@ -15,7 +15,7 @@ import {
 import type { Box, Ev, Kind, P, Saved, Side, Tag, TeamS } from '../lib/statTable'
 
 /**
- * 記錄台 (SCORER'S TABLE): live box score for both teams.
+ * 紀錄台 (SCORER'S TABLE): live box score for both teams.
  *
  * 記錄: tap a player on the floor, then what they did (or the action first, then the player).
  * After a make it asks who assisted, after a miss who rebounded, after a steal who turned it over.
@@ -131,7 +131,7 @@ export function StatTable() {
     setTab(0)
   }
 
-  // on every tab (記錄、數據、比賽), at the bottom
+  // on every tab (紀錄台、個人數據、其他), at the bottom
   const newGameBtn = <button type="button" className="st-new" onClick={newGame}>開始新比賽</button>
 
   return (
@@ -142,7 +142,7 @@ export function StatTable() {
         </button>
         <h1 className="gmap-title">
           <span className="wordmark">SCORER'S TABLE</span>
-          <span className="gmap-sub">記錄台</span>
+          <span className="gmap-sub">紀錄台</span>
         </h1>
         {live && (
           <button type="button" className="ts-copy st-head-pdf" onClick={() => exportPdf()} disabled={exporting} aria-label="匯出比賽數據 PDF">
@@ -158,7 +158,7 @@ export function StatTable() {
         <div className="st-body">
           <div className="hc-toggle hc-tabs st-tabs" role="tablist" style={{ '--n': 3, '--i': tab } as CSSProperties}>
             <span className="hc-toggle-knob" aria-hidden />
-            {['記錄', '數據', '比賽'].map((t, i) => (
+            {['紀錄台', '個人數據', '其他'].map((t, i) => (
               <button key={t} type="button" role="tab" aria-selected={tab === i} onClick={() => setTab(i)}>{t}</button>
             ))}
           </div>
@@ -175,17 +175,23 @@ export function StatTable() {
                 EFF 效率值 = 得分＋籃板＋助攻＋抄截＋阻攻－投籃未進－罰球未進－失誤
                 <br />
                 TS% 真實命中率 = 得分 ÷（2 ×（投籃出手＋0.44 × 罰球出手））
-                {!box.clockUsed && <><br />上場時間要在「記錄」按下計時才會累計。</>}
+                {!box.clockUsed && <><br />上場時間要在「紀錄台」按下計時才會累計。</>}
               </p>
               <div className="st-end">{newGameBtn}</div>
             </div>
           )}
           {tab === 2 && (
             <div className="st-pane">
-              <PeriodTable st={st} box={box} />
-              <LeadChart st={st} box={box} now={now} />
-              <TeamCompare st={st} box={box} />
-              <PlayLog st={st} setSt={setSt} />
+              {/* wide screens: two independent columns, so a short card leaves no gap beside a tall one;
+                  phones keep the order 各節比分 → 比分走勢 → 團隊數據 → 逐筆紀錄 */}
+              <div className="st-col st-col-a">
+                <PeriodTable st={st} box={box} />
+                <TeamCompare st={st} box={box} />
+              </div>
+              <div className="st-col st-col-b">
+                <LeadChart st={st} box={box} now={now} />
+                <PlayLog st={st} setSt={setSt} />
+              </div>
               <div className="st-end">
                 <button type="button" className="ts-split st-export" onClick={() => exportPdf()} disabled={exporting}>
                   <IconPdf />
@@ -312,7 +318,7 @@ function Recorder({ st, setSt, box, now, setNow, toggleClock, onExport }: {
       const rest = left > 0 ? `\n時間還剩 ${formatClock(left)}，結束後就不再計時。` : ''
       const ok = await confirm({
         title: '結束比賽？',
-        message: `${st.teams[0].name} ${a} : ${b} ${st.teams[1].name}${rest}\n結束後會匯出比賽數據 PDF，之後也能在「比賽」分頁再匯出。`,
+        message: `${st.teams[0].name} ${a} : ${b} ${st.teams[1].name}${rest}\n結束後會匯出比賽數據 PDF，之後也能在「其他」分頁再匯出。`,
         confirmText: '結束並匯出 PDF',
       })
       if (!ok) return
@@ -377,11 +383,11 @@ function Recorder({ st, setSt, box, now, setNow, toggleClock, onExport }: {
         <b className="st-tname ellipsis">{st.teams[s].name}</b>
         <span className="st-score" key={box.teams[s].score}>{box.teams[s].score}</span>
         <div className="st-fouls" aria-label={`本節團隊犯規 ${f} 次${f >= PENALTY ? '，已進入加罰' : ''}`}>
-          <span>犯規</span>
-          <span className="st-dots" aria-hidden>
+          {/* five dots; the 5th team foul turns them all red and the label into 加罰 */}
+          <span className={f >= PENALTY ? 'st-bonus-label' : ''}>{f >= PENALTY ? '加罰' : '犯規'}</span>
+          <span className={'st-dots' + (f >= PENALTY ? ' bonus' : '')} aria-hidden>
             {Array.from({ length: PENALTY }, (_, i) => <i key={i} className={i < f ? 'on' : ''} />)}
           </span>
-          {f >= PENALTY && <em className="st-bonus">加罰</em>}
         </div>
         <button type="button" className={'st-to' + (used >= limit ? ' out' : '')} onClick={() => timeout(s)} aria-label={`${st.teams[s].name} 喊暫停，已用 ${used} 次，共 ${limit} 次`}>
           暫停 <b>{Math.max(0, limit - used)}</b>

@@ -149,7 +149,7 @@ export const IconPlayerCard = (p: P) => (
     <path d="M6 29h22M6 32.5h22M6 36h22M6 39.5h22" stroke="currentColor" strokeWidth="1.4" />
   </svg>
 )
-/** 記錄台: a bar chart in a frame */
+/** 紀錄台: a bar chart in a frame */
 export const IconStats = (p: P) => (
   <svg width={40} height={40} viewBox="0 0 40 40" aria-hidden {...p}>
     <rect x="1.5" y="1.5" width="37" height="37" rx="2" fill="none" stroke="currentColor" strokeWidth="2.4" />

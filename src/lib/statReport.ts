@@ -8,7 +8,7 @@ import {
 import type { Box, Line, P, Saved, Side } from './statTable'
 
 /**
- * 記錄台's 比賽數據 PDF: A4 landscape.
+ * 紀錄台's 比賽數據 PDF: A4 landscape.
  * Page 1: the score, the game's leaders, 各節比分, 比分走勢 and 團隊數據.
  * Then each team's box score (both on one page when they fit).
  * Every page: the HOOPERALLY. wordmark on top; the wordmark, Designed by Joji credit and copyright below.

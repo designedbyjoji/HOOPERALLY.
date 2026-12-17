@@ -1,5 +1,5 @@
 /**
- * 記錄台 (SCORER'S TABLE): the game, kept as one event log, and everything derived from it —
+ * 紀錄台 (SCORER'S TABLE): the game, kept as one event log, and everything derived from it —
  * the box score, team totals, the lead over time. Shared by the page and its PDF report.
  */
 
@@ -52,7 +52,8 @@ export interface Saved {
 export const KEY = 'hooperally.stattable'
 export const OT_MIN = 5
 export const FOUL_OUT = 5
-export const PENALTY = 4 // the 5th team foul in a period on gives free throws
+/** from the 5th team foul in a period, every foul gives free throws (加罰) */
+export const PENALTY = 5
 export const COLORS = ['#168ae2', '#bb3232'] as const
 export const blankTeam = (name: string): TeamS => ({ name, players: [], starters: [] })
 export const DEFAULT: Saved = {
