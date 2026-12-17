@@ -7,6 +7,7 @@ import { gameChip } from '../lib/utils'
 import { MUSIC_SERVICE } from '../lib/playlists'
 import { PageHead } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
+import { InstallHint } from '../components/InstallHint'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import courtImg from '../assets/court.webp'
 import dbjSvg from '../assets/DBJ.svg'
@@ -45,6 +46,8 @@ export function Home() {
           </Link>
         }
       />
+
+      <InstallHint />
 
       <div className="home-layout">
       <div className="home-col">

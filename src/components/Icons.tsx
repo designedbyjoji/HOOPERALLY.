@@ -58,6 +58,16 @@ export const IconSearch = (p: P) => (
 export const IconPlus = (p: P) => (
   <svg {...base(p)}><path d="M12 5v14M5 12h14" /></svg>
 )
+/** iOS's Share button: a box with an arrow out of the top. */
+export const IconShareIOS = (p: P) => (
+  <svg {...base(p)}><path d="M12 3v12M8 7l4-4 4 4" /><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" /></svg>
+)
+export const IconPlusSquare = (p: P) => (
+  <svg {...base(p)}><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M12 8.5v7M8.5 12h7" /></svg>
+)
+export const IconClose = (p: P) => (
+  <svg {...base(p)}><path d="M6 6l12 12M18 6 6 18" /></svg>
+)
 export const IconMore = (p: P) => (
   <svg width={20} height={20} viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
 )
