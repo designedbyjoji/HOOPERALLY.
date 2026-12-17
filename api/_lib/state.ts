@@ -8,7 +8,7 @@
  * - users: the user, their friends / requests / chat partners, and the hosts and players of those games.
  *   Anyone else is fetched when needed by /api/users (search, a profile opened from a link);
  * - friendships, messages, results: only the user's own. Other players' counts come in users[].stats;
- * - profile photos are URLs (/api/avatar), never the photo itself;
+ * - profile photos are URLs (Blob storage, or LINE / Google), never the photo itself;
  * - shoeModels (suggestions for adding shoes) only when asked for, not on every poll.
  *
  * Privacy, enforced here rather than in the UI:
@@ -21,9 +21,15 @@ import { db } from './db.js'
 /** Milliseconds since epoch, as a JS number. */
 const MS = (col: string) => `(extract(epoch from ${col}) * 1000)::float8`
 
-/** One player's shoes (實戰球鞋櫃), the 主戰球鞋 first. $1 is the player's id. Photos are served by /api/shoe-photo. */
+/**
+ * One player's shoes (實戰球鞋櫃), the 主戰球鞋 first. $1 is the player's id.
+ * Photos are in Blob storage (photo is its URL); one still kept as a data URL is served by /api/shoe-photo.
+ */
 export const SHOES_OF = `
-  select id, brand, model, case when photo is null then null else '/api/shoe-photo?id=' || id || '&v=' || photo_v end as "photoUrl",
+  select id, brand, model,
+         case when photo is null then null
+              when photo like 'data:%' then '/api/shoe-photo?id=' || id || '&v=' || photo_v
+              else photo end as "photoUrl",
          photo is not null and photo_v like 'cut-%' as "photoCut",
          is_default as "isDefault", ${MS('created_at')} as "createdAt"
   from shoes where user_id = $1 order by is_default desc, created_at`
@@ -39,7 +45,8 @@ export function tidyShoes(shoes: unknown[]): unknown[] {
 
 /**
  * Columns of a user as the client's User type, for the table aliased `u`. $1 is the signed-in user's id.
- * An uploaded photo is a URL to /api/avatar (v changes with the photo, so it can be cached for good).
+ * An uploaded photo is in Blob storage (avatar_url is its URL). One still kept as a data URL has an
+ * avatar_v and is sent as a URL to /api/avatar (v changes with the photo, so it can be cached for good).
  * stats: what a profile shows (friends, games, wins, losses), counted here so other players' friendships
  * and results need not be sent.
  */

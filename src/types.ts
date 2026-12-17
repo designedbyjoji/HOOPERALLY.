@@ -13,7 +13,7 @@ export interface User {
   provider: AuthProvider
   providerId: string
   email?: string
-  /** Profile photo from LINE / Google. Falls back to a coloured initial. */
+  /** Profile photo: one the player uploaded (a Vercel Blob URL) or LINE / Google's. Falls back to a coloured initial. */
   avatarUrl?: string
   /** False until the basketball profile (height, position…) has been filled in after first login. */
   profileComplete: boolean
@@ -129,7 +129,7 @@ export interface Shoe {
   brand: string
   /** The model / colourway name, e.g. "Book 2 EP". */
   model: string
-  /** The player's own photo of the pair, served by /api/shoe-photo. */
+  /** The player's own photo of the pair (a Vercel Blob URL). */
   photoUrl?: string
   /** The photo is a cut-out (transparent background), so it sits straight on the card. */
   photoCut?: boolean

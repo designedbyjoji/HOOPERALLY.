@@ -11,6 +11,7 @@ import { json, readSession } from './_lib/session.js'
 import { loadState } from './_lib/state.js'
 import { MusicLinkError, resolveMusicLink } from './_lib/music.js'
 import { pushIfAway } from './_lib/push.js'
+import { removePhoto, storePhoto } from './_lib/photos.js'
 
 class Fail extends Error {
   status: number
@@ -160,19 +161,29 @@ async function updateProfile(me: string, patch: Args, complete: boolean) {
     params.push(value)
     sets.push(`${col} = $${params.length}`)
   }
-  // a new uploaded photo gets a new version, so its cached /api/avatar URL changes too
-  if ('avatarUrl' in patch) {
-    params.push(newId('a'))
-    sets.push(`avatar_v = $${params.length}`)
-  }
   if (complete) sets.push('profile_complete = true')
   if (!sets.length) return
+
+  // A new photo (a data URL, checked above) goes to Blob storage; the database keeps its URL.
+  // avatar_v is only for photos still kept as data URLs (served by /api/avatar).
+  let newPhoto: string | null = null
+  let oldPhoto: unknown = null
+  const photoAt = sets.findIndex((s) => s.startsWith('avatar_url ='))
+  if (photoAt >= 0) {
+    const [row] = await db()`select avatar_url from users where id = ${me}`
+    oldPhoto = row?.avatar_url
+    newPhoto = await storePhoto(patch.avatarUrl as string, 'avatars')
+    params[photoAt + 1] = newPhoto // params[0] is me
+    sets.push('avatar_v = null')
+  }
   try {
     await db().query(`update users set ${sets.join(', ')} where id = $1`, params)
   } catch (e) {
+    await removePhoto(newPhoto)
     if (isUniqueViolation(e, 'users_handle_lower')) throw new Fail('這個用戶帳號已經有人使用')
     throw e
   }
+  if (newPhoto) await removePhoto(oldPhoto)
 }
 
 const actions: Record<string, Handler> = {
@@ -487,10 +498,17 @@ const actions: Record<string, Handler> = {
     const [{ count }] = await sql`select count(*)::int as count from shoes where user_id = ${me}`
     if (count >= MAX_SHOES) throw new Fail(`球鞋櫃最多放 ${MAX_SHOES} 雙鞋`)
     const id = newId('sh')
-    await sql`
-      insert into shoes (id, user_id, brand, model, photo, photo_v, is_default)
-      values (${id}, ${me}, ${brand}, ${model}, ${photo}, ${photoVersion(photo)},
-              not exists(select 1 from shoes where user_id = ${me} and is_default))`
+    // the photo goes to Blob storage, the database keeps its URL (photo_v still says whether it is a cut-out)
+    const url = photo ? await storePhoto(photo, 'shoes') : null
+    try {
+      await sql`
+        insert into shoes (id, user_id, brand, model, photo, photo_v, is_default)
+        values (${id}, ${me}, ${brand}, ${model}, ${url}, ${photoVersion(photo)},
+                not exists(select 1 from shoes where user_id = ${me} and is_default))`
+    } catch (e) {
+      await removePhoto(url)
+      throw e
+    }
     return id
   },
 
@@ -500,16 +518,24 @@ const actions: Record<string, Handler> = {
     const brand = tidy(str(a, 'brand', { min: 1, max: 24 }))
     const model = tidy(str(a, 'model', { min: 1, max: 40 }))
     const sql = db()
-    let rows
     if (a.photo === undefined) {
-      rows = await sql`update shoes set brand = ${brand}, model = ${model} where id = ${id} and user_id = ${me} returning id`
-    } else {
-      const photo = a.photo === null ? null : shoePhoto(a)
-      rows = await sql`
-        update shoes set brand = ${brand}, model = ${model}, photo = ${photo}, photo_v = ${photoVersion(photo)}
-        where id = ${id} and user_id = ${me} returning id`
+      const rows = await sql`update shoes set brand = ${brand}, model = ${model} where id = ${id} and user_id = ${me} returning id`
+      if (!rows.length) throw new Fail('找不到這雙鞋', 404)
+      return
     }
-    if (!rows.length) throw new Fail('找不到這雙鞋', 404)
+    const photo = a.photo === null ? null : shoePhoto(a)
+    // check the pair is yours before storing anything
+    const [old] = await sql`select photo from shoes where id = ${id} and user_id = ${me}`
+    if (!old) throw new Fail('找不到這雙鞋', 404)
+    const url = photo ? await storePhoto(photo, 'shoes') : null
+    const rows = await sql`
+      update shoes set brand = ${brand}, model = ${model}, photo = ${url}, photo_v = ${photoVersion(photo)}
+      where id = ${id} and user_id = ${me} returning id`
+    if (!rows.length) {
+      await removePhoto(url)
+      throw new Fail('找不到這雙鞋', 404)
+    }
+    await removePhoto(old.photo)
   },
 
   async setDefaultShoe(me, a) {
@@ -527,13 +553,14 @@ const actions: Record<string, Handler> = {
   async removeShoe(me, a) {
     const id = str(a, 'id')
     const sql = db()
-    // Removing the 主戰球鞋 hands it to the oldest remaining pair.
-    await sql.transaction([
-      sql`delete from shoes where id = ${id} and user_id = ${me}`,
+    // Removing the 主戰球鞋 hands it to the oldest remaining pair. Its photo is deleted from Blob storage too.
+    const [removed] = await sql.transaction([
+      sql`delete from shoes where id = ${id} and user_id = ${me} returning photo`,
       sql`update shoes set is_default = true
           where id = (select id from shoes where user_id = ${me} order by created_at limit 1)
             and not exists(select 1 from shoes where user_id = ${me} and is_default)`,
     ])
+    await removePhoto((removed as { photo: unknown }[])[0]?.photo)
   },
 }
 
