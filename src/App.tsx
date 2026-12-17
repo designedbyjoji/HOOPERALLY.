@@ -25,6 +25,7 @@ import { StatTable } from './pages/StatTable'
 import { Playlists } from './pages/Playlists'
 import { FavoriteCourts } from './pages/FavoriteCourts'
 import { ShoeCabinet } from './pages/ShoeCabinet'
+import { Admin } from './pages/Admin'
 import { useTransitionLocation } from './lib/pageTransition'
 import { showsTabBar } from './lib/tabBar'
 
@@ -146,6 +147,7 @@ function AppRoutes() {
           <Route path="/card" element={<PlayerCard />} />
           <Route path="/stats" element={<StatTable />} />
           <Route path="/chat/:userId" element={<Chat />} />
+          <Route path="/admin" element={<Admin />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

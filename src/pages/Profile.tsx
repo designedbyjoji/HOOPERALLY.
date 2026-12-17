@@ -7,6 +7,7 @@ import { friendsOf, friendStatus, incomingRequests, recruitingHostedBy, statsOf 
 import { GENDER_LABEL, INTENSITY_EN, INTENSITY_LABEL } from '../lib/utils'
 import { useUnreadCount } from '../lib/unread'
 import { pushSupport } from '../lib/push'
+import { isAdmin } from '../lib/admin'
 import type { Gender, Intensity, Position, Shoe, User } from '../types'
 import { ShoeCard } from './ShoeCabinet'
 import lineLogo from '../assets/LINE.svg'
@@ -129,6 +130,12 @@ export function MyProfile() {
             實戰球鞋櫃
           </Link>
           <NotificationsItem />
+          {isAdmin(me.id) && (
+            <Link to="/admin" className="me-item">
+              <span className="me-item-icon"><FigmaGear width={36} height={36} /></span>
+              管理後台
+            </Link>
+          )}
           <button className="me-logout" onClick={onLogout}>登出</button>
         </div>
       </div>
