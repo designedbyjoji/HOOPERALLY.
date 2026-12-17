@@ -36,7 +36,7 @@ export interface CardData {
   name: string
   number: string
   team: string
-  /** 主色 (front name plate), 副色 (frame on both sides), 第三色 (name and jersey number) */
+  /** 主色 (front name plate, back header), 副色 (frame on both sides), 第三色 (the text on 主色: name, number, team) */
   colors: [string, string, string]
   bio: string
   stats: CardStats
@@ -62,20 +62,23 @@ export const STAT_COLUMNS: { key: keyof CardStats; label: string; hint: string }
   { key: 'pts', label: 'PTS', hint: '總得分' },
 ]
 
+/** HOOPERALLY.'s own colours: the dark red, the gold accent, the warm white text */
+export const BRAND_COLORS: [string, string, string] = ['#641919', '#f2ae3d', '#f6f3ee']
+
 export const COLOR_PRESETS: { name: string; colors: [string, string, string] }[] = [
+  { name: 'HOOPERALLY.', colors: BRAND_COLORS },
   { name: '海軍金', colors: ['#0b1f3f', '#f2ac3c', '#ffffff'] },
   { name: '紫金', colors: ['#4b2283', '#f5c242', '#ffffff'] },
   { name: '紅黑', colors: ['#b3122e', '#161616', '#ffffff'] },
   { name: '翠綠', colors: ['#0d6b3c', '#d9d9d9', '#ffffff'] },
   { name: '藍橘', colors: ['#1d428a', '#f47a20', '#ffffff'] },
-  { name: '酒紅', colors: ['#641919', '#161616', '#f2ac3c'] },
 ]
 
 export const SAMPLE: CardData = {
   name: 'Hooper George',
   number: '23',
   team: 'HOOPERALLY. HOOPERS',
-  colors: ['#0b1f3f', '#f2ac3c', '#ffffff'],
+  colors: BRAND_COLORS,
   bio:
     '身穿 23 號戰袍的 Hooper George，是球場上令所有對手頭痛的「攻防一體型」頂級側翼。他在進攻端擁有極為純熟的無球跑動意識，總能精準判讀防守陣型的輪轉空隙，利用底線反跑與弱側邊掩護清出投籃空間；一旦在外線獲得半步空檔，便能以極快的出手速度命中冷血三分。\n\n' +
     '除了致命的外線火力，George 更是團隊攻勢的潤滑劑。他不盲目黏球單打，而是擅長透過一次運球切入吸引包夾後，迅速分球給空切的隊友，帶動整支球隊的進攻流暢度。在防守端，憑藉著出色的橫移速度與強悍的身體對抗性，他能夠從一號位一路換防到四號位，屢屢在比賽最後兩分鐘的關鍵回合完成抄截或封阻，用最紮實的表現主宰勝負。',
@@ -478,16 +481,16 @@ function drawBio(ctx: Ctx, bio: string, x: number, top: number, width: number, b
 const STAT_X = [28, 92, 168, 203, 241, 279, 316, 353, 389, 424, 459]
 
 export function drawBack(ctx: Ctx, card: CardData, a: CardAssets) {
-  const [, frame, ink] = card.colors
+  const [main, frame, ink] = card.colors
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, CARD_W, CARD_H)
 
-  // header: frame, dark panel, portrait, name, logo, team, number
+  // header: frame, a 主色 panel (so 第三色 sits on 主色 here as on the front), portrait, name, logo, team, number
   roundRect(ctx, 23, 19, 454, 171, 13)
   ctx.fillStyle = frame
   ctx.fill()
   roundRect(ctx, 30, 26, 440, 157, 6)
-  ctx.fillStyle = '#161616'
+  ctx.fillStyle = main
   ctx.fill()
 
   const P = PORTRAIT_SLOT
@@ -538,7 +541,7 @@ export function drawBack(ctx: Ctx, card: CardData, a: CardAssets) {
   const team = card.team.trim().toUpperCase()
   if (team) {
     fitSize(ctx, team, (s) => `500 ${s}px ${SANS}`, 15, 9, 222)
-    ctx.fillStyle = '#fff'
+    ctx.fillStyle = ink
     ctx.textAlign = 'left'
     ctx.fillText(team, 154, 160)
   }

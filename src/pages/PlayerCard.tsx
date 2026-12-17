@@ -358,7 +358,7 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
                       <input type="color" value={card.colors[i]} onChange={(e) => setColor(i, e.target.value)} />
                     </span>
                     <b>{label}</b>
-                    <small>{['正面名牌', '卡片外框', '名字與背號'][i]}</small>
+                    <small>{['名牌・背面標頭', '卡片外框', '名字・背號・隊名'][i]}</small>
                   </label>
                 ))}
               </div>
