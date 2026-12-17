@@ -3,10 +3,11 @@ import type { ChangeEvent, CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLightChrome, useUI } from '../components/ui'
 import { AvatarCropper } from '../components/AvatarCropper'
-import { IconBack } from '../components/Icons'
+import { IconBack, IconSend } from '../components/Icons'
+import { ShareOutMenu } from '../components/ShareGame'
 import {
   CARD_H, CARD_W, COLOR_PRESETS, PHOTO_ASPECT, PORTRAIT_ASPECT, SAMPLE, SAMPLE_PICS, STAT_COLUMNS,
-  cardFiles, clearCard, loadAssets, loadCard, loadCardFonts, readLogo, renderSide, saveCard,
+  cardFile, cardFiles, clearCard, renderCardStory, loadAssets, loadCard, loadCardFonts, readLogo, renderSide, saveCard,
 } from '../lib/playerCard'
 import type { CardAssets, CardData, CardStats } from '../lib/playerCard'
 
@@ -19,6 +20,14 @@ import type { CardAssets, CardData, CardStats } from '../lib/playerCard'
 
 type Side = 'front' | 'back'
 type Slot = 'photo' | 'portrait' | 'logo'
+type Tab = 'look' | 'info' | 'stats'
+
+/** 編輯卡片 is split in three, so none of it is a long scroll away from the preview */
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'look', label: '照片・顏色' },
+  { id: 'info', label: '資料・簡介' },
+  { id: 'stats', label: '數據' },
+]
 
 export function PlayerCard() {
   useLightChrome()
@@ -28,7 +37,11 @@ export function PlayerCard() {
   const [loaded, setLoaded] = useState(false)
   const [side, setSide] = useState<Side>('front')
   const [editing, setEditing] = useState(false)
+  // 分享: the side shown when the share button was tapped
+  const [sharing, setSharing] = useState<Side | null>(null)
   const assets = useAssets(card)
+  // wide screens: the card on the left, the editor always open on the right
+  const wide = useWide()
 
   useEffect(() => {
     let live = true
@@ -91,9 +104,13 @@ export function PlayerCard() {
           <span className="wordmark">HOOPER CARD</span>
           <span className="gmap-sub">球員卡生成器</span>
         </h1>
+        <button type="button" className="gmap-back share-btn" onClick={() => setSharing(side)} disabled={!assets} aria-label={`分享自製球員卡${side === 'front' ? '正面' : '反面'}`}>
+          <IconSend width={26} height={26} />
+        </button>
       </header>
 
-      <div className="hc-body">
+      <div className={'hc-body' + (wide ? ' wide' : '')}>
+        <div className="hc-stage">
         <div className="hc-toggle" role="tablist" aria-label="卡片正反面">
           <span className={'hc-toggle-knob' + (side === 'back' ? ' back' : '')} aria-hidden />
           <button type="button" role="tab" aria-selected={side === 'front'} onClick={() => setSide('front')}>正</button>
@@ -113,7 +130,7 @@ export function PlayerCard() {
         </button>
 
         <div className="hc-actions">
-          <button type="button" className="hc-btn" onClick={() => setEditing(true)}>編輯卡片</button>
+          {!wide && <button type="button" className="hc-btn" onClick={() => setEditing(true)}>編輯卡片</button>}
           <button type="button" className="hc-btn" onClick={save} disabled={!assets}>
             <span className="hc-dl" aria-hidden>
               <svg width="14" height="14" viewBox="0 0 14 14"><path d="M7 1.5v9M3 7l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -122,14 +139,19 @@ export function PlayerCard() {
           </button>
         </div>
 
-        {sample && <p className="hc-note">這是範例卡：按「編輯卡片」換上你的照片、球隊與數據。</p>}
+        {sample && <p className="hc-note">這是範例卡：{wide ? '在右邊' : '按「編輯卡片」'}換上你的照片、球隊與數據。</p>}
         <p className="hc-note hc-privacy">
           照片與資料只存在這台裝置，不會上傳到 HOOPERALLY.，我們不會使用你的肖像或個人資料。
           <a href="/privacy.html" target="_blank" rel="noreferrer">隱私權政策</a>
         </p>
+        </div>
+
+        {wide && <Editor inline card={card} setCard={setCard} assets={assets} onClose={() => undefined} />}
       </div>
 
-      {editing && <Editor card={card} setCard={setCard} assets={assets} onClose={() => setEditing(false)} />}
+      {sharing && assets && <CardShareMenu card={card} assets={assets} side={sharing} onClose={() => setSharing(null)} />}
+
+      {editing && !wide && <Editor card={card} setCard={setCard} assets={assets} onClose={() => setEditing(false)} />}
     </div>
   )
 }
@@ -162,9 +184,58 @@ function CardCanvas({ side, card, assets, scale, className }: { side: Side; card
   return <canvas ref={ref} className={className} width={CARD_W * scale} height={CARD_H * scale} aria-hidden />
 }
 
+/**
+ * 分享球員卡: the side that was showing, as a picture (LINE, Instagram 訊息, 分享到…) or as a
+ * 限時動態 image. Both are made when the menu opens: the phone's share menu must open straight from a tap.
+ */
+function CardShareMenu({ card, assets, side, onClose }: { card: CardData; assets: CardAssets; side: Side; onClose: () => void }) {
+  const [image, setImage] = useState<File | null>(null)
+  const [story, setStory] = useState<File | null>(null)
+  useEffect(() => {
+    let live = true
+    // a frame first, so the menu shows before the drawing holds up the page
+    const t = setTimeout(() => {
+      if (!live) return
+      try {
+        setImage(cardFile(card, assets, side))
+      } catch {
+        /* the other options still work */
+      }
+      renderCardStory(card, assets, side).then((f) => live && setStory(f), () => undefined)
+    }, 30)
+    return () => { live = false; clearTimeout(t) }
+  }, [card, assets, side])
+  const name = card.name.trim() || '我'
+  return (
+    <ShareOutMenu
+      heading={`分享自製球員卡${side === 'front' ? '正面' : '反面'}`}
+      title={`${name} 的 HOOPER CARD`}
+      text={`${name} 的 HOOPER CARD — HOOPERALLY. 球員卡生成器`}
+      story={story}
+      image={image}
+      onClose={onClose}
+    />
+  )
+}
+
+const WIDE = '(min-width: 1100px)'
+
+function useWide(): boolean {
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches)
+  useEffect(() => {
+    const mq = matchMedia(WIDE)
+    const on = () => setWide(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return wide
+}
+
 /* ---------- 編輯卡片 ---------- */
 
-function Editor({ card, setCard, assets, onClose }: {
+/** A sheet over the card on phones; on wide screens (`inline`) a panel beside it, always open. */
+function Editor({ card, setCard, assets, onClose, inline = false }: {
+  inline?: boolean
   card: CardData
   setCard: (fn: (c: CardData) => CardData) => void
   assets: CardAssets | null
@@ -173,6 +244,7 @@ function Editor({ card, setCard, assets, onClose }: {
   const { toast, confirm } = useUI()
   const [cropping, setCropping] = useState<{ slot: 'photo' | 'portrait'; file: File } | null>(null)
   const [asking, setAsking] = useState<Slot | null>(null)
+  const [tab, setTab] = useState<Tab>('look')
   const inputs = { photo: useRef<HTMLInputElement>(null), portrait: useRef<HTMLInputElement>(null), logo: useRef<HTMLInputElement>(null) }
 
   const set = <K extends keyof CardData>(k: K, v: CardData[K]) => setCard((c) => ({ ...c, [k]: v }))
@@ -180,10 +252,10 @@ function Editor({ card, setCard, assets, onClose }: {
   const setColor = (i: number, v: string) => setCard((c) => ({ ...c, colors: c.colors.map((x, j) => (j === i ? v : x)) as CardData['colors'] }))
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !cropping && !asking && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !inline && !cropping && !asking && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, cropping, asking])
+  }, [onClose, cropping, asking, inline])
 
   /** The first photo asks for consent; the file picker opens from that same tap. */
   const upload = (slot: Slot) => {
@@ -221,108 +293,136 @@ function Editor({ card, setCard, assets, onClose }: {
   const bioLen = [...card.bio].length
 
   return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet hc-editor" role="dialog" aria-modal="true" aria-labelledby="hc-edit-title" onClick={(e) => e.stopPropagation()}>
+    <div className={inline ? 'hc-side' : 'sheet-backdrop'} onClick={inline ? undefined : onClose}>
+      <div
+        className={'hc-editor' + (inline ? ' hc-editor-inline' : ' sheet')}
+        role={inline ? 'region' : 'dialog'}
+        aria-modal={inline ? undefined : true}
+        aria-labelledby="hc-edit-title"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="hc-editor-head">
           <h2 id="hc-edit-title">編輯卡片</h2>
         </div>
 
-        {/* both sides, live, while editing */}
-        <div className="hc-mini">
-          <CardCanvas side="front" card={card} assets={assets} scale={0.6} />
-          <CardCanvas side="back" card={card} assets={assets} scale={0.6} />
+        {/* both sides, live, while editing (beside the card there's no need) */}
+        {!inline && (
+          <div className="hc-mini">
+            <CardCanvas side="front" card={card} assets={assets} scale={0.6} />
+            <CardCanvas side="back" card={card} assets={assets} scale={0.6} />
+          </div>
+        )}
+
+        <div className="hc-toggle hc-tabs" role="tablist" aria-label="編輯項目" style={{ '--n': TABS.length, '--i': TABS.findIndex((t) => t.id === tab) } as CSSProperties}>
+          <span className="hc-toggle-knob" aria-hidden />
+          {TABS.map((t) => (
+            <button key={t.id} type="button" role="tab" id={`hc-tab-${t.id}`} aria-controls={`hc-pane-${t.id}`} aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label}</button>
+          ))}
         </div>
 
-        <section className="hc-sec">
-          <h3>照片</h3>
-          <div className="hc-photos">
-            <PhotoTile label="正面球員照" hint="建議上傳去背 PNG" value={card.photo} sample={SAMPLE_PICS.photo} onPick={() => upload('photo')} onRemove={() => set('photo', '')} />
-            <PhotoTile label="背面大頭照" hint="上半身正面照" value={card.portrait} sample={SAMPLE_PICS.portrait} onPick={() => upload('portrait')} onRemove={() => set('portrait', '')} />
-            <PhotoTile label="球隊 Logo" hint="建議上傳去背 PNG" value={card.logo} sample={SAMPLE_PICS.logo} onPick={() => upload('logo')} onRemove={() => set('logo', '')} contain />
-          </div>
-          {(['photo', 'portrait', 'logo'] as const).map((s) => (
-            <input key={s} ref={inputs[s]} type="file" accept="image/*" hidden onChange={onFile(s)} />
-          ))}
-          <p className="hc-hint">你所提供的照片不會上傳到 HOOPERALLY.。請只上傳你本人或已取得當事人同意的照片。</p>
-        </section>
+        <div className="hc-scroll">
+          {tab === 'look' && (
+            <div className="hc-pane" role="tabpanel" id="hc-pane-look" aria-labelledby="hc-tab-look">
+            <section className="hc-sec">
+              <h3>照片</h3>
+              <div className="hc-photos">
+                <PhotoTile label="正面球員照" hint="建議上傳去背 PNG" value={card.photo} sample={SAMPLE_PICS.photo} onPick={() => upload('photo')} onRemove={() => set('photo', '')} />
+                <PhotoTile label="背面大頭照" hint="上半身正面照" value={card.portrait} sample={SAMPLE_PICS.portrait} onPick={() => upload('portrait')} onRemove={() => set('portrait', '')} />
+                <PhotoTile label="球隊 Logo" hint="建議上傳去背 PNG" value={card.logo} sample={SAMPLE_PICS.logo} onPick={() => upload('logo')} onRemove={() => set('logo', '')} contain />
+              </div>
+              {(['photo', 'portrait', 'logo'] as const).map((s) => (
+                <input key={s} ref={inputs[s]} type="file" accept="image/*" hidden onChange={onFile(s)} />
+              ))}
+              <p className="hc-hint">你所提供的照片不會上傳到 HOOPERALLY.。請只上傳你本人或已取得當事人同意的照片。</p>
+            </section>
+            <section className="hc-sec">
+              <h3>球隊主色</h3>
+              <div className="hc-presets">
+                {COLOR_PRESETS.map((p) => (
+                  <button
+                    key={p.name}
+                    type="button"
+                    className={'hc-preset' + (p.colors.join() === card.colors.join() ? ' on' : '')}
+                    onClick={() => set('colors', p.colors)}
+                    aria-label={`配色：${p.name}`}
+                  >
+                    <span className="hc-swatches" aria-hidden>{p.colors.map((c, i) => <i key={i} style={{ background: c }} />)}</span>
+                    {p.name}
+                  </button>
+                ))}
+              </div>
+              <div className="hc-colors">
+                {(['主色', '副色', '第三色'] as const).map((label, i) => (
+                  <label key={label} className="hc-color">
+                    <span className="hc-color-chip" style={{ '--c': card.colors[i] } as CSSProperties}>
+                      <input type="color" value={card.colors[i]} onChange={(e) => setColor(i, e.target.value)} />
+                    </span>
+                    <b>{label}</b>
+                    <small>{['正面名牌', '卡片外框', '名字與背號'][i]}</small>
+                  </label>
+                ))}
+              </div>
+            </section>
+            </div>
+          )}
 
-        <section className="hc-sec">
-          <h3>基本資料</h3>
-          <label className="field">
-            <span>卡片名字（英文名以空格分兩行）</span>
-            <input value={card.name} maxLength={24} onChange={(e) => set('name', e.target.value)} placeholder="Hooper George" />
-          </label>
-          <div className="hc-two">
-            <label className="field">
-              <span>背號</span>
-              <input value={card.number} maxLength={3} inputMode="numeric" onChange={(e) => set('number', e.target.value.replace(/[^0-9]/g, ''))} placeholder="23" />
-            </label>
-            <label className="field">
-              <span>球隊名稱</span>
-              <input value={card.team} maxLength={30} onChange={(e) => set('team', e.target.value)} placeholder="HOOPERALLY. HOOPERS" />
-            </label>
-          </div>
-        </section>
-
-        <section className="hc-sec">
-          <h3>球隊主色</h3>
-          <div className="hc-presets">
-            {COLOR_PRESETS.map((p) => (
-              <button
-                key={p.name}
-                type="button"
-                className={'hc-preset' + (p.colors.join() === card.colors.join() ? ' on' : '')}
-                onClick={() => set('colors', p.colors)}
-                aria-label={`配色：${p.name}`}
-              >
-                <span className="hc-swatches" aria-hidden>{p.colors.map((c, i) => <i key={i} style={{ background: c }} />)}</span>
-                {p.name}
-              </button>
-            ))}
-          </div>
-          <div className="hc-colors">
-            {(['主色', '副色', '第三色'] as const).map((label, i) => (
-              <label key={label} className="hc-color">
-                <span className="hc-color-chip" style={{ '--c': card.colors[i] } as CSSProperties}>
-                  <input type="color" value={card.colors[i]} onChange={(e) => setColor(i, e.target.value)} />
-                </span>
-                <b>{label}</b>
-                <small>{['正面名牌', '卡片外框', '名字與背號'][i]}</small>
+          {tab === 'info' && (
+            <div className="hc-pane" role="tabpanel" id="hc-pane-info" aria-labelledby="hc-tab-info">
+            <section className="hc-sec">
+              <h3>基本資料</h3>
+              <label className="set-field">
+                <span>卡片名字（英文名以空格分兩行）</span>
+                <input className="set-big" value={card.name} maxLength={24} onChange={(e) => set('name', e.target.value)} placeholder="Hooper George" />
               </label>
-            ))}
-          </div>
-        </section>
-
-        <section className="hc-sec">
-          <h3>
-            個人簡介 <small className={bioLen > 300 ? 'over' : ''}>{bioLen} / 320</small>
-          </h3>
-          <label className="field">
-            <textarea value={card.bio} rows={7} maxLength={320} onChange={(e) => set('bio', e.target.value)} placeholder="你的球風、位置、招牌動作…" aria-label="個人簡介" />
-          </label>
-          <p className="hc-hint">空一行可以分段；文字太長時卡片上的字會自動縮小。</p>
-        </section>
-
-        <section className="hc-sec">
-          <h3>數據</h3>
-          <div className="hc-stats">
-            {STAT_COLUMNS.map((c) => (
-              <label key={c.key} className={'field' + (c.key === 'season' || c.key === 'team' ? ' wide' : '')}>
-                <span>{c.label} <small>{c.hint}</small></span>
-                <input
-                  value={card.stats[c.key]}
-                  maxLength={c.key === 'team' ? 12 : c.key === 'season' ? 9 : 6}
-                  inputMode={c.key === 'team' ? 'text' : c.key === 'season' ? 'numeric' : 'decimal'}
-                  onChange={(e) => setStat(c.key, e.target.value)}
-                />
+              <div className="hc-two">
+                <label className="set-field">
+                  <span>背號</span>
+                  <input className="set-big set-handle" value={card.number} maxLength={3} inputMode="numeric" onChange={(e) => set('number', e.target.value.replace(/[^0-9]/g, ''))} placeholder="23" />
+                </label>
+                <label className="set-field">
+                  <span>球隊名稱</span>
+                  <input className="set-big set-handle" value={card.team} maxLength={30} onChange={(e) => set('team', e.target.value)} placeholder="HOOPERALLY. HOOPERS" />
+                </label>
+              </div>
+            </section>
+            <section className="hc-sec">
+              <h3>
+                個人簡介 <small className={bioLen > 300 ? 'over' : ''}>{bioLen} / 320</small>
+              </h3>
+              <label className="set-field">
+                <textarea className="set-area" value={card.bio} rows={7} maxLength={320} onChange={(e) => set('bio', e.target.value)} placeholder="你的球風、位置、招牌動作…" aria-label="個人簡介" />
               </label>
-            ))}
-          </div>
-        </section>
+              <p className="hc-hint">空一行可以分段；文字太長時卡片上的字會自動縮小。</p>
+            </section>
+            </div>
+          )}
+
+          {tab === 'stats' && (
+            <div className="hc-pane" role="tabpanel" id="hc-pane-stats" aria-labelledby="hc-tab-stats">
+            <section className="hc-sec">
+              <h3>數據</h3>
+              <div className="hc-stats">
+                {STAT_COLUMNS.map((c) => (
+                  <label key={c.key} className={'set-field' + (c.key === 'season' || c.key === 'team' ? ' wide' : '')}>
+                    <span>{c.label} <small>{c.hint}</small></span>
+                    <input
+                      className="set-big set-handle"
+                      value={card.stats[c.key]}
+                      maxLength={c.key === 'team' ? 12 : c.key === 'season' ? 9 : 6}
+                      inputMode={c.key === 'team' ? 'text' : c.key === 'season' ? 'numeric' : 'decimal'}
+                      onChange={(e) => setStat(c.key, e.target.value)}
+                    />
+                  </label>
+                ))}
+              </div>
+            </section>
+            </div>
+          )}
+        </div>
 
         <div className="hc-editor-foot">
           <button type="button" className="btn btn-ghost" onClick={reset}>重設為範例卡</button>
-          <button type="button" className="btn btn-primary" onClick={onClose}>完成</button>
+          {!inline && <button type="button" className="btn btn-primary" onClick={onClose}>完成</button>}
         </div>
       </div>
 

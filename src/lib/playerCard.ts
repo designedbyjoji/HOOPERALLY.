@@ -2,6 +2,7 @@ import modelPhoto from '../assets/Model.png'
 import modelAvatar from '../assets/model-avatar.png'
 import wordmarkSvg from '../assets/HOOPERALLY..svg?raw'
 import dbjSvg from '../assets/DBJ.svg?raw'
+import courtBlack from '../assets/court-black.jpg'
 
 /**
  * 球員卡生成器 (HOOPER CARD): the card's data, where it is kept, and how both sides are drawn.
@@ -593,16 +594,107 @@ export function renderSide(canvas: HTMLCanvasElement, side: 'front' | 'back', ca
   ;(side === 'front' ? drawFront : drawBack)(ctx, card, a)
 }
 
+const fileBase = (card: CardData) =>
+  'hooper-card-' + (displayName(card.name).replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'me')
+
+/** A canvas as a PNG file, without waiting (toBlob is async). */
+function pngFile(c: HTMLCanvasElement, name: string): File {
+  const url = c.toDataURL('image/png')
+  const bin = atob(url.slice(url.indexOf(',') + 1))
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new File([bytes], name, { type: 'image/png' })
+}
+
+/** One side as a PNG file, 1500 × 2100. */
+export function cardFile(card: CardData, a: CardAssets, side: 'front' | 'back'): File {
+  const c = document.createElement('canvas')
+  renderSide(c, side, card, a, 3)
+  return pngFile(c, `${fileBase(card)}-${side}.png`)
+}
+
 /** Both sides as PNG files, made without waiting so the share menu can open straight from the tap. */
 export function cardFiles(card: CardData, a: CardAssets): File[] {
-  const base = 'hooper-card-' + (displayName(card.name).replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'me')
-  return (['front', 'back'] as const).map((side) => {
-    const c = document.createElement('canvas')
-    renderSide(c, side, card, a, 3)
-    const url = c.toDataURL('image/png')
-    const bin = atob(url.slice(url.indexOf(',') + 1))
-    const bytes = new Uint8Array(bin.length)
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-    return new File([bytes], `${base}-${side}.png`, { type: 'image/png' })
-  })
+  return (['front', 'back'] as const).map((side) => cardFile(card, a, side))
+}
+
+/* ---------- 限時動態: the card on white with faint courts, 1080 × 1920 ---------- */
+
+const STORY_W = 1080
+const STORY_H = 1920
+// the card, from the Figma story frame
+const STORY_CARD = { x: 59, y: 209, w: 964 }
+/** the faint courts: rows staggered like bricks, some hidden behind the card */
+const STORY_COURT_W = 196
+const STORY_COURT_STEP_X = 520
+const STORY_COURT_STEP_Y = 96
+
+/** The black court drawing as a light grey shape (its darkness becomes the alpha). */
+function fadeCourt(img: HTMLImageElement): HTMLCanvasElement {
+  const c = document.createElement('canvas')
+  c.width = img.naturalWidth
+  c.height = img.naturalHeight
+  const x = c.getContext('2d')!
+  x.drawImage(img, 0, 0)
+  const data = x.getImageData(0, 0, c.width, c.height)
+  const p = data.data
+  for (let i = 0; i < p.length; i += 4) {
+    const dark = 255 - (p[i] + p[i + 1] + p[i + 2]) / 3
+    p[i + 3] = dark * 0.11
+    p[i] = p[i + 1] = p[i + 2] = 0
+  }
+  x.putImageData(data, 0, 0)
+  return c
+}
+
+/** The side shown, as an Instagram story: on white with faint courts, YOU. UP NEXT. and HOOPERALLY. | joji below. */
+export async function renderCardStory(card: CardData, a: CardAssets, side: 'front' | 'back'): Promise<File> {
+  await Promise.all([
+    loadCardFonts(card),
+    document.fonts?.load(`400 32px ${DISPLAY}`, 'YOU.UPNEXT'),
+  ]).catch(() => undefined)
+  const court = await cached(courtBlack)
+
+  const c = document.createElement('canvas')
+  c.width = STORY_W
+  c.height = STORY_H
+  const ctx = c.getContext('2d')!
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, STORY_W, STORY_H)
+
+  if (court) {
+    const faint = fadeCourt(court)
+    const h = STORY_COURT_W * (court.naturalHeight / court.naturalWidth)
+    for (let row = 0, y = -40; y < STORY_H; row++, y += STORY_COURT_STEP_Y) {
+      for (let x = (row % 2 ? 30 : 290) - STORY_COURT_STEP_X; x < STORY_W; x += STORY_COURT_STEP_X) {
+        ctx.drawImage(faint, x, y, STORY_COURT_W, h)
+      }
+    }
+  }
+
+  // the card, with its shadow
+  const { x, y, w } = STORY_CARD
+  const k = w / CARD_W
+  const card3 = document.createElement('canvas')
+  renderSide(card3, side, card, a, k)
+  ctx.save()
+  ctx.shadowColor = 'rgb(0 0 0 / .4)'
+  ctx.shadowBlur = 30
+  ctx.shadowOffsetY = 14
+  ctx.drawImage(card3, x, y)
+  ctx.restore()
+
+  // under it: YOU. UP NEXT.    HOOPERALLY. | joji  (same place as the other stories)
+  ctx.fillStyle = '#161616'
+  ctx.textBaseline = 'alphabetic'
+  ctx.textAlign = 'left'
+  ctx.font = `400 32px ${DISPLAY}`
+  spacing(ctx, 5)
+  ctx.fillText('YOU. UP NEXT.', 66, 1754)
+  spacing(ctx, 0)
+  if (a.wordmark) ctx.drawImage(a.wordmark, 632, 1735, 198, 198 * (25 / 332))
+  ctx.fillRect(850, 1717, 5, 50)
+  if (a.credit) ctx.drawImage(a.credit, 873, 1719, 150, 150 * (66 / 213))
+
+  return pngFile(c, `${fileBase(card)}-story.png`)
 }

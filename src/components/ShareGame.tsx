@@ -175,15 +175,19 @@ function useStoryFile(game: Game): File | null {
  * (A web page can't see which app is picked inside the phone's menu, so the Instagram question has to
  * come from our own list.) Used by 分享球局 and 分享球員卡.
  * `story`: the 1080 × 1920 image for 限時動態, null while it's still being drawn.
+ * `image`: share this picture instead of a link (球員卡生成器: the card lives only on the phone, so it has
+ * no link). LINE, Instagram 訊息 and 分享到… then all go through the phone's share menu with the picture,
+ * where LINE or Instagram is picked; computers download it.
  */
-export function ShareOutMenu({ heading, title, text, url, linkName, story, onClose }: {
+export function ShareOutMenu({ heading, title, text, url = '', linkName = '連結', story, image, onClose }: {
   heading: string
   title: string
   text: string
-  url: string
+  url?: string
   /** for the toast after copying, e.g. 球局連結 */
-  linkName: string
+  linkName?: string
   story: File | null
+  image?: File | null
   onClose: () => void
 }) {
   const { toast } = useUI()
@@ -208,31 +212,36 @@ export function ShareOutMenu({ heading, title, text, url, linkName, story, onClo
     onClose()
   }
 
+  /** the picture through the phone's share menu; computers: download it */
+  const sendImage = (file: File | null | undefined, done: string) => {
+    if (!file) return
+    if (navigator.canShare?.({ files: [file] })) return void share({ files: [file] })
+    const href = URL.createObjectURL(file)
+    const a = document.createElement('a')
+    a.href = href
+    a.download = file.name
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(href), 1000)
+    toast(done)
+    onClose()
+  }
+  const withImage = image !== undefined
+
   const toLine = () => {
+    if (withImage) return sendImage(image, '已下載圖片，可以在 LINE 傳送')
     window.open(`https://line.me/R/share?text=${encodeURIComponent(`${text}\n${url}`)}`, '_blank', 'noopener')
     onClose()
   }
   // the phone's own share menu, with the link
-  const toSystem = () => (hasShare ? void share({ title, text, url }) : void copyLink())
+  const toSystem = () => (withImage ? sendImage(image, '已下載圖片') : hasShare ? void share({ title, text, url }) : void copyLink())
   // Instagram → 限時動態: the story image alone, so Instagram offers 限時動態. Computers: download it.
-  const toStory = () => {
-    if (!story) return
-    if (navigator.canShare?.({ files: [story] })) return void share({ files: [story] })
-    const href = URL.createObjectURL(story)
-    const a = document.createElement('a')
-    a.href = href
-    a.download = story.name
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(href), 1000)
-    toast('已下載限動圖片')
-    onClose()
-  }
+  const toStory = () => sendImage(story, '已下載限動圖片')
   /**
    * Instagram → 訊息: the link through the phone's share menu. Picking Instagram there opens Instagram's
    * own "send to" list with the link attached: tick friends and send, nothing to paste.
    * (A web page can't open that list by itself.) Computers: copy the link.
    */
-  const toIgMessage = () => (hasShare ? void share({ text, url }) : void copyLink())
+  const toIgMessage = () => (withImage ? sendImage(image, '已下載圖片，可以在 Instagram 傳送') : hasShare ? void share({ text, url }) : void copyLink())
 
   return (
     <div className="out-backdrop" onClick={(e) => { e.stopPropagation(); onClose() }}>
@@ -241,16 +250,16 @@ export function ShareOutMenu({ heading, title, text, url, linkName, story, onClo
         {step === 'apps' ? (
           <>
             <h3 id="out-title">{heading}</h3>
-            <button type="button" onClick={toLine}>LINE</button>
+            <button type="button" onClick={toLine} disabled={withImage && !image}>LINE</button>
             <button type="button" onClick={() => setStep('instagram')}>Instagram</button>
-            <button type="button" onClick={toSystem}>分享到…</button>
+            <button type="button" onClick={toSystem} disabled={withImage && !image}>分享到…</button>
             <button type="button" onClick={onClose}>取消</button>
           </>
         ) : (
           <>
             <h3 id="out-title">分享到 Instagram</h3>
             <button type="button" onClick={toStory} disabled={!story}>{story ? '限時動態' : '準備限動圖片中…'}</button>
-            <button type="button" onClick={toIgMessage}>訊息</button>
+            <button type="button" onClick={toIgMessage} disabled={withImage && !image}>訊息</button>
             <button type="button" onClick={() => setStep('apps')}>返回</button>
           </>
         )}

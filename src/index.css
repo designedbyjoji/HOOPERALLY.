@@ -2238,6 +2238,14 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 }
 .set-handle { font-size: 19px; font-weight: 700; letter-spacing: .02em; padding-top: 9px; }
 .set-big:focus { border-bottom-color: rgb(255 255 255 / .5); }
+/* a longer text in the same style: no box, the underline only while typing */
+.set-area {
+  width: 100%; padding: 2px 0 8px; border: 0; border-bottom: 1.5px solid transparent; border-radius: 0; outline: 0; background: none; resize: vertical;
+  font-size: 16px; font-weight: 500; line-height: 1.75; letter-spacing: .02em; color: #fff; caret-color: #fff;
+  transition: border-color .2s;
+}
+.set-area:focus { border-bottom-color: rgb(255 255 255 / .5); }
+.set-big::placeholder, .set-area::placeholder { color: rgb(255 255 255 / .22); }
 
 .set-loc { display: inline-flex; align-items: center; gap: 14px; align-self: flex-start; font-size: 28px; font-weight: 900; letter-spacing: .04em; color: #fff; }
 .set-chev { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #fff; color: #161616; transition: rotate .2s; }
@@ -3038,7 +3046,7 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
   background-color: rgb(40 40 40 / .7);
   animation: slide-up .2s ease-out;
 }
-.out-menu h3 { margin: 0 0 8px; text-align: center; font-size: 19px; font-weight: 700; letter-spacing: .06em; }
+.out-menu h3 { margin: 0 0 8px; color: #fff; text-align: center; font-size: 19px; font-weight: 700; letter-spacing: .06em; }
 .out-menu button {
   height: 56px; border-radius: 999px; background: rgb(255 255 255 / .12);
   color: #fff; font-size: 17px; font-weight: 700; letter-spacing: .04em;
@@ -3547,17 +3555,33 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .hc-privacy a { margin-left: 4px; color: inherit; text-decoration: underline; }
 
 /* 編輯卡片 */
-.hc-editor { max-width: 560px !important; max-height: 92dvh; overflow-y: auto; gap: 0; color: var(--text); overscroll-behavior: contain; }
-.hc-editor-head { position: sticky; top: -22px; z-index: 2; display: flex; align-items: center; justify-content: space-between; margin: -22px -18px 0; padding: 18px 18px 12px; background: #1f1f1f; }
+/* a fixed height, so switching parts never makes the sheet jump */
+.hc-editor { max-width: 560px !important; height: min(92dvh, 880px); overflow: hidden; gap: 0; color: var(--text); }
+.hc-editor-head { flex: none; display: flex; align-items: center; justify-content: space-between; margin: -22px -18px 0; padding: 18px 18px 12px; background: #1f1f1f; }
 .hc-mini { display: flex; justify-content: center; gap: 14px; padding: 6px 0 18px; }
 .hc-mini canvas { width: min(38vw, 150px); height: auto; aspect-ratio: 5 / 7; border-radius: 3px; box-shadow: 0 4px 12px rgb(0 0 0 / .5); }
 .hc-sec { display: flex; flex-direction: column; gap: 12px; padding: 18px 0; border-top: 1px solid var(--line); }
+.hc-pane .hc-sec:first-child { border-top: 0; padding-top: 8px; }
+.hc-pane { animation: fade-in .2s; }
+
+/* title, preview and switch stay put; only the chosen part scrolls */
+.hc-mini { flex: none; }
+.hc-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -18px; padding: 0 18px; }
+@media (max-height: 700px) { .hc-mini canvas { width: min(28vw, 100px); } }
+
+/* 照片・顏色 | 資料・簡介 | 數據: the 正／反 switch with three stops, sticky under the title */
+.hc-tabs {
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  align-self: center; width: min(100%, 330px); height: 38px; margin: 0 0 14px; flex: none;
+}
+.hc-tabs button { font-size: 13.5px; letter-spacing: .04em; white-space: nowrap; }
+.hc-tabs .hc-toggle-knob { width: calc((100% - 4px) / var(--n)); translate: calc(100% * var(--i)) 0; }
 .hc-sec h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0; font-size: 15px; font-weight: 800; letter-spacing: .06em; }
 .hc-sec h3 small { font: 500 12px var(--font-num); color: var(--muted); }
 .hc-sec h3 small.over { color: var(--accent); }
 .hc-hint { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted); }
-.hc-two { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; }
-.field small { font-size: 11px; opacity: .7; }
+.hc-two { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 20px; }
+.set-field small { font-size: 11px; opacity: .7; }
 
 .hc-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .hc-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; text-align: center; }
@@ -3591,12 +3615,11 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .hc-color-chip input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 
 /* SEASON and TEAM side by side, then the numbers three to a row */
-.hc-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-.hc-stats .field { grid-column: span 2; }
-.hc-stats .field.wide { grid-column: span 3; }
-.hc-stats .field input { font-family: var(--font-num); }
+.hc-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px 20px; }
+.hc-stats .set-field { grid-column: span 2; }
+.hc-stats .set-field.wide { grid-column: span 3; }
 
-.hc-editor-foot { position: sticky; bottom: calc(-18px - var(--safe-b)); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 -18px calc(-18px - var(--safe-b)); padding: 14px 18px calc(14px + var(--safe-b)); background: #1f1f1f; border-top: 1px solid var(--line); }
+.hc-editor-foot { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 -18px calc(-18px - var(--safe-b)); padding: 14px 18px calc(14px + var(--safe-b)); background: #1f1f1f; border-top: 1px solid var(--line); }
 .hc-consent { z-index: 60; align-items: center; padding: 18px; }
 .hc-consent .dialog { border-radius: 22px; }
 
@@ -3608,5 +3631,35 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   .hc-flip { width: 420px; }
   .hc-btn { min-width: 132px; height: 48px; font-size: 16px; }
   .hc-editor { max-width: 560px !important; }
-  .hc-editor-foot { bottom: -22px; margin-bottom: -22px; padding-bottom: 14px; }
+  .hc-editor-foot { margin-bottom: -22px; padding-bottom: 14px; }
 }
+
+/* wide screens: the card on the left, 編輯卡片 open on the right */
+.hc-stage { display: flex; flex-direction: column; align-items: center; width: 100%; }
+@media (min-width: 1100px) {
+  .hc-body.wide {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 520px); align-items: start; gap: 56px;
+    max-width: 1180px; padding: 34px 48px 40px;
+  }
+  .hc-body.wide .hc-stage { position: sticky; top: 130px; }
+  .hc-editor-inline {
+    display: flex; flex-direction: column; width: 100%; max-width: none !important;
+    height: auto; min-height: calc(100dvh - 170px); padding: 22px 22px 22px;
+    border-radius: 22px; background: #1f1f1f; color: var(--text);
+    box-shadow: 0 14px 30px rgb(0 0 0 / .3);
+  }
+  .hc-editor-inline .hc-editor-head { margin: -22px -22px 0; padding: 30px 30px 26px; border-radius: 22px 22px 0 0; }
+  .hc-editor-inline .hc-editor-head h2 { font-size: 22px; }
+  /* beside the card the panel just grows with its content (the page scrolls), with roomier spacing */
+  .hc-editor-inline .hc-scroll { flex: none; overflow: visible; margin: 0 -22px; padding: 0 30px 10px; }
+  .hc-editor-inline .hc-tabs { width: min(100%, 360px); height: 42px; margin-bottom: 30px; }
+  .hc-editor-inline .hc-tabs button { font-size: 14.5px; }
+  .hc-editor-inline .hc-sec { gap: 18px; padding: 28px 0; }
+  .hc-editor-inline .hc-pane .hc-sec:first-child { padding-top: 4px; }
+  .hc-editor-inline .hc-sec h3 { font-size: 16px; }
+  .hc-editor-inline .hc-photos, .hc-editor-inline .hc-colors { gap: 14px; }
+  .hc-editor-inline .hc-presets { gap: 10px; }
+  .hc-editor-inline .hc-stats { gap: 26px 24px; }
+  .hc-editor-inline .hc-editor-foot { grid-template-columns: 1fr; margin: auto -22px -22px; padding: 18px 30px; border-radius: 0 0 22px 22px; }
+}
+.hc-head .share-btn:disabled { opacity: .3; }
