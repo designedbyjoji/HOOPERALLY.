@@ -1,0 +1,49 @@
+<!doctype html>
+<!--
+  Source of public/og.png, the 1200×630 picture LINE / Facebook / X show when someone shares a HOOPERALLY. link.
+  Re-render it with: node scripts/og-image.mjs
+-->
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" href="/fonts/fonts.css" />
+    <style>
+      * { margin: 0; box-sizing: border-box; }
+      html, body { width: 1200px; height: 630px; overflow: hidden; }
+      body {
+        position: relative;
+        background: #641919;
+        color: #f6f3ee;
+        font-family: 'Chiron Hei HK', 'PingFang TC', sans-serif;
+      }
+      .pattern { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .14; }
+      .hero {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px;
+        padding-bottom: 36px;
+      }
+      .wordmark { width: 640px; height: auto; display: block; }
+      .tagline { font-size: 56px; font-weight: 700; letter-spacing: .08em; }
+      .url {
+        position: absolute; left: 0; right: 0; bottom: 48px; text-align: center;
+        font-size: 24px; font-weight: 400; letter-spacing: .14em; color: #f6f3eecc;
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="pattern" aria-hidden="true">
+      <defs>
+        <pattern id="courts" width="400" height="270" patternUnits="userSpaceOnUse" x="-50" y="-40">
+          <image href="/assets/court.webp" x="0" y="0" width="160" height="85" />
+          <image href="/assets/court.webp" x="200" y="135" width="160" height="85" />
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#courts)" />
+    </svg>
+    <div class="hero">
+      <img class="wordmark" src="/assets/HOOPERALLY..svg" alt="HOOPERALLY." />
+      <p class="tagline">球聚，球友集結</p>
+    </div>
+    <p class="url">hooperally.com</p>
+  </body>
+</html>
