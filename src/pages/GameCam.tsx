@@ -8,7 +8,7 @@ import { canRecord, pickVideoType } from '../lib/tacticVideo'
 import { buzz, useWakeLock } from '../lib/gameClock'
 import { addChunk, beginClip, clearClip, readClip } from '../lib/clipStore'
 import {
-  FRAME, PANEL_PAD, TEAM_MAX, bugBox, bugHits, bugSize, clockLeft, drawFrame, fontsChanged, hasSavedBug, loadBug,
+  BUG_STYLES, FRAME, PANEL_PAD, TEAM_MAX, asPanel, bugBox, bugHits, bugSize, clockLeft, drawFrame, fontsChanged, hasSavedBug, loadBug,
   nextPeriod, paintPanel, pause, periodName, resetShot, saveBug, shotEnd, shotOn, toPeriod, toggleClock,
 } from '../lib/scorebug'
 import type { Brand, Bug, Periods, Show, Side } from '../lib/scorebug'
@@ -142,7 +142,7 @@ export function GameCam() {
           pc.width = w
           pc.height = h
         }
-        paintPanel(pc, bugRef.current, t)
+        paintPanel(pc, asPanel(bugRef.current), t)
       }
       raf = requestAnimationFrame(frame)
     }
@@ -178,7 +178,7 @@ export function GameCam() {
 
   const name = (side: Side) => b[side].trim() || (side === 'away' ? 'AWAY' : 'HOME')
   const score = (side: Side, d: 1 | -1) => {
-    setB((s) => ({ ...s, score: { ...s.score, [side]: Math.max(0, s.score[side] + d) } }))
+    setB((s) => ({ ...s, score: { ...s.score, [side]: Math.max(0, s.score[side] + d) }, timeoutBy: null }))
     navigator.vibrate?.(d === 1 ? 15 : [30, 40, 30])
   }
   const tapClock = () => {
@@ -194,7 +194,12 @@ export function GameCam() {
     const used = b.used[side] + d
     if (used > b.timeouts) return toast(b.timeouts ? `${name(side)} 的暫停已經用完` : '沒有設定暫停次數')
     if (used < 0) return
-    setB((s) => ({ ...pause(s, Date.now()), used: { ...s.used, [side]: used } }))
+    setB((s) => ({
+      ...pause(s, Date.now()),
+      used: { ...s.used, [side]: used },
+      // the bar and the block say TIMEOUT for that team until play goes on
+      timeoutBy: d === 1 ? side : s.timeoutBy === side ? null : s.timeoutBy,
+    }))
     navigator.vibrate?.(d === 1 ? 15 : [30, 40, 30])
     toast(d === 1 ? `${name(side)} 暫停，剩 ${b.timeouts - used} 次` : `${name(side)} 退回一次暫停`)
   }
@@ -219,7 +224,9 @@ export function GameCam() {
   }
 
   const box = bugBox(b)
-  const size = bugSize(b)
+  // upright, the big scorebug to score with is always the classic card: the others are too small to tap
+  const panelB = asPanel(b)
+  const size = bugSize(panelB)
   const live = rec.phase === 'recording'
   const hitProps = {
     b,
@@ -261,7 +268,7 @@ export function GameCam() {
               height: `${(size.h / (size.h + PANEL_PAD * 2)) * 100}%`,
             }}
           >
-            <BugHits {...hitProps} />
+            <BugHits {...hitProps} b={panelB} />
           </div>
         </div>
       )}
@@ -679,6 +686,13 @@ function BugSettings({ open, b, setB, origin, onClose, onReset }: {
             <IconBack />
             <span>SCOREBUG</span>
           </button>
+          <div className="gc-set-styles" role="radiogroup" aria-label="SCOREBUG 樣式">
+            {BUG_STYLES.map(({ k, label }) => (
+              <button key={k} role="radio" aria-checked={b.style === k} className={b.style === k ? 'on' : ''} onClick={() => setB((s) => ({ ...s, style: k }))}>
+                {label}
+              </button>
+            ))}
+          </div>
           <button className="gc-set-reset" onClick={onReset}>重設比賽</button>
         </header>
 

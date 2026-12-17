@@ -3400,6 +3400,13 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-set-back span { font-family: var(--font-display); font-size: calc(22 * var(--u)); letter-spacing: .14em; }
 .gc-set-reset { padding: calc(8 * var(--u)) 0; font-size: max(13px, calc(15 * var(--u))); font-weight: 700; letter-spacing: .08em; color: rgb(255 255 255 / .45); }
 .gc-set-reset:hover { color: #fff; }
+.gc-set-styles { display: flex; gap: calc(6 * var(--u)); padding: calc(4 * var(--u)); border-radius: 99px; background: rgb(255 255 255 / .07); }
+.gc-set-styles button {
+  padding: calc(6 * var(--u)) calc(16 * var(--u)); border-radius: 99px;
+  font-size: max(12px, calc(14 * var(--u))); font-weight: 700; letter-spacing: .08em; color: rgb(255 255 255 / .5);
+  transition: background .15s, color .15s;
+}
+.gc-set-styles button.on { background: #fff; color: #161616; }
 .gc-set input { background: none; border: 0; color: #fff; outline: 0; font-family: var(--font-display); text-align: center; text-transform: uppercase; }
 .gc-set input::placeholder { color: #fff; opacity: 1; }
 .gc-set input:focus::placeholder { opacity: .3; }

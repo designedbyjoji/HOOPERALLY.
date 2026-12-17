@@ -10,6 +10,14 @@ import { formatClock, tenths } from './gameClock'
 
 export type Side = 'away' | 'home'
 export type Periods = 1 | 2 | 4
+/** the scorebug's look: the white card, a flat broadcast bar, or a small block in the corner */
+export type BugStyle = 'classic' | 'bar' | 'stack'
+
+export const BUG_STYLES: { k: BugStyle; label: string }[] = [
+  { k: 'classic', label: '經典' },
+  { k: 'bar', label: '橫條' },
+  { k: 'stack', label: '直排' },
+]
 
 /** the scorebug's parts that can be turned off (the score and the team names always show) */
 export interface Show {
@@ -22,6 +30,7 @@ export interface Show {
 }
 
 export interface Bug {
+  style: BugStyle
   game: string
   away: string
   home: string
@@ -44,6 +53,8 @@ export interface Bug {
   endAt: number | null
   /** the game clock's ms-left when the shot clock was last reset */
   shotAnchor: number
+  /** the team that called the timeout now being taken: shown until play goes on */
+  timeoutBy: Side | null
 }
 
 const KEY = 'hooperally.gamecam'
@@ -53,6 +64,7 @@ const OT_MINUTES = 5
 export const TEAM_MAX = 5
 
 export const DEFAULT_BUG: Bug = {
+  style: 'classic',
   game: '',
   away: '',
   home: '',
@@ -67,6 +79,7 @@ export const DEFAULT_BUG: Bug = {
   left: 12 * 60_000,
   endAt: null,
   shotAnchor: 12 * 60_000,
+  timeoutBy: null,
 }
 
 export function loadBug(): Bug {
@@ -78,6 +91,7 @@ export function loadBug(): Bug {
     // saved before the parts could be turned off, when a shot clock of 0 meant "no shot clock"
     if (!b.shot) b.show = { ...b.show, shot: false }
     if (!b.shot) b.shot = DEFAULT_BUG.shot
+    if (!BUG_STYLES.some((s) => s.k === b.style)) b.style = DEFAULT_BUG.style
     b.away = [...b.away].slice(0, TEAM_MAX).join('')
     b.home = [...b.home].slice(0, TEAM_MAX).join('')
     // a clock that ran out while the page was closed
@@ -107,14 +121,14 @@ export function toggleClock(b: Bug, t: number): Bug {
   if (b.left <= 0) return b
   // a shot clock that ran out starts full again
   const out = (shotLeft(b, b.left) ?? 1) <= 0
-  return { ...b, endAt: t + b.left, shotAnchor: out ? b.left : b.shotAnchor }
+  return { ...b, endAt: t + b.left, shotAnchor: out ? b.left : b.shotAnchor, timeoutBy: null }
 }
 export const pause = (b: Bug, t: number): Bug => (b.endAt !== null ? { ...b, left: clockLeft(b, t), endAt: null } : b)
 export const resetShot = (b: Bug, t: number): Bug => ({ ...b, shotAnchor: clockLeft(b, t) })
 /** to the start of `period`, clock stopped and full */
 export function toPeriod(b: Bug, period: number): Bug {
   const ms = periodMs(b, period)
-  return { ...b, period, left: ms, endAt: null, shotAnchor: ms }
+  return { ...b, period, left: ms, endAt: null, shotAnchor: ms, timeoutBy: null }
 }
 export const nextPeriod = (b: Bug) => toPeriod(b, (b.period + 1) % (b.periods + 1))
 
@@ -133,8 +147,15 @@ const DISPLAY = '"Dela Gothic One", "Chiron Hei HK", sans-serif'
 
 /** whether the strip under the scores (timeouts, game name) shows */
 const hasStrip = (b: Bug) => b.show.timeouts || b.show.game
-/** the scorebug's size in bug units: without the strip it is only the top card */
-export const bugSize = (b: Bug) => ({ w: BW, h: hasStrip(b) ? BH : 115 })
+/** the scorebug's size in its own units (each style has its own): it changes with what it shows */
+export function bugSize(b: Bug): { w: number; h: number } {
+  if (b.style === 'bar') return barLayout(b)
+  if (b.style === 'stack') return stackLayout(b)
+  return { w: BW, h: hasStrip(b) ? BH : 115 }
+}
+
+/** the portrait page's big scorebug, to score with: always the classic card (the others are too small to tap) */
+export const asPanel = (b: Bug): Bug => (b.style === 'classic' ? b : { ...b, style: 'classic' })
 
 export interface Box {
   x: number
@@ -145,11 +166,15 @@ export interface Box {
   h: number
 }
 
-/** Where the scorebug sits in the frame: centred, its bottom edge near the bottom. */
+/**
+ * Where the scorebug sits in the frame, its bottom edge near the bottom: the card and the bar centred,
+ * the block in the bottom-right corner (bottom-left is under the page's SCOREBUG button). Its scale stays put when parts are turned off; it just gets smaller.
+ */
 export function bugBox(b: Bug, w = FRAME.w, h = FRAME.h): Box {
-  const k = (w * 0.345) / BW
-  const bh = bugSize(b).h * k
-  return { x: (w - BW * k) / 2, y: h - h * 0.055 - BH * k + (BH * k - bh), k, w: BW * k, h: bh }
+  const s = bugSize(b)
+  const k = b.style === 'bar' ? (w * 0.42) / BAR_FULL : b.style === 'stack' ? (w * 0.2) / ST.w : (w * 0.345) / BW
+  const x = b.style === 'stack' ? w * 0.965 - s.w * k : (w - s.w * k) / 2
+  return { x, y: h - h * 0.055 - s.h * k, k, w: s.w * k, h: s.h * k }
 }
 
 /** What the centre box shows, and where (bug units). */
@@ -164,8 +189,22 @@ function centre(b: Bug, shot: boolean) {
 
 type Rect = { left: number; top: number; width: number; height: number }
 
+export interface Hits {
+  away: Rect
+  home: Rect
+  clock: Rect | null
+  period: Rect | null
+  shot: Rect | null
+  awayTO: Rect | null
+  homeTO: Rect | null
+  /** opens the settings */
+  game: Rect | null
+}
+
 /** The scorebug's tap targets, in fractions of the scorebug (for the buttons laid over the canvas). */
-export function bugHits(b: Bug) {
+export function bugHits(b: Bug): Hits {
+  if (b.style === 'bar') return barHits(b)
+  if (b.style === 'stack') return stackHits(b)
   const { h } = bugSize(b)
   const r = (x: number, y: number, w: number, hh: number): Rect => ({ left: x / BW, top: y / h, width: w / BW, height: hh / h })
   const c = centre(b, shotOn(b))
@@ -228,7 +267,7 @@ function bugKey(b: Bug, t: number): string {
     b.game, b.away, b.home, b.score.away, b.score.home,
     formatClock(left), left === 0, b.period, b.periods,
     shot === null ? '-' : (tenths(shot) ?? Math.ceil(shot / 1000)), shot !== null && shot <= 5000,
-    b.timeouts, b.used.away, b.used.home, Object.values(b.show).join(''),
+    b.timeouts, b.used.away, b.used.home, Object.values(b.show).join(''), b.style, b.timeoutBy,
   ].join('|')
 }
 
@@ -276,9 +315,10 @@ export function paintPanel(canvas: HTMLCanvasElement, b: Bug, t: number) {
   const { scratch } = p
   scratch.width = canvas.width
   scratch.height = canvas.height
-  const k = canvas.width / (BW + PANEL_PAD * 2)
+  const size = bugSize(b)
+  const k = canvas.width / (size.w + PANEL_PAD * 2)
   const sc = scratch.getContext('2d')!
-  drawBug(sc, b, t, { x: PANEL_PAD * k, y: PANEL_PAD * k, k, w: BW * k, h: bugSize(b).h * k })
+  drawBug(sc, b, t, { x: PANEL_PAD * k, y: PANEL_PAD * k, k, w: size.w * k, h: size.h * k })
   const ctx = canvas.getContext('2d')!
   ctx.clearRect(0, 0, canvas.width, canvas.height)
   ctx.drawImage(scratch, 0, 0)
@@ -313,13 +353,14 @@ function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
 
 /** Text whose digits each take the same width, so a running clock doesn't wobble. Centred on (cx, cy). */
 function mono(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number) {
+  // measured against the baseline it is drawn on (the height depends on it)
+  ctx.textBaseline = 'alphabetic'
   const m = ctx.measureText('0')
   const cell = m.width
   const widths = [...text].map((c) => (/\d/.test(c) ? cell : ctx.measureText(c).width))
   let x = cx - widths.reduce((a, v) => a + v, 0) / 2
   const y = cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2
   ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
   ;[...text].forEach((c, i) => {
     ctx.fillText(c, x + widths[i] / 2, y)
     x += widths[i]
@@ -353,6 +394,13 @@ function sideLabel(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: 
 }
 
 function drawBug(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
+  if (b.style === 'bar') drawBar(ctx, b, t, box)
+  else if (b.style === 'stack') drawStack(ctx, b, t, box)
+  else drawClassic(ctx, b, t, box)
+}
+
+/** the white card (the design's own scorebug) */
+function drawClassic(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
   const left = clockLeft(b, t)
   const shot = shotLeft(b, left)
   const c = centre(b, shot !== null)
@@ -465,6 +513,310 @@ function drawBug(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
     ctx.translate(266, 139)
     if (tw > 250) ctx.scale(250 / tw, 1)
     ctx.fillText(name, 0, 0)
+  }
+  ctx.restore()
+}
+
+/* ---------- shared bits for the bar and the block ---------- */
+
+const SHOT_INK = '#f5c242'
+const SHOT_LOW = '#ff5b4f'
+const DARK = '#1b1b1b'
+
+/** One line of text at (x, y), squeezed sideways if it is wider than `max`. */
+function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, max: number, align: CanvasTextAlign = 'center') {
+  ctx.textAlign = align
+  ctx.textBaseline = 'middle'
+  const tw = ctx.measureText(text).width
+  ctx.save()
+  ctx.translate(x, y)
+  if (tw > max) ctx.scale(max / tw, 1)
+  ctx.fillText(text, 0, 1)
+  ctx.restore()
+}
+
+const teamText = (b: Bug, side: Side) =>
+  b.timeoutBy === side ? 'TIMEOUT' : (b[side].trim() || (side === 'away' ? 'AWAY' : 'HOME')).toUpperCase()
+const teamColor = (side: Side) => (side === 'away' ? BLUE : RED)
+
+/** A fixed-length track split into one bar per timeout: left ones `on`, used ones `off`. */
+function timeoutBars(ctx: CanvasRenderingContext2D, b: Bug, side: Side, x: number, y: number, track: number, h: number, on: string, off: string, fromRight = false) {
+  const n = Math.min(b.timeouts, 5)
+  if (!n) return
+  const gap = 5
+  const bw = (track - (n - 1) * gap) / n
+  const remaining = n - b.used[side]
+  for (let i = 0; i < n; i++) {
+    ctx.fillStyle = i < remaining ? on : off
+    rr(ctx, fromRight ? x + track - bw - i * (bw + gap) : x + i * (bw + gap), y, bw, h, h / 2)
+    ctx.fill()
+  }
+}
+
+/* ---------- 橫條: a flat broadcast bar ---------- */
+
+/*
+ * [H.][ AWAY  | 00 ][ HOME  | 00 ] 1ST (12:00) 24
+ * [  ][ ▬▬ ▬▬      ][ ▬▬ ▬▬      ]  GAME NAME
+ * The right-hand part holds whichever of period, clock and shot clock are on; the lower row is there
+ * when timeouts or the game name are.
+ */
+const BAR = { brand: 62, team: 118, score: 58, top: 46, low: 24 }
+const BAR_TEAMS = BAR.brand + (BAR.team + BAR.score) * 2 + 2
+const BAR_PARTS = { period: 42, clock: 92, shot: 36 }
+/** the bar with everything on (it sets the scale, so turning parts off makes it shorter, not bigger) */
+const BAR_FULL = BAR_TEAMS + 10 + BAR_PARTS.period + BAR_PARTS.clock + BAR_PARTS.shot + 12 + 10
+const barTeamX = (side: Side) => (side === 'away' ? BAR.brand : BAR.brand + BAR.team + BAR.score + 2)
+
+function barLayout(b: Bug) {
+  const parts: ('period' | 'clock' | 'shot')[] = []
+  if (b.show.period) parts.push('period')
+  if (b.show.clock) parts.push('clock')
+  if (shotOn(b)) parts.push('shot')
+  const strip = hasStrip(b)
+  const pos: Partial<Record<'period' | 'clock' | 'shot', { x: number; w: number }>> = {}
+  let x = BAR_TEAMS + 10
+  for (const p of parts) {
+    pos[p] = { x, w: BAR_PARTS[p] }
+    x += BAR_PARTS[p] + 6
+  }
+  const right = parts.length ? x - 6 + 10 - BAR_TEAMS : strip && b.show.game ? 150 : 0
+  return { w: BAR_TEAMS + right, h: strip ? BAR.top + BAR.low : BAR.top, right, pos, strip }
+}
+
+function barHits(b: Bug): Hits {
+  const L = barLayout(b)
+  const r = (x: number, y: number, w: number, h: number): Rect => ({ left: x / L.w, top: y / L.h, width: w / L.w, height: h / L.h })
+  const part = (p: 'period' | 'clock' | 'shot') => {
+    const at = L.pos[p]
+    return at ? r(at.x - 3, 0, at.w + 6, BAR.top) : null
+  }
+  const to = (side: Side) => (b.show.timeouts ? r(barTeamX(side), BAR.top, BAR.team + BAR.score, BAR.low) : null)
+  return {
+    away: r(barTeamX('away'), 0, BAR.team + BAR.score, BAR.top),
+    home: r(barTeamX('home'), 0, BAR.team + BAR.score, BAR.top),
+    clock: part('clock'),
+    period: part('period'),
+    shot: part('shot'),
+    awayTO: to('away'),
+    homeTO: to('home'),
+    game: r(0, 0, BAR.brand, L.h),
+  }
+}
+
+function drawBar(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
+  const left = clockLeft(b, t)
+  const shot = shotLeft(b, left)
+  const L = barLayout(b)
+  ctx.save()
+  ctx.translate(box.x, box.y)
+  ctx.scale(box.k, box.k)
+
+  ctx.shadowColor = 'rgba(0,0,0,.35)'
+  ctx.shadowBlur = 12 * box.k
+  ctx.shadowOffsetY = 3 * box.k
+  ctx.fillStyle = DARK
+  ctx.fillRect(0, 0, L.w, L.h)
+  ctx.shadowColor = 'transparent'
+  if (L.strip) {
+    ctx.fillStyle = '#111'
+    ctx.fillRect(BAR.brand, BAR.top, L.w - BAR.brand, BAR.low)
+  }
+
+  // the brand cell, full height
+  ctx.fillStyle = '#000'
+  ctx.fillRect(0, 0, BAR.brand, L.h)
+  ctx.fillStyle = '#fff'
+  ctx.font = `26px ${DISPLAY}`
+  fitText(ctx, 'H.', BAR.brand / 2, L.h / 2, BAR.brand - 12)
+
+  for (const side of ['away', 'home'] as const) {
+    const x = barTeamX(side)
+    ctx.fillStyle = teamColor(side)
+    ctx.fillRect(x, 0, BAR.team, BAR.top)
+    ctx.fillStyle = '#fff'
+    ctx.font = `20px ${DISPLAY}`
+    ctx.letterSpacing = '1px'
+    fitText(ctx, teamText(b, side), x + BAR.team / 2, BAR.top / 2, BAR.team - 16)
+    ctx.letterSpacing = '0px'
+
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(x + BAR.team, 0, BAR.score, BAR.top)
+    ctx.fillStyle = INK
+    const n = String(b.score[side])
+    ctx.font = `${n.length > 2 ? 22 : 28}px ${DISPLAY}`
+    mono(ctx, n, x + BAR.team + BAR.score / 2, BAR.top / 2)
+
+    if (b.show.timeouts) timeoutBars(ctx, b, side, x + 14, BAR.top + 10, BAR.team + BAR.score - 28, 4, '#fff', '#444')
+  }
+
+  const p = L.pos
+  if (p.period) {
+    const name = periodName(b.period, b.periods)
+    const cx = p.period.x + p.period.w / 2
+    ctx.fillStyle = '#fff'
+    ctx.textBaseline = 'middle'
+    if (name === 'OT') {
+      ctx.font = `17px ${DISPLAY}`
+      fitText(ctx, 'OT', cx, BAR.top / 2, p.period.w)
+    } else {
+      // "1" with a small raised "ST"
+      ctx.font = `20px ${DISPLAY}`
+      const nw = ctx.measureText(name[0]).width
+      ctx.font = `10px ${DISPLAY}`
+      const sw = ctx.measureText(name.slice(1)).width
+      const x0 = cx - (nw + sw + 1) / 2
+      ctx.textAlign = 'left'
+      ctx.fillText(name.slice(1), x0 + nw + 1, BAR.top / 2 - 6)
+      ctx.font = `20px ${DISPLAY}`
+      ctx.fillText(name[0], x0, BAR.top / 2 + 1)
+    }
+  }
+  if (p.clock) {
+    ctx.fillStyle = '#fff'
+    rr(ctx, p.clock.x, 8, p.clock.w, BAR.top - 16, (BAR.top - 16) / 2)
+    ctx.fill()
+    ctx.fillStyle = left === 0 ? RED : INK
+    ctx.font = `${tenths(left) ? 20 : 19}px ${DISPLAY}`
+    mono(ctx, formatClock(left), p.clock.x + p.clock.w / 2, BAR.top / 2)
+  }
+  if (p.shot && shot !== null) {
+    ctx.fillStyle = shot <= 5000 ? SHOT_LOW : SHOT_INK
+    ctx.font = `18px ${DISPLAY}`
+    mono(ctx, tenths(shot) ?? String(Math.ceil(shot / 1000)), p.shot.x + p.shot.w / 2, BAR.top / 2)
+  }
+
+  if (b.show.game && L.strip) {
+    // beside the timeouts on the right, or along the whole row when there are none
+    const [x, w] = b.show.timeouts ? [BAR_TEAMS, L.right] : [BAR.brand, L.w - BAR.brand]
+    if (w > 0) {
+      ctx.fillStyle = '#fff'
+      ctx.font = `12px ${DISPLAY}`
+      ctx.letterSpacing = '1.5px'
+      fitText(ctx, (b.game.trim() || 'HOOPERALLY.').toUpperCase(), x + w / 2, BAR.top + BAR.low / 2, w - 16)
+      ctx.letterSpacing = '0px'
+    }
+  }
+  ctx.restore()
+}
+
+/* ---------- 直排: a small block in the corner ---------- */
+
+/*
+ * GAME NAME                (dark, when on)
+ * ▌AWAY        ▬▬ ▬▬  | 00 |
+ * ▌HOME        ▬▬ ▬▬  | 00 |
+ * [1ST]   12:00    24     (dark, when any is on)
+ */
+const ST = { w: 250, head: 24, row: 46, foot: 30, score: 62 }
+
+function stackLayout(b: Bug) {
+  const head = b.show.game ? ST.head : 0
+  const foot = b.show.clock || b.show.period || shotOn(b) ? ST.foot : 0
+  return { w: ST.w, h: head + ST.row * 2 + foot, head, foot }
+}
+
+function stackHits(b: Bug): Hits {
+  const L = stackLayout(b)
+  const r = (x: number, y: number, w: number, h: number): Rect => ({ left: x / L.w, top: y / L.h, width: w / L.w, height: h / L.h })
+  const rowY = (side: Side) => L.head + (side === 'away' ? 0 : ST.row)
+  const fy = L.head + ST.row * 2
+  const { clock, period } = b.show
+  const shot = shotOn(b)
+  // the foot split among what it shows
+  const periodEnd = clock ? 70 : shot ? 125 : ST.w
+  const shotStart = clock ? 180 : period ? 125 : 0
+  return {
+    away: r(0, rowY('away'), ST.w, ST.row),
+    home: r(0, rowY('home'), ST.w, ST.row),
+    clock: clock ? r(period ? 70 : 0, fy, (shot ? 180 : ST.w) - (period ? 70 : 0), ST.foot) : null,
+    period: period ? r(0, fy, periodEnd, ST.foot) : null,
+    shot: shot ? r(shotStart, fy, ST.w - shotStart, ST.foot) : null,
+    // the lower left of each row, where its timeout bars are (laid over the row's score button)
+    awayTO: b.show.timeouts ? r(0, rowY('away') + 24, 120, ST.row - 24) : null,
+    homeTO: b.show.timeouts ? r(0, rowY('home') + 24, 120, ST.row - 24) : null,
+    game: L.head ? r(0, 0, ST.w, L.head) : null,
+  }
+}
+
+function drawStack(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
+  const left = clockLeft(b, t)
+  const shot = shotLeft(b, left)
+  const L = stackLayout(b)
+  ctx.save()
+  ctx.translate(box.x, box.y)
+  ctx.scale(box.k, box.k)
+
+  ctx.shadowColor = 'rgba(0,0,0,.35)'
+  ctx.shadowBlur = 12 * box.k
+  ctx.shadowOffsetY = 3 * box.k
+  ctx.fillStyle = '#fff'
+  rr(ctx, 0, 0, L.w, L.h, 6)
+  ctx.fill()
+  ctx.shadowColor = 'transparent'
+  ctx.clip()
+
+  if (L.head) {
+    ctx.fillStyle = DARK
+    ctx.fillRect(0, 0, L.w, L.head)
+    ctx.fillStyle = '#fff'
+    ctx.font = `11px ${DISPLAY}`
+    ctx.letterSpacing = '1.5px'
+    fitText(ctx, (b.game.trim() || 'HOOPERALLY.').toUpperCase(), 12, L.head / 2, L.w - 24, 'left')
+    ctx.letterSpacing = '0px'
+  }
+
+  for (const side of ['away', 'home'] as const) {
+    const y = L.head + (side === 'away' ? 0 : ST.row)
+    ctx.fillStyle = teamColor(side)
+    ctx.fillRect(0, y, 6, ST.row)
+    ctx.fillStyle = b.timeoutBy === side ? teamColor(side) : INK
+    ctx.font = `19px ${DISPLAY}`
+    ctx.letterSpacing = '0.5px'
+    fitText(ctx, teamText(b, side), 18, y + (b.show.timeouts ? 19 : ST.row / 2), ST.w - ST.score - 30, 'left')
+    ctx.letterSpacing = '0px'
+    if (b.show.timeouts) timeoutBars(ctx, b, side, 18, y + 33, 72, 4, teamColor(side), '#d6d6d6')
+
+    ctx.fillStyle = INK
+    ctx.fillRect(ST.w - ST.score, y, ST.score, ST.row)
+    ctx.fillStyle = '#fff'
+    const n = String(b.score[side])
+    ctx.font = `${n.length > 2 ? 21 : 26}px ${DISPLAY}`
+    mono(ctx, n, ST.w - ST.score / 2, y + ST.row / 2)
+  }
+  ctx.fillStyle = '#e2e2e2'
+  ctx.fillRect(6, L.head + ST.row - 0.5, ST.w - ST.score - 6, 1)
+  ctx.fillStyle = '#3a3a3a'
+  ctx.fillRect(ST.w - ST.score, L.head + ST.row - 0.5, ST.score, 1)
+
+  if (L.foot) {
+    const fy = L.head + ST.row * 2
+    const cy = fy + ST.foot / 2
+    ctx.fillStyle = DARK
+    ctx.fillRect(0, fy, L.w, ST.foot)
+    if (b.show.period) {
+      ctx.fillStyle = RED
+      rr(ctx, 10, cy - 10, 46, 20, 3)
+      ctx.fill()
+      ctx.fillStyle = '#fff'
+      ctx.font = `12px ${DISPLAY}`
+      ctx.letterSpacing = '0.5px'
+      mono(ctx, periodName(b.period, b.periods), 33, cy)
+      ctx.letterSpacing = '0px'
+    }
+    if (b.show.clock) {
+      ctx.fillStyle = left === 0 ? SHOT_LOW : '#fff'
+      ctx.font = `18px ${DISPLAY}`
+      // the middle of the room the period and shot clock leave it
+      const from = b.show.period ? 70 : 0
+      const to = shot !== null ? 180 : ST.w
+      mono(ctx, formatClock(left), (from + to) / 2, cy)
+    }
+    if (shot !== null) {
+      ctx.fillStyle = shot <= 5000 ? SHOT_LOW : SHOT_INK
+      ctx.font = `16px ${DISPLAY}`
+      mono(ctx, tenths(shot) ?? String(Math.ceil(shot / 1000)), 220, cy)
+    }
   }
   ctx.restore()
 }
