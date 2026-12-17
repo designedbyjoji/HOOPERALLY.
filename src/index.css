@@ -2886,6 +2886,125 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
 }
 .bento.anim .mcb-piece { scale: 1; }
 
+/* 場邊實戰工具箱: five tools; 2 + 2 + the camera across from tablet, 2 + 3 on desktop */
+@media (min-width: 680px) { .art-tools .art-gc { grid-column: 1 / -1; } }
+@media (min-width: 1024px) {
+  .art-tools { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .art-tools > :nth-child(-n + 2) { grid-column: span 3; }
+  .art-tools > :nth-child(n + 3) { grid-column: span 2; }
+  .art-tools .mgc { aspect-ratio: auto; height: 100%; min-height: 220px; max-height: none; }
+}
+
+/* 分隊器: TEAM A / TEAM B and eight names that keep being split again */
+.art-ts { display: grid; align-content: center; padding: 14px; }
+.mts { position: relative; display: block; aspect-ratio: 100 / 64; container-type: inline-size; }
+.mts-team {
+  position: absolute; top: 0; bottom: 0; left: calc(var(--col) * 51cqw); width: 49cqw;
+  border-radius: 3.5cqw; background: #efefef; overflow: hidden;
+}
+.mts-head {
+  display: flex; align-items: baseline; justify-content: space-between; height: 11cqw; padding: 0 3.5cqw;
+  align-items: center; background: var(--team); color: #fff;
+  font-family: var(--font-display); font-size: 4.2cqw; letter-spacing: .08em;
+}
+.mts-head small { font-family: var(--font-sans); font-size: 3.2cqw; font-weight: 700; letter-spacing: .04em; opacity: .85; }
+.mts-vs {
+  position: absolute; left: 50%; top: 5.5cqw; translate: -50% -50%; z-index: 2;
+  display: grid; place-items: center; width: 9cqw; aspect-ratio: 1; border-radius: 50%;
+  background: #161616; color: #fff; font-family: var(--font-display); font-size: 3.2cqw;
+  box-shadow: 0 2px 6px rgb(0 0 0 / .3);
+}
+.mts-vs.spin { animation: mts-spin .6s cubic-bezier(.4, 0, .2, 1); }
+@keyframes mts-spin { 50% { rotate: 180deg; scale: 1.2; } to { rotate: 360deg; } }
+.mts-chip {
+  position: absolute; left: calc(2cqw + var(--col) * 51cqw); top: calc(14cqw + var(--row) * 12.5cqw);
+  display: flex; align-items: center; gap: 2.2cqw; width: 45cqw; height: 10cqw; padding: 0 2cqw;
+  border-radius: 2.5cqw; background: #fff; color: #161616; box-shadow: 0 1px 3px rgb(0 0 0 / .12);
+  font-size: 3.8cqw; font-weight: 700; letter-spacing: .04em; white-space: nowrap;
+  transition: left .7s cubic-bezier(.6, 0, .2, 1) var(--d), top .7s cubic-bezier(.6, 0, .2, 1) var(--d);
+}
+.mts-face {
+  display: grid; place-items: center; flex: none; width: 6.5cqw; aspect-ratio: 1; border-radius: 50%;
+  background: var(--team); color: #fff; font-size: 3cqw; transition: background-color .3s var(--d);
+}
+
+/* 紀錄台: score, a small box score, the latest play */
+.art-st { display: grid; align-content: center; padding: 14px; container-type: inline-size; }
+.mst { display: flex; flex-direction: column; gap: 3cqw; }
+.mst-board {
+  display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 3cqw;
+  padding: 2.4cqw 4cqw; border-radius: 3cqw; background: #161616; color: #fff;
+}
+.mst-board b { font-family: var(--font-display); font-weight: 400; font-size: 3.8cqw; letter-spacing: .06em; }
+.mst-board b:last-child { text-align: right; }
+.mst-score { display: inline-block; min-width: 2ch; font-family: var(--font-display); font-size: 8cqw; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.mst-score.bump { animation: sb-bump .3s ease-out; }
+.mst-q { padding: .6cqw 2cqw; border-radius: 99px; background: rgb(255 255 255 / .14); font-family: var(--font-display); font-size: 3cqw; }
+.mst-table { display: flex; flex-direction: column; }
+.mst-tr {
+  display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 13cqw); align-items: center;
+  padding: 1.8cqw 2cqw; border-radius: 2cqw; font-size: 3.8cqw; font-weight: 700;
+  transition: background-color .4s;
+}
+.mst-tr > span:not(.mst-p) { text-align: center; font-variant-numeric: tabular-nums; }
+.mst-tr.hot { background: #f4f1ea; }
+.mst-th { padding-block: 1cqw; font-family: var(--font-display); font-weight: 400; font-size: 2.8cqw; letter-spacing: .1em; color: rgb(22 22 22 / .45); }
+.mst-p { display: flex; align-items: center; gap: 2cqw; min-width: 0; white-space: nowrap; }
+.mst-num { display: grid; place-items: center; flex: none; width: 6.4cqw; aspect-ratio: 1; border-radius: 50%; color: #fff; font-family: var(--font-display); font-weight: 400; font-size: 2.8cqw; }
+.mst-tr .flash { border-radius: 1.5cqw; animation: mst-flash 1.1s ease-out; }
+@keyframes mst-flash { 0%, 30% { background: var(--accent); color: #161616; scale: 1.15; } }
+.mst-last {
+  padding: 2.2cqw 3cqw; border-radius: 2.5cqw; background: #efefef;
+  font-size: 3.4cqw; font-weight: 700; letter-spacing: .04em; color: rgb(22 22 22 / .75);
+  animation: mst-in .4s ease-out;
+}
+@keyframes mst-in { from { opacity: 0; translate: 0 1.5cqw; } }
+
+/* 賽事錄影: the court through the camera, with the real SCOREBUG painted at the bottom */
+.art-kit .art-gc { position: relative; display: grid; padding: 0; background: #0c0c0c; color: #fff; }
+.mgc { position: relative; display: block; aspect-ratio: 16 / 9; max-height: 360px; width: 100%; overflow: hidden; container-type: size; }
+.mgc-court {
+  position: absolute; left: 50%; top: 50%; width: max(118%, 190cqh); max-width: none; translate: -50% -46%;
+  filter: invert(1); opacity: .5;
+  animation: mgc-pan 14s ease-in-out infinite alternate; animation-play-state: paused;
+}
+.art-gc.live .mgc-court { animation-play-state: running; }
+@keyframes mgc-pan { from { transform: translateX(-7%) scale(1); } to { transform: translateX(7%) scale(1.12); } }
+.mgc-rec {
+  position: absolute; left: 4cqw; top: 6cqh; display: flex; align-items: center; gap: 1.4cqw;
+  font-family: var(--font-display); font-size: max(10px, 2.6cqw); letter-spacing: .08em; font-variant-numeric: tabular-nums;
+}
+.mgc-rec i { width: 1.6cqw; aspect-ratio: 1; border-radius: 50%; background: #e5372b; }
+.art-gc.live .mgc-rec i { animation: mgc-blink 1s steps(1) infinite; }
+@keyframes mgc-blink { 50% { opacity: 0; } }
+.mgc-brand { position: absolute; right: 4cqw; top: 6cqh; display: flex; align-items: center; gap: 1.2cqw; height: 4cqw; }
+.mgc-brand img { height: 100%; width: auto; }
+.mgc-brand img:first-child { height: 55%; }
+.mgc-brand span { width: 1px; height: 100%; background: #fff; }
+.mgc-bug { position: absolute; left: 50%; bottom: 3cqh; translate: -50% 0; width: min(72cqw, 120cqh); height: auto; }
+
+/* 球員卡生成器: the sample card turning over, a new team colour each time round */
+.art-cm { display: flex; flex-direction: column; align-items: center; gap: 12px; perspective: 1400px; }
+.mcm-card {
+  position: relative; display: block; width: 100%; max-width: 260px; aspect-ratio: 5 / 7;
+  transform-style: preserve-3d; transition: transform .9s cubic-bezier(.5, 0, .2, 1);
+}
+.mcm-card.flipped { transform: rotateY(180deg); }
+.mcm-card.loading { border-radius: 12px; background: #1d1d1d; }
+.mcm-side {
+  position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 3%;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  box-shadow: 0 12px 26px rgb(0 0 0 / .5);
+}
+.mcm-card.loading .mcm-side { visibility: hidden; }
+.mcm-back { transform: rotateY(180deg); }
+.art-cm:hover .mcm-card:not(.flipped) { transform: translateY(-3px); }
+.mcm-tag {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 6px; border-radius: 999px;
+  background: rgb(255 255 255 / .08); font-size: 12px; font-weight: 700; letter-spacing: .06em; color: rgb(255 255 255 / .8);
+}
+.mcm-tag i { width: 16px; height: 16px; border-radius: 50%; border: 3px solid; transition: background-color .3s, border-color .3s; }
+
 /* 球員卡: your own card, as it shows on /me */
 .art-me .me-card { box-shadow: 0 10px 22px rgb(0 0 0 / .45); }
 .art-me .avatar { background: #2a2a2a; object-fit: cover; }
@@ -2906,10 +3025,16 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
   .art-me .me-stat b { font-size: 38px; }
 }
 @media (min-width: 680px) {
-  .bento-me { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 14px 26px; }
-  .bento-me .bento-top { grid-column: 1 / -1; }
-  .bento-me .art-me { align-self: center; }
-  .bento-me-text { display: flex; flex-direction: column; gap: 14px; }
+  /* tablet: the two cards side by side, the text under them; desktop: all three in a row */
+  .bento-me { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-template-areas: 'top top' 'me cm' 'text text'; gap: 18px 26px; }
+  .bento-me .bento-top { grid-area: top; }
+  .bento-me .art-me { grid-area: me; align-self: center; }
+  .bento-me .art-cm { grid-area: cm; align-self: center; }
+  .bento-me-text { grid-area: text; display: flex; flex-direction: column; gap: 14px; }
+}
+@media (min-width: 1024px) {
+  .bento-me { grid-template-columns: minmax(0, 1.3fr) minmax(0, .75fr) minmax(0, 1fr); grid-template-areas: 'top top top' 'me cm text'; }
+  .bento-me-text { align-self: center; }
 }
 .bento-me-text { display: contents; }
 @media (min-width: 680px) { .bento-me-text { display: flex; } }
@@ -2994,6 +3119,7 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
   .ab-name .ab-stage { grid-template-areas: 'k' 'eq' 'res'; }
   .ab-eq-result { grid-area: res; }
   [data-reveal] { opacity: 1; translate: none; transition: none; }
+  .mts-chip, .mts-face, .mcm-card { transition: none; }
   .fr-text, .fr-text::after, .art-scale .set-scale-line, .art-scale .set-dot, .art-seats .seat.fill, .mcb-piece { transition: none; }
 }
 

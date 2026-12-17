@@ -6,6 +6,7 @@ import type { Playlist, Shoe, User } from '../types'
 import { ShoeCard } from './ShoeCabinet'
 import { INTENSITY_SCALE, PlayerCard } from './Profile'
 import { Court } from './Clipboard'
+import { MiniCardMaker, MiniGameCam, MiniStatTable, MiniTeamSplit } from './AboutDemos'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import courtImg from '../assets/court.webp'
 import dbjSvg from '../assets/DBJ.svg'
@@ -212,7 +213,7 @@ function Features() {
 
       <article className="bento bento-wide" data-reveal data-replay style={{ '--i': 0 } as CSSProperties}>
         <FeatureHead no="03" kicker="COURTSIDE KIT" />
-        <div className="art-kit">
+        <div className="art-kit art-tools">
           <MiniScoreboard />
           <Link to="/clipboard" className="bento-art art-cb" aria-label="戰術板">
             <span className="mcb-court" aria-hidden>
@@ -229,6 +230,9 @@ function Features() {
               ))}
             </span>
           </Link>
+          <MiniTeamSplit />
+          <MiniStatTable />
+          <MiniGameCam />
         </div>
         <h3 className="bento-title">場邊實戰工具箱</h3>
         <p className="bento-body">內建高對比現場計分板與戰術板，分隊器一鍵隨機分好隊伍，紀錄台即時記下每位球員的完整數據，賽事錄影還能把計分條直接錄進影片裡。從賽前分隊、場上調度到賽後結算，一支手機搞定整晚比賽。</p>
@@ -246,6 +250,7 @@ function Features() {
         <div className="art-me" aria-hidden>
           <PlayerCard user={SAMPLE_PLAYER} own={false} />
         </div>
+        <MiniCardMaker />
         <div className="bento-me-text">
           <h3 className="bento-title">專屬 HOOPER 球員卡</h3>
           <p className="bento-body">自動累積個人實戰勝率、出賽場次與「實戰球鞋櫃」輪替紀錄，把每一場揮汗的足跡，都變成屬於你的籃球履歷。還能用球員卡生成器，放上自己的實戰照片、球隊配色與賽季數據，做一張正反兩面的專屬球卡。</p>
