@@ -3933,3 +3933,5 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 @media (min-width: 1100px) { .st-pane > .st-end { grid-column: 1 / -1; } }
 .st-head-pdf { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; color: #161616; letter-spacing: .04em; }
 .st-head-pdf:disabled { opacity: .35; }
+/* 開始新比賽 under the 記錄 tab: some room above it */
+.st-body > .st-end { margin-top: 26px; }

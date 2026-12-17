@@ -131,6 +131,9 @@ export function StatTable() {
     setTab(0)
   }
 
+  // on every tab (記錄、數據、比賽), at the bottom
+  const newGameBtn = <button type="button" className="st-new" onClick={newGame}>開始新比賽</button>
+
   return (
     <div className="st-page">
       <header className="gmap-head light st-head">
@@ -159,7 +162,12 @@ export function StatTable() {
               <button key={t} type="button" role="tab" aria-selected={tab === i} onClick={() => setTab(i)}>{t}</button>
             ))}
           </div>
-          {tab === 0 && <Recorder st={st} setSt={setSt} box={box} now={now} setNow={setNow} toggleClock={toggleClock} onExport={exportPdf} />}
+          {tab === 0 && (
+            <>
+              <Recorder st={st} setSt={setSt} box={box} now={now} setNow={setNow} toggleClock={toggleClock} onExport={exportPdf} />
+              <div className="st-end">{newGameBtn}</div>
+            </>
+          )}
           {tab === 1 && (
             <div className="st-pane">
               {([0, 1] as Side[]).map((s) => <BoxTable key={s} st={st} box={box} side={s} />)}
@@ -169,6 +177,7 @@ export function StatTable() {
                 TS% 真實命中率 = 得分 ÷（2 ×（投籃出手＋0.44 × 罰球出手））
                 {!box.clockUsed && <><br />上場時間要在「記錄」按下計時才會累計。</>}
               </p>
+              <div className="st-end">{newGameBtn}</div>
             </div>
           )}
           {tab === 2 && (
@@ -182,7 +191,7 @@ export function StatTable() {
                   <IconPdf />
                   {exporting ? '產生中…' : '匯出比賽數據 PDF'}
                 </button>
-                <button type="button" className="st-new" onClick={newGame}>開始新比賽</button>
+                {newGameBtn}
               </div>
             </div>
           )}
