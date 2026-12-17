@@ -1,5 +1,5 @@
 import modelPhoto from '../assets/Model.png'
-import modelAvatar from '../assets/model-avatar.png'
+import modelAvatar from '../assets/model-portrait.png'
 import wordmarkSvg from '../assets/HOOPERALLY..svg?raw'
 import dbjSvg from '../assets/DBJ.svg?raw'
 import courtBlack from '../assets/court-black.jpg'
