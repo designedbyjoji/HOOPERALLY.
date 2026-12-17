@@ -33,13 +33,18 @@ export interface PushPayload {
   icon?: string
 }
 
-/** The app polls every 5 s while on screen; allow for a slow request or two. */
-const ACTIVE_MS = 15_000
+/**
+ * The app polls every 15 s while on screen (5 s in a chat), and markActive writes at most every 20 s;
+ * allow for a slow request or two.
+ */
+const ACTIVE_MS = 50_000
 
-/** Remember that the user has the app open right now. Never throws. */
+/** Remember that the user has the app open right now. Never throws. Writes at most every 20 s, not on every poll. */
 export async function markActive(userId: string): Promise<void> {
   try {
-    await db()`update users set last_active_at = now() where id = ${userId}`
+    await db()`
+      update users set last_active_at = now()
+      where id = ${userId} and (last_active_at is null or last_active_at < now() - interval '20 seconds')`
   } catch (e) {
     console.error('markActive failed', e)
   }

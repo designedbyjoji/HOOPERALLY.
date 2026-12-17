@@ -31,7 +31,13 @@ export function gamesOf(db: DB, userId: string): Game[] {
   return db.games.filter((g) => g.playerIds.includes(userId))
 }
 
+/**
+ * A profile's numbers, counted by the server (User.stats): db only has the signed-in player's own
+ * friendships and results, not everyone's. Counted here only for a user without them.
+ */
 export function statsOf(db: DB, userId: string) {
+  const stats = userOf(db, userId)?.stats
+  if (stats) return stats
   const mine = db.results.filter((r) => r.userId === userId)
   return {
     friends: friendsOf(db, userId).length,

@@ -160,6 +160,11 @@ async function updateProfile(me: string, patch: Args, complete: boolean) {
     params.push(value)
     sets.push(`${col} = $${params.length}`)
   }
+  // a new uploaded photo gets a new version, so its cached /api/avatar URL changes too
+  if ('avatarUrl' in patch) {
+    params.push(newId('a'))
+    sets.push(`avatar_v = $${params.length}`)
+  }
   if (complete) sets.push('profile_complete = true')
   if (!sets.length) return
   try {

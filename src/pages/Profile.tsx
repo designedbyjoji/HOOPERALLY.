@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { PRESET_LOCATIONS, useMe, useStore } from '../lib/store'
+import { PRESET_LOCATIONS, useMe, useStore, useUser, useUserSearch } from '../lib/store'
 import type { UserLocation } from '../lib/store'
-import { friendsOf, friendStatus, incomingRequests, recruitingHostedBy, statsOf, userOf } from '../lib/selectors'
+import { friendsOf, friendStatus, incomingRequests, recruitingHostedBy, statsOf } from '../lib/selectors'
 import { GENDER_LABEL, INTENSITY_EN, INTENSITY_LABEL } from '../lib/utils'
 import { useUnreadCount } from '../lib/unread'
 import { pushSupport } from '../lib/push'
@@ -473,8 +473,10 @@ export function Friends() {
   const friends = friendsOf(db, me.id)
   const requests = incomingRequests(db, me.id)
   const match = (u: User) => !q || u.displayName.toLowerCase().includes(q.toLowerCase()) || u.handle.toLowerCase().includes(q.toLowerCase())
-  // People not yet connected, so the list can also be used to discover players.
-  const others = q ? db.users.filter((u) => u.id !== me.id && friendStatus(db, me.id, u.id) === 'none' && match(u)) : []
+  // People not yet connected, so the list can also be used to discover players: searched on the server,
+  // which knows every player (the app only has those who concern you).
+  const found = useUserSearch(q)
+  const others = (found ?? []).filter((u) => u.id !== me.id && friendStatus(db, me.id, u.id) === 'none')
 
   return (
     <div className="screen narrow">
@@ -565,9 +567,10 @@ export function UserProfile() {
   const nav = useNavigate()
   const { confirm, toast } = useUI()
   const [inviting, setInviting] = useState(false)
-  const user = id ? userOf(db, id) : undefined
+  // someone the app has not loaded yet (e.g. a profile opened from a link) is fetched
+  const { user, loading } = useUser(id)
 
-  if (!user) return <div className="screen"><TopBar /><Empty>找不到這位球友。</Empty></div>
+  if (!user) return <div className="screen"><TopBar /><Empty>{loading ? '載入中…' : '找不到這位球友。'}</Empty></div>
   if (user.id === me.id) return <Navigate to="/me" replace />
 
   const status = friendStatus(db, me.id, user.id)

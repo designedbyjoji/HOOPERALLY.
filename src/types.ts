@@ -27,6 +27,18 @@ export interface User {
   showShoes: boolean
   avatarHue: number
   createdAt: number
+  /**
+   * What a profile shows, counted by the server: the app only has the signed-in player's own
+   * friendships, games and results, not everyone's.
+   */
+  stats?: UserStats
+}
+
+export interface UserStats {
+  friends: number
+  games: number
+  wins: number
+  losses: number
 }
 
 export interface Court {

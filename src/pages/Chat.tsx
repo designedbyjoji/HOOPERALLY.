@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useMe, useStore } from '../lib/store'
+import { useMe, useStore, useUser } from '../lib/store'
 import { statsOf, userOf } from '../lib/selectors'
 import { formatTime, gameChip, threadKeyOf, timeAgo } from '../lib/utils'
 import { markThreadSeen, seenAt, useSeen } from '../lib/unread'
@@ -133,14 +133,17 @@ function ThreadPane({ activeId }: { activeId?: string }) {
 
 function Conversation({ userId }: { userId: string }) {
   const [params] = useSearchParams()
-  const { db, sendMessage } = useStore()
+  const { db, sendMessage, pollFast } = useStore()
   const me = useMe()
   const nav = useNavigate()
   const { toast } = useUI()
   const [text, setText] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const other = userOf(db, userId)
+  // someone you have not talked to yet is fetched (a chat opened from their profile or a link)
+  const { user: other, loading: loadingOther } = useUser(userId)
+  // replies show up within a few seconds while a conversation is open
+  useEffect(() => pollFast(), [pollFast])
   const aboutGame = db.games.find((g) => g.id === params.get('game'))
   const key = other ? threadKeyOf(me.id, other.id) : ''
   const messages = db.messages.filter((m) => m.threadKey === key)
@@ -211,7 +214,7 @@ function Conversation({ userId }: { userId: string }) {
   if (!other) {
     return (
       <section className="chat-main chat-main-empty">
-        <p>找不到這位球友。</p>
+        <p>{loadingOther ? '載入中…' : '找不到這位球友。'}</p>
       </section>
     )
   }

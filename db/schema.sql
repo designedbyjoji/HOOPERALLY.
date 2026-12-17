@@ -157,6 +157,13 @@ create unique index if not exists shoes_one_default on shoes (user_id) where is_
 alter table users add column if not exists show_shoes boolean not null default true;
 -- Last time the app was open on screen (updated by each GET /api/state poll): skip chat pushes while it is.
 alter table users add column if not exists last_active_at timestamptz;
+-- Version of an uploaded profile photo (data: URL in avatar_url), set whenever it changes: /api/state sends
+-- the URL /api/avatar?id=…&v=… instead of the photo itself. Null for a LINE / Google photo URL.
+alter table users add column if not exists avatar_v text;
+update users set avatar_v = substr(md5(avatar_url), 1, 12) where avatar_url like 'data:%' and avatar_v is null;
+-- Looking up the games and users concerning one player (/api/state).
+create index if not exists games_host on games (host_id);
+create index if not exists messages_game on messages (game_id) where game_id is not null;
 
 -- Web Push: one row per browser / device that turned on notifications. The endpoint is unique to that
 -- browser; signing in as someone else on it moves the row to them. Dead endpoints are removed when a push fails.

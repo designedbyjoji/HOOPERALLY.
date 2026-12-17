@@ -1,6 +1,15 @@
 /**
- * Everything the app needs for the signed-in user, in the same shape as the client's `DB` type,
+ * What the app needs for the signed-in user, in the same shape as the client's `DB` type,
  * so the pages and selectors work unchanged.
+ *
+ * Polled every few seconds by every open app, so it only carries what concerns the signed-in user,
+ * never the whole database: it must stay the same size as the site grows.
+ * - games: upcoming ones (for 球局地圖), plus the user's own and those shared in their chats;
+ * - users: the user, their friends / requests / chat partners, and the hosts and players of those games.
+ *   Anyone else is fetched when needed by /api/users (search, a profile opened from a link);
+ * - friendships, messages, results: only the user's own. Other players' counts come in users[].stats;
+ * - profile photos are URLs (/api/avatar), never the photo itself;
+ * - shoeModels (suggestions for adding shoes) only when asked for, not on every poll.
  *
  * Privacy, enforced here rather than in the UI:
  * - other users' email and provider id are never sent;
@@ -28,6 +37,62 @@ export function tidyShoes(shoes: unknown[]): unknown[] {
   return shoes
 }
 
+/**
+ * Columns of a user as the client's User type, for the table aliased `u`. $1 is the signed-in user's id.
+ * An uploaded photo is a URL to /api/avatar (v changes with the photo, so it can be cached for good).
+ * stats: what a profile shows (friends, games, wins, losses), counted here so other players' friendships
+ * and results need not be sent.
+ */
+export const USER_COLS = `
+  u.id, u.handle, u.display_name as "displayName", u.provider,
+  case when u.id = $1 then u.provider_id else '' end as "providerId",
+  case when u.id = $1 then u.email end as email,
+  case when u.avatar_v is not null then '/api/avatar?id=' || u.id || '&v=' || u.avatar_v else u.avatar_url end as "avatarUrl",
+  u.profile_complete as "profileComplete",
+  case when u.id = $1 or u.show_basic_info then u.gender else 'other' end as gender,
+  case when u.id = $1 or u.show_basic_info then u.height else 0 end as height,
+  case when u.id = $1 or u.show_basic_info then u.weight else 0 end as weight,
+  u.positions, u.intensity, u.show_basic_info as "showBasicInfo", u.show_shoes as "showShoes", u.avatar_hue as "avatarHue",
+  ${MS('u.created_at')} as "createdAt",
+  json_build_object(
+    'friends', (select count(*)::int from friendships f where f.status = 'accepted' and (f.from_id = u.id or f.to_id = u.id)),
+    'games', (select count(*)::int from game_players p where p.user_id = u.id),
+    'wins', (select count(*)::int from results r where r.user_id = u.id and r.result = 'win'),
+    'losses', (select count(*)::int from results r where r.user_id = u.id and r.result = 'loss')
+  ) as stats`
+
+/** Drop empty fields from USER_COLS rows, to match the client's User type. */
+export function tidyUsers(users: unknown[]): unknown[] {
+  for (const u of users as { avatarUrl: string | null; email?: string | null }[]) {
+    if (u.avatarUrl === null) delete (u as { avatarUrl?: string }).avatarUrl
+    if (u.email === null) delete u.email
+  }
+  return users
+}
+
+/**
+ * Ids of the games sent to the signed-in user ($1): upcoming ones (from $2, yesterday's date in Taipei,
+ * so a game running past midnight stays), the user's own, and those shared in their chats.
+ */
+const GAME_IDS = `
+  select id from games where date >= $2
+  union select id from games where host_id = $1
+  union select game_id from game_players where user_id = $1
+  union select game_id from messages where (from_id = $1 or to_id = $1) and game_id is not null`
+
+/** Ids of the users sent to the signed-in user ($1). */
+const USER_IDS = `
+  select $1::text as id
+  union select case when from_id = $1 then to_id else from_id end from friendships where from_id = $1 or to_id = $1
+  union select case when from_id = $1 then to_id else from_id end from messages where from_id = $1 or to_id = $1
+  union select host_id from games where id in (${GAME_IDS})
+  union select user_id from game_players where game_id in (${GAME_IDS})`
+
+/** Yesterday's date in Taipei (UTC+8), as games.date spells it. */
+function sinceDate(): string {
+  return new Date(Date.now() + 8 * 3_600_000 - 86_400_000).toISOString().slice(0, 10)
+}
+
 export interface State {
   me: string
   users: unknown[]
@@ -35,6 +100,7 @@ export interface State {
   games: unknown[]
   friendships: unknown[]
   messages: unknown[]
+  /** Only the signed-in user's own results. */
   results: unknown[]
   /** Only the signed-in user's own playlists. */
   playlists: unknown[]
@@ -42,75 +108,69 @@ export interface State {
   favoriteCourts: unknown[]
   /** Only the signed-in user's own shoes (photos are served separately by /api/shoe-photo). */
   shoes: unknown[]
-  /** Brand + model pairs players have added, most common first: suggestions when adding shoes. */
-  shoeModels: unknown[]
+  /** Brand + model pairs players have added, most common first: suggestions when adding shoes. Only when asked for. */
+  shoeModels?: unknown[]
 }
 
-export async function loadState(me: string): Promise<State | null> {
+export async function loadState(me: string, opts: { shoeModels?: boolean } = {}): Promise<State | null> {
   const sql = db()
-  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, shoeModels] = await sql.transaction(
-    [
-      sql.query(
-        `select id, handle, display_name as "displayName", provider,
-                case when id = $1 then provider_id else '' end as "providerId",
-                case when id = $1 then email end as email,
-                avatar_url as "avatarUrl", profile_complete as "profileComplete",
-                case when id = $1 or show_basic_info then gender else 'other' end as gender,
-                case when id = $1 or show_basic_info then height else 0 end as height,
-                case when id = $1 or show_basic_info then weight else 0 end as weight,
-                positions, intensity, show_basic_info as "showBasicInfo", show_shoes as "showShoes", avatar_hue as "avatarHue",
-                ${MS('created_at')} as "createdAt"
-         from users`,
-        [me],
-      ),
-      sql.query(
-        `select c.id, c.name, c.address, c.lat, c.lng, c.indoor, c.hue, c.place_id as "placeId",
-                (select count(*)::int from favorite_courts f where f.court_id = c.id) as saves
-         from courts c order by c.name`,
-      ),
-      sql.query(
-        `select g.id, g.title, g.host_id as "hostId", g.court_id as "courtId", g.date,
-                g.start_time as "startTime", g.end_time as "endTime", g.intensity, g.capacity, g.fee, g.notes,
-                coalesce((select array_agg(p.user_id order by p.joined_at) from game_players p where p.game_id = g.id), '{}') as "playerIds",
-                ${MS('g.created_at')} as "createdAt"
-         from games g`,
-      ),
-      sql.query(
-        `select pair_key as key, from_id as "from", to_id as "to", status
-         from friendships where status = 'accepted' or from_id = $1 or to_id = $1`,
-        [me],
-      ),
-      sql.query(
-        `select id, thread_key as "threadKey", from_id as "fromId", kind, text, game_id as "gameId",
-                ${MS('created_at')} as at
-         from messages where from_id = $1 or to_id = $1 order by created_at`,
-        [me],
-      ),
-      sql.query(`select user_id as "userId", game_id as "gameId", result from results`),
-      sql.query(
-        `select id, service, kind, url, title, cover_url as "coverUrl", is_default as "isDefault",
-                ${MS('created_at')} as "createdAt"
-         from playlists where user_id = $1 order by is_default desc, created_at`,
-        [me],
-      ),
-      sql.query(
-        `select court_id as "courtId", is_default as "isDefault", ${MS('created_at')} as "createdAt"
-         from favorite_courts where user_id = $1 order by is_default desc, created_at`,
-        [me],
-      ),
-      sql.query(SHOES_OF, [me]),
+  const since = sinceDate()
+  const queries = [
+    sql.query(`select ${USER_COLS} from users u where u.id in (${USER_IDS})`, [me, since]),
+    sql.query(
+      `select c.id, c.name, c.address, c.lat, c.lng, c.indoor, c.hue, c.place_id as "placeId",
+              (select count(*)::int from favorite_courts f where f.court_id = c.id) as saves
+       from courts c order by c.name`,
+    ),
+    sql.query(
+      `select g.id, g.title, g.host_id as "hostId", g.court_id as "courtId", g.date,
+              g.start_time as "startTime", g.end_time as "endTime", g.intensity, g.capacity, g.fee, g.notes,
+              coalesce((select array_agg(p.user_id order by p.joined_at) from game_players p where p.game_id = g.id), '{}') as "playerIds",
+              ${MS('g.created_at')} as "createdAt"
+       from games g where g.id in (${GAME_IDS})`,
+      [me, since],
+    ),
+    sql.query(
+      `select pair_key as key, from_id as "from", to_id as "to", status
+       from friendships where from_id = $1 or to_id = $1`,
+      [me],
+    ),
+    sql.query(
+      `select id, thread_key as "threadKey", from_id as "fromId", kind, text, game_id as "gameId",
+              ${MS('created_at')} as at
+       from messages where from_id = $1 or to_id = $1 order by created_at`,
+      [me],
+    ),
+    sql.query(`select user_id as "userId", game_id as "gameId", result from results where user_id = $1`, [me]),
+    sql.query(
+      `select id, service, kind, url, title, cover_url as "coverUrl", is_default as "isDefault",
+              ${MS('created_at')} as "createdAt"
+       from playlists where user_id = $1 order by is_default desc, created_at`,
+      [me],
+    ),
+    sql.query(
+      `select court_id as "courtId", is_default as "isDefault", ${MS('created_at')} as "createdAt"
+       from favorite_courts where user_id = $1 order by is_default desc, created_at`,
+      [me],
+    ),
+    sql.query(SHOES_OF, [me]),
+  ]
+  if (opts.shoeModels) {
+    queries.push(
       sql.query(
         `select min(brand) as brand, min(model) as model from shoes
          group by lower(brand), lower(model) order by count(*) desc, min(model) limit 400`,
       ),
-    ],
-    { readOnly: true },
-  )
+    )
+  }
+  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, shoeModels] =
+    await sql.transaction(queries, { readOnly: true })
 
   if (!users.some((u) => (u as { id: string }).id === me)) return null // account no longer exists
+  tidyUsers(users)
   for (const m of messages as { gameId: string | null }[]) if (m.gameId === null) delete (m as { gameId?: string }).gameId
   for (const c of courts as { placeId: string | null }[]) if (c.placeId === null) delete (c as { placeId?: string }).placeId
   for (const p of playlists as { coverUrl: string | null }[]) if (p.coverUrl === null) delete (p as { coverUrl?: string }).coverUrl
   tidyShoes(shoes)
-  return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, shoeModels }
+  return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, ...(shoeModels ? { shoeModels } : {}) }
 }

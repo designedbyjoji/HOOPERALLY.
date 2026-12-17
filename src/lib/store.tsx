@@ -58,8 +58,12 @@ export type Ok<T = undefined> = { ok: true; value: T } | { ok: false; error: str
 
 const EMPTY_DB: DB = { users: [], courts: [], games: [], friendships: [], messages: [], results: [], playlists: [], favoriteCourts: [], shoes: [], shoeModels: [] }
 
-/** How often to pull fresh data (new players, messages…) while the page is visible. */
-const POLL_MS = 5000
+/**
+ * How often to pull fresh data (new players, messages…) while the page is visible. Every open app polls,
+ * so this sets most of the database's load: keep it slow, and fast only where it matters (an open chat).
+ */
+const POLL_MS = 15_000
+const FAST_POLL_MS = 5_000
 
 interface Store {
   db: DB
@@ -76,6 +80,15 @@ interface Store {
   completeProfile: (input: ProfileInput) => Promise<Ok>
   logout: () => Promise<void>
   isHandleTaken: (handle: string) => boolean
+  /**
+   * A player outside what /api/state sends (it carries only those who concern the signed-in user):
+   * fetched and then kept in db.users. Resolves to null when there is no such player.
+   */
+  loadUser: (id: string) => Promise<User | null>
+  /** Search every player by name or handle (up to 40). The results are kept in db.users too. */
+  searchUsers: (q: string) => Promise<User[]>
+  /** Poll every few seconds instead of every 15 until the returned function is called (an open chat). */
+  pollFast: () => () => void
   updateMe: (patch: Partial<Omit<User, 'id' | 'provider' | 'providerId' | 'createdAt' | 'email' | 'profileComplete'>>) => Promise<Ok>
   /** Resolves to the new game's id. */
   createGame: (input: GameInput) => Promise<Ok<string>>
@@ -116,14 +129,18 @@ export interface ShoeInput {
   photo?: string
 }
 
-interface ServerState extends DB {
+interface ServerState extends Omit<DB, 'shoeModels'> {
   me: string
+  /** Only in the first load's response. */
+  shoeModels?: DB['shoeModels']
 }
 
 const StoreContext = createContext<Store | null>(null)
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [db, setDb] = useState<DB>(EMPTY_DB)
+  const [serverDb, setDb] = useState<DB>(EMPTY_DB)
+  // Players fetched on demand (search, a profile opened from a link), by id.
+  const [extraUsers, setExtraUsers] = useState<Record<string, User>>({})
   const [meId, setMeId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -132,22 +149,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Responses can arrive out of order (a slow poll after an action). Only apply the newest request's.
   const seq = useRef(0)
   const applied = useRef(0)
+  // shoeModels are asked for until a response carries them (the first load), then kept
+  const modelsLoaded = useRef(false)
+  const lastRefresh = useRef(0)
   const apply = useCallback((n: number, state: ServerState | null) => {
     if (n < applied.current) return
     applied.current = n
     if (state) {
       const { me, ...rest } = state
-      setDb(rest)
+      // shoeModels only come with the first load (see refresh): keep them
+      setDb((prev) => ({ ...rest, shoeModels: rest.shoeModels ?? prev.shoeModels }))
       setMeId(me)
     } else {
       setDb(EMPTY_DB)
+      setExtraUsers({})
       setMeId(null)
+      modelsLoaded.current = false
     }
   }, [])
 
   const refresh = useCallback(async (): Promise<User | null> => {
     const n = ++seq.current
-    const res = await fetch('/api/state', { credentials: 'same-origin' })
+    lastRefresh.current = Date.now()
+    const withModels = !modelsLoaded.current
+    const res = await fetch(withModels ? '/api/state?models=1' : '/api/state', { credentials: 'same-origin' })
     if (res.status === 401) {
       apply(n, null)
       return null
@@ -155,6 +180,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!res.ok) throw new Error('讀取資料失敗，請稍後再試')
     const state = (await res.json()) as ServerState
     apply(n, state)
+    if (withModels && state.shoeModels) modelsLoaded.current = true
     return state.users.find((u) => u.id === state.me) ?? null
   }, [apply])
 
@@ -169,19 +195,71 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false))
   }, [refresh])
 
-  // Keep data fresh while signed in and the tab is visible.
+  // Keep data fresh while signed in and the tab is visible: every 15 s, or every 5 s while a page asks (pollFast).
+  const fast = useRef(0)
   useEffect(() => {
     if (!meId) return
     const tick = () => {
+      if (document.visibilityState !== 'visible') return
+      const every = fast.current > 0 ? FAST_POLL_MS : POLL_MS
+      if (Date.now() - lastRefresh.current >= every - 500) refresh().catch(() => {})
+    }
+    const onVisible = () => {
       if (document.visibilityState === 'visible') refresh().catch(() => {})
     }
-    const timer = window.setInterval(tick, POLL_MS)
-    document.addEventListener('visibilitychange', tick)
+    const timer = window.setInterval(tick, FAST_POLL_MS)
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       clearInterval(timer)
-      document.removeEventListener('visibilitychange', tick)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [meId, refresh])
+
+  const pollFast = useCallback(() => {
+    fast.current++
+    let done = false
+    return () => {
+      if (!done) fast.current--
+      done = true
+    }
+  }, [])
+
+  const keepUsers = useCallback((users: User[]) => {
+    if (!users.length) return
+    setExtraUsers((prev) => {
+      const next = { ...prev }
+      for (const u of users) next[u.id] = u
+      return next
+    })
+  }, [])
+
+  const loadUser = useCallback(
+    async (id: string): Promise<User | null> => {
+      const res = await fetch(`/api/users?id=${encodeURIComponent(id)}`, { credentials: 'same-origin' })
+      if (!res.ok) throw new Error('讀取球友失敗，請稍後再試')
+      const { users } = (await res.json()) as { users: User[] }
+      keepUsers(users)
+      return users[0] ?? null
+    },
+    [keepUsers],
+  )
+
+  const searchUsers = useCallback(
+    async (q: string): Promise<User[]> => {
+      const res = await fetch(`/api/users?q=${encodeURIComponent(q.trim())}`, { credentials: 'same-origin' })
+      if (!res.ok) throw new Error('搜尋失敗，請稍後再試')
+      const { users } = (await res.json()) as { users: User[] }
+      keepUsers(users)
+      return users
+    },
+    [keepUsers],
+  )
+
+  // What /api/state sent wins over an older copy fetched on demand.
+  const db = useMemo<DB>(() => {
+    const extra = Object.values(extraUsers).filter((u) => !serverDb.users.some((s) => s.id === u.id))
+    return extra.length ? { ...serverDb, users: [...serverDb.users, ...extra] } : serverDb
+  }, [serverDb, extraUsers])
 
   const act = useCallback(
     async <T = undefined,>(type: string, args: Record<string, unknown> = {}): Promise<Ok<T>> => {
@@ -270,6 +348,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     completeProfile: (input) => act('completeProfile', { ...input }),
     logout,
     isHandleTaken,
+    loadUser,
+    searchUsers,
+    pollFast,
     updateMe: (patch) => act('updateMe', patch),
     createGame: (input) => act<string>('createGame', { ...input }),
     updateGame: (id, input) => act('updateGame', { id, ...input }),
@@ -304,6 +385,51 @@ export function useStore(): Store {
   const s = useContext(StoreContext)
   if (!s) throw new Error('useStore must be used inside <StoreProvider>')
   return s
+}
+
+/**
+ * A player by id, fetched when /api/state did not send them (e.g. a profile opened from a link).
+ * loading is true while that fetch runs.
+ */
+export function useUser(id: string | undefined): { user: User | undefined; loading: boolean } {
+  const { db, loadUser } = useStore()
+  const user = id ? db.users.find((u) => u.id === id) : undefined
+  const [tried, setTried] = useState<string | null>(null)
+  useEffect(() => {
+    if (!id || user || tried === id) return
+    let live = true
+    loadUser(id)
+      .catch(() => null)
+      .finally(() => live && setTried(id))
+    return () => {
+      live = false
+    }
+  }, [id, user, tried, loadUser])
+  return { user, loading: !!id && !user && tried !== id }
+}
+
+/**
+ * Players matching a search (name or handle) across all of HOOPERALLY., asked of the server a moment
+ * after typing stops. null while there is no query or the answer has not come yet.
+ */
+export function useUserSearch(q: string): User[] | null {
+  const { searchUsers } = useStore()
+  const query = q.trim()
+  const [found, setFound] = useState<{ q: string; users: User[] } | null>(null)
+  useEffect(() => {
+    if (!query) return
+    let live = true
+    const t = window.setTimeout(() => {
+      searchUsers(query)
+        .then((users) => live && setFound({ q: query, users }))
+        .catch(() => live && setFound({ q: query, users: [] }))
+    }, 300)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [query, searchUsers])
+  return query && found?.q === query ? found.users : null
 }
 
 /** Signed-in user; only call on routes guarded by RequireAuth. */

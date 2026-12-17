@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useMe, useStore } from '../lib/store'
+import { useMe, useStore, useUserSearch } from '../lib/store'
 import { courtOf, friendsOf, userOf } from '../lib/selectors'
 import { renderStory } from '../lib/storyImage'
 import { gameUrl } from '../lib/returnTo'
@@ -57,8 +57,10 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
     return ids.map((id) => userOf(db, id)).filter((u): u is User => !!u && u.id !== me.id)
   }, [db, me.id])
 
-  // With a search: any player in HOOPERALLY. (the suggested ones first).
+  // With a search: any player in HOOPERALLY. (the suggested ones first). Players the app already has
+  // show at once; the server's answer (every player) is added when it comes.
   const query = q.trim().toLowerCase()
+  const found = useUserSearch(q)
   const shown = useMemo(() => {
     if (!query) {
       // keep anyone picked from a search visible once the search is cleared
@@ -67,8 +69,10 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
     }
     const match = (u: User) => u.displayName.toLowerCase().includes(query) || u.handle?.toLowerCase().includes(query)
     const rank = (u: User) => (suggested.some((x) => x.id === u.id) ? 0 : 1)
-    return db.users.filter((u) => u.id !== me.id && u.profileComplete && match(u)).sort((a, b) => rank(a) - rank(b)).slice(0, 40)
-  }, [query, suggested, picked, db, me.id])
+    const local = db.users.filter((u) => u.id !== me.id && u.profileComplete && match(u))
+    const more = (found ?? []).filter((u) => !local.some((l) => l.id === u.id))
+    return [...local, ...more].sort((a, b) => rank(a) - rank(b)).slice(0, 40)
+  }, [query, found, suggested, picked, db, me.id])
 
   const toggle = (id: string) =>
     setPicked((s) => {
