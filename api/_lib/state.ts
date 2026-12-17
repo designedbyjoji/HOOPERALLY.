@@ -23,13 +23,10 @@ const MS = (col: string) => `(extract(epoch from ${col}) * 1000)::float8`
 
 /**
  * One player's shoes (實戰球鞋櫃), the 主戰球鞋 first. $1 is the player's id.
- * Photos are in Blob storage (photo is its URL); one still kept as a data URL is served by /api/shoe-photo.
+ * photo is the photo's URL in Blob storage (see photos.ts).
  */
 export const SHOES_OF = `
-  select id, brand, model,
-         case when photo is null then null
-              when photo like 'data:%' then '/api/shoe-photo?id=' || id || '&v=' || photo_v
-              else photo end as "photoUrl",
+  select id, brand, model, photo as "photoUrl",
          photo is not null and photo_v like 'cut-%' as "photoCut",
          is_default as "isDefault", ${MS('created_at')} as "createdAt"
   from shoes where user_id = $1 order by is_default desc, created_at`
@@ -45,8 +42,7 @@ export function tidyShoes(shoes: unknown[]): unknown[] {
 
 /**
  * Columns of a user as the client's User type, for the table aliased `u`. $1 is the signed-in user's id.
- * An uploaded photo is in Blob storage (avatar_url is its URL). One still kept as a data URL has an
- * avatar_v and is sent as a URL to /api/avatar (v changes with the photo, so it can be cached for good).
+ * avatar_url is a photo the player uploaded (its URL in Blob storage, see photos.ts) or LINE / Google's.
  * stats: what a profile shows (friends, games, wins, losses), counted here so other players' friendships
  * and results need not be sent.
  */
@@ -54,7 +50,7 @@ export const USER_COLS = `
   u.id, u.handle, u.display_name as "displayName", u.provider,
   case when u.id = $1 then u.provider_id else '' end as "providerId",
   case when u.id = $1 then u.email end as email,
-  case when u.avatar_v is not null then '/api/avatar?id=' || u.id || '&v=' || u.avatar_v else u.avatar_url end as "avatarUrl",
+  u.avatar_url as "avatarUrl",
   u.profile_complete as "profileComplete",
   case when u.id = $1 or u.show_basic_info then u.gender else 'other' end as gender,
   case when u.id = $1 or u.show_basic_info then u.height else 0 end as height,
@@ -113,7 +109,7 @@ export interface State {
   playlists: unknown[]
   /** Only the signed-in user's own saved courts. */
   favoriteCourts: unknown[]
-  /** Only the signed-in user's own shoes (photos are served separately by /api/shoe-photo). */
+  /** Only the signed-in user's own shoes (photos are Blob storage URLs). */
   shoes: unknown[]
   /** Brand + model pairs players have added, most common first: suggestions when adding shoes. Only when asked for. */
   shoeModels?: unknown[]

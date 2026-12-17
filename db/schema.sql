@@ -139,7 +139,7 @@ create index if not exists favorite_courts_user on favorite_courts (user_id, cre
 create unique index if not exists favorite_courts_one_default on favorite_courts (user_id) where is_default;
 
 -- 實戰球鞋櫃: shoes a user plays in. Brand and model are free text (picked from suggestions or typed);
--- the photo is the player's own, a small JPEG data URL served by /api/shoe-photo (photo_v busts the cache).
+-- photo is the URL of the player's own photo in Vercel Blob; photo_v starts with 'cut-' for a cut-out photo.
 create table if not exists shoes (
   id         text primary key,
   user_id    text not null references users (id) on delete cascade,
@@ -157,10 +157,8 @@ create unique index if not exists shoes_one_default on shoes (user_id) where is_
 alter table users add column if not exists show_shoes boolean not null default true;
 -- Last time the app was open on screen (updated by each GET /api/state poll): skip chat pushes while it is.
 alter table users add column if not exists last_active_at timestamptz;
--- Version of an uploaded profile photo (data: URL in avatar_url), set whenever it changes: /api/state sends
--- the URL /api/avatar?id=…&v=… instead of the photo itself. Null for a LINE / Google photo URL.
-alter table users add column if not exists avatar_v text;
-update users set avatar_v = substr(md5(avatar_url), 1, 12) where avatar_url like 'data:%' and avatar_v is null;
+-- avatar_url is the URL of a photo the player uploaded (in Vercel Blob) or LINE / Google's.
+-- users.avatar_v (the version of a photo once kept in the database) is no longer used; it stays, always null.
 -- Looking up the games and users concerning one player (/api/state).
 create index if not exists games_host on games (host_id);
 create index if not exists messages_game on messages (game_id) where game_id is not null;

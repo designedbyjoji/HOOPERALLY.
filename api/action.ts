@@ -165,7 +165,6 @@ async function updateProfile(me: string, patch: Args, complete: boolean) {
   if (!sets.length) return
 
   // A new photo (a data URL, checked above) goes to Blob storage; the database keeps its URL.
-  // avatar_v is only for photos still kept as data URLs (served by /api/avatar).
   let newPhoto: string | null = null
   let oldPhoto: unknown = null
   const photoAt = sets.findIndex((s) => s.startsWith('avatar_url ='))
@@ -174,7 +173,6 @@ async function updateProfile(me: string, patch: Args, complete: boolean) {
     oldPhoto = row?.avatar_url
     newPhoto = await storePhoto(patch.avatarUrl as string, 'avatars')
     params[photoAt + 1] = newPhoto // params[0] is me
-    sets.push('avatar_v = null')
   }
   try {
     await db().query(`update users set ${sets.join(', ')} where id = $1`, params)

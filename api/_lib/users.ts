@@ -22,9 +22,8 @@ export async function upsertUser(identity: VerifiedIdentity): Promise<string> {
                 ${identity.name.slice(0, 20)}, ${identity.email ?? null}, ${identity.picture ?? null},
                 ${Math.floor(Math.random() * 360)})
         on conflict (provider, provider_id) do update set
-          -- a photo the player uploaded (in Blob storage, or an older data: URL) wins over the provider's
-          avatar_url = case when users.avatar_url like 'data:%'
-                              or users.avatar_url like 'https://%.public.blob.vercel-storage.com/%' then users.avatar_url
+          -- a photo the player uploaded (in Blob storage) wins over the provider's
+          avatar_url = case when users.avatar_url like 'https://%.public.blob.vercel-storage.com/%' then users.avatar_url
                             else coalesce(excluded.avatar_url, users.avatar_url) end,
           email      = coalesce(excluded.email, users.email)
         returning id`
