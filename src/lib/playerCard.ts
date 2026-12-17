@@ -3,6 +3,7 @@ import modelAvatar from '../assets/model-portrait.png'
 import wordmarkSvg from '../assets/HOOPERALLY..svg?raw'
 import dbjSvg from '../assets/DBJ.svg?raw'
 import courtBlack from '../assets/court-black.jpg'
+import QRCode from 'qrcode'
 
 /**
  * 球員卡生成器 (HOOPER CARD): the card's data, where it is kept, and how both sides are drawn.
@@ -631,6 +632,10 @@ const STORY_CARD = { x: 59, y: 209, w: 964 }
 const STORY_COURT_W = 196
 const STORY_COURT_STEP_X = 520
 const STORY_COURT_STEP_Y = 96
+/** 宣傳: the site's address and its QR code under the card (the real domain, wherever the page runs) */
+const SITE_URL = 'https://hooperally.com'
+const SITE_LABEL = 'hooperally.com'
+const STORY_QR = 84
 
 /** The black court drawing as a light grey shape (its darkness becomes the alpha). */
 function fadeCourt(img: HTMLImageElement): HTMLCanvasElement {
@@ -655,8 +660,12 @@ export async function renderCardStory(card: CardData, a: CardAssets, side: 'fron
   await Promise.all([
     loadCardFonts(card),
     document.fonts?.load(`400 32px ${DISPLAY}`, 'YOU.UPNEXT'),
+    document.fonts?.load(`700 26px ${SANS}`, SITE_LABEL),
   ]).catch(() => undefined)
-  const court = await cached(courtBlack)
+  const [court, qr] = await Promise.all([
+    cached(courtBlack),
+    QRCode.toDataURL(SITE_URL, { margin: 0, width: STORY_QR * 4, errorCorrectionLevel: 'M', color: { dark: '#161616ff', light: '#ffffffff' } }).then(cached, () => null),
+  ])
 
   const c = document.createElement('canvas')
   c.width = STORY_W
@@ -687,17 +696,27 @@ export async function renderCardStory(card: CardData, a: CardAssets, side: 'fron
   ctx.drawImage(card3, x, y)
   ctx.restore()
 
-  // under it: YOU. UP NEXT.    HOOPERALLY. | joji  (same place as the other stories)
+  // under it: YOU. UP NEXT.    HOOPERALLY. | joji
+  //           hooperally.com                    [QR]
   ctx.fillStyle = '#161616'
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'
   ctx.font = `400 32px ${DISPLAY}`
   spacing(ctx, 5)
-  ctx.fillText('YOU. UP NEXT.', 66, 1754)
+  ctx.fillText('YOU. UP NEXT.', 66, 1687)
   spacing(ctx, 0)
-  if (a.wordmark) ctx.drawImage(a.wordmark, 632, 1735, 198, 198 * (25 / 332))
-  ctx.fillRect(850, 1717, 5, 50)
-  if (a.credit) ctx.drawImage(a.credit, 873, 1719, 150, 150 * (66 / 213))
+  if (a.wordmark) ctx.drawImage(a.wordmark, 632, 1668, 198, 198 * (25 / 332))
+  ctx.fillRect(850, 1650, 5, 50)
+  if (a.credit) ctx.drawImage(a.credit, 873, 1652, 150, 150 * (66 / 213))
+  ctx.font = `700 26px ${SANS}`
+  ctx.fillText(SITE_LABEL, 68, 1788)
+  if (qr) {
+    // a white pad keeps the code scannable over the faint courts
+    ctx.fillStyle = '#fff'
+    ctx.fillRect(1023 - STORY_QR - 8, 1726 - 8, STORY_QR + 16, STORY_QR + 16)
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(qr, 1023 - STORY_QR, 1726, STORY_QR, STORY_QR)
+  }
 
   return pngFile(c, `${fileBase(card)}-story.png`)
 }
