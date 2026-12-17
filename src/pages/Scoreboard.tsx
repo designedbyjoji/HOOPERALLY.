@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLightChrome, useUI } from '../components/ui'
 import { IconBack } from '../components/Icons'
-import { buzz, formatClock, tenths, useWakeLock } from '../lib/gameClock'
+import { buzz, formatClock, parseClock, tenths, useWakeLock } from '../lib/gameClock'
 
 /**
  * 計分版 (SCOREBOARD): tap a team's half to add a point (hold to take one back).
@@ -54,31 +54,6 @@ function load(): Saved {
   } catch {
     return DEFAULT
   }
-}
-
-/** "15" → 15:00, "1230" → 12:30, "12:30" → 12:30, "90" → 90:00. Null if it isn't a time. */
-function parseClock(text: string): number | null {
-  const t = text.trim()
-  let m: number
-  let s: number
-  if (t.includes(':')) {
-    const [a, b = ''] = t.split(':')
-    if (!/^\d{0,2}$/.test(a) || !/^\d{0,2}$/.test(b)) return null
-    m = Number(a || 0)
-    s = Number(b || 0)
-  } else {
-    if (!/^\d{1,4}$/.test(t)) return null
-    if (t.length <= 2) {
-      m = Number(t)
-      s = 0
-    } else {
-      m = Number(t.slice(0, -2))
-      s = Number(t.slice(-2))
-    }
-  }
-  if (s > 59) return null
-  const total = m * 60 + s
-  return total > 0 ? total : null
 }
 
 export function Scoreboard() {

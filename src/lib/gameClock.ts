@@ -56,3 +56,28 @@ export function buzz() {
     /* no audio: the vibration and the red 00:00 still show it */
   }
 }
+
+/** "15" → 15:00, "1230" → 12:30, "12:30" → 12:30, "90" → 90:00. Null if it isn't a time. */
+export function parseClock(text: string): number | null {
+  const t = text.trim()
+  let m: number
+  let s: number
+  if (t.includes(':')) {
+    const [a, b = ''] = t.split(':')
+    if (!/^\d{0,2}$/.test(a) || !/^\d{0,2}$/.test(b)) return null
+    m = Number(a || 0)
+    s = Number(b || 0)
+  } else {
+    if (!/^\d{1,4}$/.test(t)) return null
+    if (t.length <= 2) {
+      m = Number(t)
+      s = 0
+    } else {
+      m = Number(t.slice(0, -2))
+      s = Number(t.slice(-2))
+    }
+  }
+  if (s > 59) return null
+  const total = m * 60 + s
+  return total > 0 ? total : null
+}

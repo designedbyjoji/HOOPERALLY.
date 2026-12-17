@@ -15,7 +15,7 @@ import type { Game } from '../types'
  * The 球局名單 pill opens the list in a sheet. Everything is kept in localStorage.
  */
 
-interface Player {
+export interface Player {
   id: string
   name: string
   /** set for a Hooper imported from a game: shows their photo */
@@ -248,7 +248,7 @@ export function TeamSplit() {
   )
 }
 
-function PlayerFace({ p, size }: { p: Player; size: number }) {
+export function PlayerFace({ p, size }: { p: Player; size: number }) {
   const { db } = useStore()
   const u = p.userId ? userOf(db, p.userId) : undefined
   if (u) return <Avatar user={u} size={size} />
@@ -375,7 +375,7 @@ function RosterSheet({ st, setSt, onClose }: { st: Saved; setSt: (f: (s: Saved) 
 }
 
 /** The player's games: upcoming first (soonest first), then past ones (latest first). */
-function GamePicker({ onPick }: { onPick: (g: Game) => void }) {
+export function GamePicker({ onPick }: { onPick: (g: Game) => void }) {
   const { db } = useStore()
   const me = useMe()
   const games = useMemo(() => {
@@ -417,7 +417,7 @@ const IconShuffle = () => (
   </svg>
 )
 
-const IconImport = () => (
+export const IconImport = () => (
   <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <circle cx="9" cy="8" r="4" />
     <path d="M2 21c0-4 3-6.5 7-6.5 1.6 0 3 .4 4.2 1.1M19 13v8M15.5 17.5 19 21l3.5-3.5" />
