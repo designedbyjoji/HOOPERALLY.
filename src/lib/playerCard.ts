@@ -662,21 +662,6 @@ function seeded(seed: number) {
   }
 }
 
-/** A polygon with each corner cut off by its own amount: [top-left, top-right, bottom-right, bottom-left]. */
-function chamfer(ctx: Ctx, x: number, y: number, w: number, h: number, c: [number, number, number, number]) {
-  const [tl, tr, br, bl] = c
-  ctx.beginPath()
-  ctx.moveTo(x + tl, y)
-  ctx.lineTo(x + w - tr, y)
-  ctx.lineTo(x + w, y + tr)
-  ctx.lineTo(x + w, y + h - br)
-  ctx.lineTo(x + w - br, y + h)
-  ctx.lineTo(x + bl, y + h)
-  ctx.lineTo(x, y + h - bl)
-  ctx.lineTo(x, y + tl)
-  ctx.closePath()
-}
-
 /** Shattered prism foil over the area: shards of the team colours, white glints and dark gaps. */
 function drawFoil(ctx: Ctx, main: string, frame: string, x0: number, y0: number, w: number, h: number, count: number, seed: number, strength = 1) {
   const r = seeded(seed)
@@ -721,216 +706,215 @@ function drawFoil(ctx: Ctx, main: string, frame: string, x0: number, y0: number,
   }
 }
 
-/** a brushed-silver fill across a box */
-function silver(ctx: Ctx, y: number, h: number) {
-  const g = ctx.createLinearGradient(0, y, 0, y + h)
-  g.addColorStop(0, '#ffffff')
-  g.addColorStop(0.45, '#e3e3e3')
-  g.addColorStop(0.55, '#c9c9c9')
-  g.addColorStop(1, '#f4f4f4')
-  return g
+/** A window with a round top, like the tunnel a team runs out of. */
+function arch(ctx: Ctx, x: number, y: number, w: number, h: number) {
+  const r = w / 2
+  ctx.beginPath()
+  ctx.moveTo(x, y + h)
+  ctx.lineTo(x, y + r)
+  ctx.arc(x + r, y + r, r, Math.PI, 0)
+  ctx.lineTo(x + w, y + h)
+  ctx.closePath()
 }
 
-const AUTO_WINDOW = { x: 27, y: 66, w: 446, h: 354 }
+/** A ticket: rounded corners and a half-circle notch top and bottom where the stub tears off (as on the 球局 ticket). */
+function ticket(ctx: Ctx, x: number, y: number, w: number, h: number, tear: number, r = 10, notch = 9) {
+  ctx.beginPath()
+  ctx.moveTo(x + r, y)
+  ctx.lineTo(tear - notch, y)
+  ctx.arc(tear, y, notch, Math.PI, 0, true)
+  ctx.lineTo(x + w - r, y)
+  ctx.arcTo(x + w, y, x + w, y + r, r)
+  ctx.lineTo(x + w, y + h - r)
+  ctx.arcTo(x + w, y + h, x + w - r, y + h, r)
+  ctx.lineTo(tear + notch, y + h)
+  ctx.arc(tear, y + h, notch, 0, Math.PI, true)
+  ctx.lineTo(x + r, y + h)
+  ctx.arcTo(x, y + h, x, y + h - r, r)
+  ctx.lineTo(x, y + r)
+  ctx.arcTo(x, y, x + r, y, r)
+  ctx.closePath()
+}
 
+/** The signature, its black strokes tinted `color`, fitted (centred) into the box. */
+function drawSignature(ctx: Ctx, img: HTMLImageElement, color: string, x: number, y: number, w: number, h: number) {
+  const k = Math.min(w / img.naturalWidth, h / img.naturalHeight)
+  const s = document.createElement('canvas')
+  s.width = Math.max(1, Math.round(img.naturalWidth * k * 3))
+  s.height = Math.max(1, Math.round(img.naturalHeight * k * 3))
+  const sx = s.getContext('2d')!
+  sx.drawImage(img, 0, 0, s.width, s.height)
+  sx.globalCompositeOperation = 'source-in'
+  sx.fillStyle = color
+  sx.fillRect(0, 0, s.width, s.height)
+  const dw = s.width / 3
+  const dh = s.height / 3
+  ctx.drawImage(s, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh)
+}
+
+// 簽名卡 layout (card units)
+const ARCH = { x: 28, y: 28, w: 372, h: 492 }
+const BAND = { x: 412, y: 28, w: 60, h: 492 }
+const TICKET = { x: 24, y: 540, w: 452, h: 136, tear: 150 }
+
+/**
+ * 簽名卡: the team-colour shattered foil, the player in an arch (the tunnel to the court) over faint court
+ * lines, the name running up a 主色 band beside it, and the autograph on a 球局-style ticket whose stub
+ * carries the logo, team and number.
+ */
 export function drawAutoFront(ctx: Ctx, card: CardData, a: CardAssets) {
   const [main, frame, ink] = card.colors
-  const W = AUTO_WINDOW
+  const A = ARCH
+  const light = rgb(main).reduce((n, v) => n + v, 0) > 560
 
-  // the whole card is foil
   drawFoil(ctx, main, frame, 0, 0, CARD_W, CARD_H, 520, 23)
 
-  // top band with the 副色 stripe, running into the window's frame
-  ctx.fillStyle = mix(main, '#000', 0.15)
-  chamfer(ctx, 14, 44, 472, 24, [10, 10, 0, 0])
-  ctx.fill()
-  ctx.fillStyle = frame
-  ctx.fillRect(40, 58, 420, 4)
-
-  // the photo window: deeper foil, a soft light behind the player
+  // inside the arch: deeper foil, a court seen from the baseline, a light behind the player
   ctx.save()
-  chamfer(ctx, W.x, W.y, W.w, W.h, [26, 26, 8, 8])
+  arch(ctx, A.x, A.y, A.w, A.h)
   ctx.clip()
-  drawFoil(ctx, main, frame, W.x, W.y, W.w, W.h, 260, 71, 0.55)
-  const glow = ctx.createRadialGradient(250, 210, 20, 250, 210, 260)
-  glow.addColorStop(0, mix(main, '#fff', 0.35, 0.7))
+  drawFoil(ctx, main, frame, A.x, A.y, A.w, A.h, 240, 71, 0.5)
+  const glow = ctx.createRadialGradient(A.x + A.w / 2, 250, 10, A.x + A.w / 2, 250, 300)
+  glow.addColorStop(0, mix(main, '#fff', 0.3, 0.6))
   glow.addColorStop(1, 'rgb(0 0 0 / 0)')
   ctx.fillStyle = glow
-  ctx.fillRect(W.x, W.y, W.w, W.h)
-  // light sweeps, like the lines across a foil card
-  ctx.strokeStyle = 'rgb(255 255 255 / .14)'
+  ctx.fillRect(A.x, A.y, A.w, A.h)
+  ctx.strokeStyle = 'rgb(255 255 255 / .22)'
+  ctx.lineWidth = 2
+  const cx = A.x + A.w / 2
+  // three-point line, the lane and the free-throw circle, from below
+  ctx.beginPath()
+  ctx.ellipse(cx, A.y + A.h, 165, 150, 0, Math.PI, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeRect(cx - 55, A.y + A.h - 170, 110, 170)
+  ctx.beginPath()
+  ctx.arc(cx, A.y + A.h - 170, 55, Math.PI, Math.PI * 2)
+  ctx.stroke()
+  ctx.setLineDash([7, 7])
+  ctx.beginPath()
+  ctx.arc(cx, A.y + A.h - 170, 55, 0, Math.PI)
+  ctx.stroke()
+  ctx.setLineDash([])
+  if (a.photo && a.samplePhoto) ctx.drawImage(a.photo, -9, 6, 435, 580)
+  else if (a.photo) {
+    // the upper part of a tall photo: the face, not the shoes
+    const k = Math.max(A.w / a.photo.naturalWidth, A.h / a.photo.naturalHeight)
+    const dw = a.photo.naturalWidth * k
+    const dh = a.photo.naturalHeight * k
+    ctx.drawImage(a.photo, A.x + (A.w - dw) / 2, A.y - (dh - A.h) * 0.3, dw, dh)
+  } else drawEmptyPhoto(ctx, A.x, A.y + 40, A.w, A.h - 80, '上傳你的打球照')
+  ctx.restore()
+
+  // the arch's rim: 副色, with a fine light line inside
+  arch(ctx, A.x, A.y, A.w, A.h)
+  ctx.lineWidth = 6
+  ctx.strokeStyle = frame
+  ctx.stroke()
+  arch(ctx, A.x + 6, A.y + 6, A.w - 12, A.h - 6)
   ctx.lineWidth = 1.2
-  for (let i = 0; i < 7; i++) {
-    ctx.beginPath()
-    ctx.ellipse(250, 330, 120 + i * 34, 60 + i * 22, 0, Math.PI, Math.PI * 2)
-    ctx.stroke()
-  }
-  ctx.restore()
-
-  // the player: a cut-out may rise out over the top band, a plain photo stays in the window
-  ctx.save()
-  if (a.photo && (a.samplePhoto || a.photoCutout)) {
-    ctx.beginPath()
-    ctx.rect(W.x, 20, W.w, W.y + W.h - 20)
-    ctx.clip()
-    if (a.samplePhoto) ctx.drawImage(a.photo, -20, -38, 540, 720)
-    else drawImageIn(ctx, a.photo, W.x, W.y - 30, W.w, W.h + 30 + 80, 'cover')
-  } else {
-    chamfer(ctx, W.x, W.y, W.w, W.h, [26, 26, 8, 8])
-    ctx.clip()
-    if (a.photo) {
-      // the upper part of a tall photo: the face, not the shoes
-      const k = Math.max(W.w / a.photo.naturalWidth, W.h / a.photo.naturalHeight)
-      const dh = a.photo.naturalHeight * k
-      ctx.drawImage(a.photo, W.x + (W.w - a.photo.naturalWidth * k) / 2, W.y - (dh - W.h) * 0.3, a.photo.naturalWidth * k, dh)
-    } else drawEmptyPhoto(ctx, W.x, W.y, W.w, W.h, '上傳你的打球照')
-  }
-  ctx.restore()
-
-  // the window's silver rim
-  chamfer(ctx, W.x, W.y, W.w, W.h, [26, 26, 8, 8])
-  ctx.lineWidth = 3
-  ctx.strokeStyle = 'rgb(0 0 0 / .55)'
-  ctx.stroke()
-  ctx.lineWidth = 1.6
-  ctx.strokeStyle = 'rgb(255 255 255 / .85)'
+  ctx.strokeStyle = 'rgb(255 255 255 / .6)'
   ctx.stroke()
 
-  // HOOPERALLY. plate, top centre
-  chamfer(ctx, 168, 30, 164, 30, [10, 10, 10, 10])
-  ctx.fillStyle = silver(ctx, 30, 30)
+  // the name, running up a 主色 band
+  roundRect(ctx, BAND.x, BAND.y, BAND.w, BAND.h, BAND.w / 2)
+  const band = ctx.createLinearGradient(BAND.x, 0, BAND.x + BAND.w, 0)
+  band.addColorStop(0, mix(main, '#000', 0.25))
+  band.addColorStop(0.5, main)
+  band.addColorStop(1, mix(main, '#000', 0.25))
+  ctx.fillStyle = band
   ctx.fill()
   ctx.lineWidth = 2
-  ctx.strokeStyle = '#2a2a2a'
+  ctx.strokeStyle = frame
   ctx.stroke()
-  if (a.wordmark) ctx.drawImage(a.wordmark, 184, 40, 132, 132 * (25 / 332))
+  const name = displayName(card.name)
+  if (name) {
+    ctx.save()
+    ctx.translate(BAND.x + BAND.w / 2, BAND.y + BAND.h - 34)
+    ctx.rotate(-Math.PI / 2)
+    const size = fitSize(ctx, name, (s) => `400 ${s}px ${DISPLAY}`, 30, 12, BAND.h - 70, 0.08)
+    ctx.fillStyle = ink
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(name, 0, size * 0.06)
+    spacing(ctx, 0)
+    ctx.restore()
+  }
+  // a small ball at the top of the band
+  drawBall(ctx, BAND.x + BAND.w / 2, BAND.y + BAND.w / 2, BAND.w / 2 - 9)
 
-  // AUTO badge, top left
+  // the ticket: stub (logo, team, number) | the autograph on a signing line
+  const T = TICKET
   ctx.save()
-  ctx.beginPath()
-  ctx.moveTo(22, 18)
-  ctx.lineTo(80, 18)
-  ctx.lineTo(80, 64)
-  ctx.lineTo(51, 82)
-  ctx.lineTo(22, 64)
-  ctx.closePath()
-  ctx.fillStyle = '#161616'
+  ctx.shadowColor = 'rgb(0 0 0 / .4)'
+  ctx.shadowBlur = 14
+  ctx.shadowOffsetY = 5
+  ticket(ctx, T.x, T.y, T.w, T.h, T.tear)
+  ctx.fillStyle = '#f6f3ee'
   ctx.fill()
-  ctx.lineWidth = 2.4
-  ctx.strokeStyle = '#fff'
+  ctx.restore()
+  // the stub is 主色
+  ctx.save()
+  ticket(ctx, T.x, T.y, T.w, T.h, T.tear)
+  ctx.clip()
+  ctx.fillStyle = main
+  ctx.fillRect(T.x, T.y, T.tear - T.x, T.h)
+  ctx.restore()
+  ctx.setLineDash([5, 5])
+  ctx.strokeStyle = light ? 'rgb(0 0 0 / .3)' : 'rgb(0 0 0 / .25)'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.moveTo(T.tear, T.y + 12)
+  ctx.lineTo(T.tear, T.y + T.h - 12)
   ctx.stroke()
-  ctx.fillStyle = '#fff'
+  ctx.setLineDash([])
+
+  const stubC = (T.x + T.tear) / 2
+  if (a.logo) {
+    roundRect(ctx, stubC - 25, T.y + 14, 50, 50, 8)
+    ctx.fillStyle = '#fff'
+    ctx.fill()
+    drawImageIn(ctx, a.logo, stubC - 20, T.y + 19, 40, 40, 'contain')
+  }
+  ctx.fillStyle = ink
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
-  ctx.font = `400 12.5px ${DISPLAY}`
-  ctx.fillText('AUTO', 51, 46)
-  ctx.font = `700 6.5px ${SANS}`
-  spacing(ctx, 1.2)
-  ctx.fillText('AUTHENTIC', 52, 60)
-  spacing(ctx, 0)
-  ctx.restore()
-
-  // signature board: silver frame, a pale panel with faint repeated microtext, the autograph in 主色
-  chamfer(ctx, 38, 424, 424, 148, [12, 12, 18, 18])
-  ctx.fillStyle = silver(ctx, 424, 148)
-  ctx.fill()
-  ctx.lineWidth = 2
-  ctx.strokeStyle = 'rgb(0 0 0 / .45)'
-  ctx.stroke()
-  const P = { x: 74, y: 438, w: 352, h: 122 }
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(P.x, P.y, P.w, P.h)
-  ctx.fillStyle = '#ededed'
-  ctx.fill()
-  ctx.clip()
-  ctx.translate(P.x + P.w / 2, P.y + P.h / 2)
-  ctx.rotate(-0.6)
-  ctx.fillStyle = 'rgb(0 0 0 / .07)'
-  ctx.font = `700 6px ${SANS}`
-  ctx.textAlign = 'left'
-  spacing(ctx, 1)
-  for (let row = -14; row <= 14; row++) {
-    ctx.fillText('HOOPERALLY. AUTHENTIC SIGNATURE · '.repeat(6), -300 + (row % 2) * 40, row * 10)
+  const num = card.number.trim()
+  if (num) {
+    ctx.font = `400 34px ${DISPLAY}`
+    ctx.fillText(num, stubC, T.y + 104)
   }
+  const team = card.team.trim().toUpperCase()
+  if (team) {
+    fitSize(ctx, team, (s) => `700 ${s}px ${SANS}`, 9.5, 6, T.tear - T.x - 18, 0.1)
+    ctx.fillText(team, stubC, T.y + 124)
+    spacing(ctx, 0)
+  }
+
+  // signing side
+  const S = { x: T.tear + 16, y: T.y + 10, w: T.x + T.w - T.tear - 30, h: 82 }
+  ctx.fillStyle = 'rgb(0 0 0 / .45)'
+  ctx.font = `700 7.5px ${SANS}`
+  ctx.textAlign = 'left'
+  spacing(ctx, 1.6)
+  ctx.fillText('AUTHENTIC AUTOGRAPH', S.x, T.y + 20)
   spacing(ctx, 0)
-  ctx.restore()
+  if (a.wordmark) ctx.drawImage(a.wordmark, T.x + T.w - 16 - 92, T.y + 13, 92, 92 * (25 / 332))
+  ctx.strokeStyle = 'rgb(0 0 0 / .35)'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(S.x, T.y + 104)
+  ctx.lineTo(S.x + S.w, T.y + 104)
+  ctx.stroke()
+  ctx.fillStyle = 'rgb(0 0 0 / .45)'
+  ctx.font = `500 8px ${SANS}`
+  ctx.fillText('SIGNED BY ' + (name || 'HOOPER'), S.x, T.y + 120)
   if (a.signature) {
-    // tint the black strokes 主色 (darkened a touch so a light colour still reads on the pale board)
-    const s = document.createElement('canvas')
-    const k = Math.min((P.w - 24) / a.signature.naturalWidth, (P.h - 14) / a.signature.naturalHeight)
-    s.width = Math.max(1, Math.round(a.signature.naturalWidth * k * 3))
-    s.height = Math.max(1, Math.round(a.signature.naturalHeight * k * 3))
-    const sx = s.getContext('2d')!
-    sx.drawImage(a.signature, 0, 0, s.width, s.height)
-    sx.globalCompositeOperation = 'source-in'
-    sx.fillStyle = mix(main, '#000', rgb(main).reduce((n, v) => n + v, 0) > 560 ? 0.55 : 0.05)
-    sx.fillRect(0, 0, s.width, s.height)
-    const dw = s.width / 3
-    const dh = s.height / 3
-    ctx.drawImage(s, P.x + (P.w - dw) / 2, P.y + (P.h - dh) / 2, dw, dh)
+    drawSignature(ctx, a.signature, mix(main, '#000', light ? 0.55 : 0.05), S.x, S.y + 14, S.w, S.h)
   } else {
     ctx.fillStyle = 'rgb(0 0 0 / .3)'
     ctx.font = `700 12px ${SANS}`
     ctx.textAlign = 'center'
-    ctx.fillText('在「編輯卡片」簽名', CARD_W / 2, P.y + P.h / 2 + 4)
-  }
-
-  // name banner: 主色 bar, a 副色 stripe under it, the name in 第三色 with a dark outline
-  chamfer(ctx, 30, 578, 440, 40, [14, 14, 14, 14])
-  const bar = ctx.createLinearGradient(0, 578, 0, 618)
-  bar.addColorStop(0, mix(main, '#fff', 0.25))
-  bar.addColorStop(0.5, main)
-  bar.addColorStop(1, mix(main, '#000', 0.3))
-  ctx.fillStyle = bar
-  ctx.fill()
-  ctx.lineWidth = 1.5
-  ctx.strokeStyle = 'rgb(255 255 255 / .6)'
-  ctx.stroke()
-  ctx.fillStyle = frame
-  chamfer(ctx, 62, 620, 376, 6, [0, 0, 6, 6])
-  ctx.fill()
-
-  const name = displayName(card.name)
-  if (name) {
-    const font = (s: number) => `900 ${s}px ${SANS}`
-    const size = fitSize(ctx, name, font, 36, 14, 400 / 0.86, 0.02)
-    ctx.save()
-    ctx.translate(CARD_W / 2, 610)
-    ctx.scale(0.86, 1) // condensed, like a card's name bar
-    ctx.font = font(size)
-    spacing(ctx, size * 0.02)
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'alphabetic'
-    ctx.lineJoin = 'round'
-    ctx.lineWidth = 5
-    ctx.strokeStyle = 'rgb(0 0 0 / .75)'
-    ctx.strokeText(name, 0, 0)
-    const g = ctx.createLinearGradient(0, -size * 0.8, 0, 0)
-    g.addColorStop(0, ink)
-    g.addColorStop(0.55, mix(ink, '#8a8a8a', 0.35))
-    g.addColorStop(1, ink)
-    ctx.fillStyle = g
-    ctx.fillText(name, 0, 0)
-    spacing(ctx, 0)
-    ctx.restore()
-  }
-
-  // team plate
-  chamfer(ctx, 150, 634, 200, 28, [0, 0, 12, 12])
-  ctx.fillStyle = silver(ctx, 634, 28)
-  ctx.fill()
-  ctx.lineWidth = 1.5
-  ctx.strokeStyle = 'rgb(0 0 0 / .45)'
-  ctx.stroke()
-  const team = card.team.trim().toUpperCase()
-  if (team) {
-    fitSize(ctx, team, (s) => `700 ${s}px ${SANS}`, 13, 7, 176, 0.12)
-    ctx.fillStyle = '#161616'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'alphabetic'
-    ctx.fillText(team, CARD_W / 2, 653)
-    spacing(ctx, 0)
+    ctx.fillText('在「編輯卡片」簽名', S.x + S.w / 2, T.y + 70)
   }
 }
 
