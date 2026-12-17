@@ -525,7 +525,8 @@ a.stat-tile:hover { border-color: #4a4a4a; }
   .dialog, .sheet { border-radius: 22px !important; border: 1px solid var(--line); max-width: 420px !important; padding-bottom: 22px !important; }
 }
 .dialog, .sheet {
-  width: 100%; max-width: 440px; background: #1f1f1f; border-top: 1px solid var(--line);
+  /* always dark, so the text is light even when opened from a white page (球員卡生成器) */
+  width: 100%; max-width: 440px; background: #1f1f1f; color: var(--text); border-top: 1px solid var(--line);
   border-radius: 22px 22px 0 0; padding: 22px 18px calc(18px + var(--safe-b));
   display: flex; flex-direction: column; gap: 14px;
   animation: slide-up .2s ease-out;
