@@ -231,24 +231,30 @@ function Features() {
           </Link>
         </div>
         <h3 className="bento-title">場邊實戰工具箱</h3>
-        <p className="bento-body">內建高對比現場計分板與戰術板，從賽前布陣、場上調度到賽後結算，一支手機搞定整晚比賽。</p>
+        <p className="bento-body">內建高對比現場計分板與戰術板，分隊器一鍵隨機分好隊伍，紀錄台即時記下每位球員的完整數據，賽事錄影還能把計分條直接錄進影片裡。從賽前分隊、場上調度到賽後結算，一支手機搞定整晚比賽。</p>
         <nav className="bento-links" aria-label="場邊工具">
           <Link to="/scoreboard"><Go>計分板</Go></Link>
           <Link to="/clipboard"><Go>戰術板</Go></Link>
+          <Link to="/teams"><Go>分隊器</Go></Link>
+          <Link to="/stats"><Go>紀錄台</Go></Link>
+          <Link to="/gamecam"><Go>賽事錄影</Go></Link>
         </nav>
       </article>
 
-      <Link to="/me" className="bento bento-wide bento-me" data-reveal style={{ '--i': 0 } as CSSProperties}>
+      <article className="bento bento-wide bento-me" data-reveal style={{ '--i': 0 } as CSSProperties}>
         <FeatureHead no="04" kicker="HOOPER CARD" />
         <div className="art-me" aria-hidden>
           <PlayerCard user={SAMPLE_PLAYER} own={false} />
         </div>
         <div className="bento-me-text">
           <h3 className="bento-title">專屬 HOOPER 球員卡</h3>
-          <p className="bento-body">自動累積個人實戰勝率、出賽場次與「實戰球鞋櫃」輪替紀錄，把每一場揮汗的足跡，都變成屬於你的籃球履歷。</p>
-          <Go>查看我的球員卡</Go>
+          <p className="bento-body">自動累積個人實戰勝率、出賽場次與「實戰球鞋櫃」輪替紀錄，把每一場揮汗的足跡，都變成屬於你的籃球履歷。還能用球員卡生成器，放上自己的實戰照片、球隊配色與賽季數據，做一張正反兩面的專屬球卡。</p>
+          <nav className="bento-links" aria-label="球員卡">
+            <Link to="/me"><Go>查看我的球員卡</Go></Link>
+            <Link to="/card"><Go>球員卡生成器</Go></Link>
+          </nav>
         </div>
-      </Link>
+      </article>
 
       <article className="bento bento-wide" data-reveal style={{ '--i': 0 } as CSSProperties}>
         <FeatureHead no="05" kicker="BEAT & SHOES" />
