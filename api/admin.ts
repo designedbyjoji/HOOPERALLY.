@@ -6,7 +6,7 @@
 import { db } from './_lib/db.js'
 import { json, readSession } from './_lib/session.js'
 
-const DEFAULT_ADMINS = ['u-8a74f6d60b75']
+const DEFAULT_ADMINS = ['u-8a74f6d60b75', 'u-71af8fc6e03d']
 
 function admins(): string[] {
   const env = process.env.ADMIN_USER_IDS?.split(',').map((s) => s.trim()).filter(Boolean)
