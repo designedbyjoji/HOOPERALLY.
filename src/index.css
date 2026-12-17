@@ -786,6 +786,8 @@ a.stat-tile:hover { border-color: #4a4a4a; }
   font: 700 12px/22px var(--font-num); text-align: center;
 }
 .ih-icon { flex: none; color: var(--accent); }
+.ih-icon-v { transform: rotate(90deg); } /* Android's ⋮ menu */
+.ih-install { width: 100%; }
 .home-title { font-size: 21px; font-weight: 700; letter-spacing: .03em; margin: 44px 0 26px; }
 
 .ticket {

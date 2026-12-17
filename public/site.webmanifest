@@ -10,6 +10,7 @@
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
+  "related_applications": [{ "platform": "webapp", "url": "https://hooperally.com/site.webmanifest" }],
   "theme_color": "#641919",
   "background_color": "#641919"
 }
