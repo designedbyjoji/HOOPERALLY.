@@ -4127,3 +4127,23 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 @media (min-width: 1100px) {
   .st-col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 }
+
+/* 模板: each design drawn small with the card's own photo and colours */
+.hc-templates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.hc-template { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 8px 10px; border-radius: 12px; background: var(--surface-2); border: 1.5px solid transparent; transition: border-color .15s; }
+.hc-template.on { border-color: #fff; }
+.hc-template canvas { width: 100%; height: auto; aspect-ratio: 5 / 7; border-radius: 3px; box-shadow: 0 3px 8px rgb(0 0 0 / .45); }
+.hc-template b { font-size: 13px; }
+
+/* 簽名 */
+.hc-sign { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.hc-sign-pic {
+  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 352 / 122; overflow: hidden;
+  border-radius: 10px; background: #ededed; color: rgb(0 0 0 / .4); font-size: 13px; font-weight: 700;
+}
+.hc-sign-pic img { position: absolute; inset: 8% 5%; width: 90%; height: 84%; object-fit: contain; }
+.hc-sign-dialog { align-items: stretch; max-width: 420px !important; }
+.hc-sign-pad { display: block; width: 100%; height: auto; border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1); }
+.hc-sign-tools { display: flex; justify-content: center; gap: 18px; }
+.hc-sign-tools button { padding: 4px 0; font-size: 13px; font-weight: 700; color: rgb(255 255 255 / .75); text-decoration: underline; text-underline-offset: 3px; }
+.hc-sign-tools button:disabled { opacity: .35; text-decoration: none; }

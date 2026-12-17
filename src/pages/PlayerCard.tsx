@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, CSSProperties } from 'react'
+import type { ChangeEvent, CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLightChrome, useUI } from '../components/ui'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { IconBack, IconSend } from '../components/Icons'
 import { ShareOutMenu } from '../components/ShareGame'
 import {
-  CARD_H, CARD_W, COLOR_PRESETS, PHOTO_ASPECT, PORTRAIT_ASPECT, SAMPLE, SAMPLE_PICS, STAT_COLUMNS,
+  CARD_H, CARD_W, COLOR_PRESETS, PHOTO_ASPECT, PORTRAIT_ASPECT, SAMPLE, SAMPLE_PICS, SAMPLE_SIGNATURE_URL, STAT_COLUMNS, TEMPLATES,
   cardFile, cardFiles, clearCard, renderCardStory, loadAssets, loadCard, loadCardFonts, readLogo, renderSide, saveCard,
 } from '../lib/playerCard'
 import type { CardAssets, CardData, CardStats } from '../lib/playerCard'
@@ -165,7 +165,7 @@ function useAssets(card: CardData): CardAssets | null {
     return () => { live = false }
     // only the pictures matter here
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [card.photo, card.portrait, card.logo])
+  }, [card.photo, card.portrait, card.logo, card.signature])
   const [, setFonts] = useState(0)
   useEffect(() => {
     let live = true
@@ -245,6 +245,7 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
   const [cropping, setCropping] = useState<{ slot: 'photo' | 'portrait'; file: File } | null>(null)
   const [asking, setAsking] = useState<Slot | null>(null)
   const [tab, setTab] = useState<Tab>('look')
+  const [signing, setSigning] = useState(false)
   const inputs = { photo: useRef<HTMLInputElement>(null), portrait: useRef<HTMLInputElement>(null), logo: useRef<HTMLInputElement>(null) }
 
   const set = <K extends keyof CardData>(k: K, v: CardData[K]) => setCard((c) => ({ ...c, [k]: v }))
@@ -252,10 +253,10 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
   const setColor = (i: number, v: string) => setCard((c) => ({ ...c, colors: c.colors.map((x, j) => (j === i ? v : x)) as CardData['colors'] }))
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !inline && !cropping && !asking && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !inline && !cropping && !asking && !signing && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose, cropping, asking, inline])
+  }, [onClose, cropping, asking, inline, signing])
 
   /** The first photo asks for consent; the file picker opens from that same tap. */
   const upload = (slot: Slot) => {
@@ -323,6 +324,41 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
         <div className="hc-scroll">
           {tab === 'look' && (
             <div className="hc-pane" role="tabpanel" id="hc-pane-look" aria-labelledby="hc-tab-look">
+            <section className="hc-sec">
+              <h3>模板</h3>
+              <div className="hc-templates" role="radiogroup" aria-label="卡片模板">
+                {TEMPLATES.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={card.template === t.id}
+                    className={'hc-template' + (card.template === t.id ? ' on' : '')}
+                    onClick={() => set('template', t.id)}
+                  >
+                    <CardCanvas side="front" card={{ ...card, template: t.id }} assets={assets} scale={0.3} />
+                    <b>{t.name}</b>
+                  </button>
+                ))}
+              </div>
+              <p className="hc-hint">模板只換正面的設計，背面、照片和資料都會沿用。</p>
+            </section>
+            {card.template === 'auto' && (
+              <section className="hc-sec">
+                <h3>簽名</h3>
+                <div className="hc-sign">
+                  <button type="button" className="hc-sign-pic" onClick={() => setSigning(true)} aria-label={card.signature === '' ? '簽名' : '重新簽名'}>
+                    {card.signature === '' ? <span>點這裡簽名</span> : <img src={card.signature ?? SAMPLE_SIGNATURE_PREVIEW} alt="" />}
+                    {card.signature === null && <em className="hc-tile-tag">範例</em>}
+                  </button>
+                  <span className="hc-tile-acts">
+                    <button type="button" onClick={() => setSigning(true)}>{card.signature === '' ? '簽名' : '重簽'}</button>
+                    {card.signature !== '' && <button type="button" onClick={() => set('signature', '')}>移除</button>}
+                  </span>
+                </div>
+                <p className="hc-hint">用手指或滑鼠簽名，也可以上傳簽名照片；簽名會用主色印在卡片上。</p>
+              </section>
+            )}
             <section className="hc-sec">
               <h3>照片</h3>
               <div className="hc-photos">
@@ -442,6 +478,12 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
         </div>
       )}
 
+      {signing && (
+        <div onClick={(e) => e.stopPropagation()}>
+          <SignaturePad onDone={(url) => { set('signature', url); setSigning(false) }} onCancel={() => setSigning(false)} />
+        </div>
+      )}
+
       {cropping && (
         <div onClick={(e) => e.stopPropagation()}>
           <AvatarCropper
@@ -483,6 +525,168 @@ function PhotoTile({ label, hint, value, sample, onPick, onRemove, contain }: {
         <button type="button" onClick={onPick}>{value !== '' ? '更換' : '上傳'}</button>
         {value !== '' && <button type="button" onClick={onRemove}>移除</button>}
       </span>
+    </div>
+  )
+}
+
+/** the sample autograph as shown in the editor (drawn the same way as on the card) */
+const SAMPLE_SIGNATURE_PREVIEW = SAMPLE_SIGNATURE_URL
+
+type Point = { x: number; y: number; t: number }
+
+/**
+ * 簽名: sign with a finger or the mouse on a white pad shaped like the card's signature board,
+ * or pick a photo of a signature (its dark ink is kept, the paper dropped).
+ * Resolves to a PNG of black strokes on transparent; the card tints it 主色.
+ */
+function SignaturePad({ onDone, onCancel }: { onDone: (dataUrl: string) => void; onCancel: () => void }) {
+  const { toast } = useUI()
+  const ref = useRef<HTMLCanvasElement>(null)
+  const strokes = useRef<Point[][]>([])
+  const drawing = useRef<Point[] | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [count, setCount] = useState(0)
+  // the board's proportions (352 × 122 on the card)
+  const W = 330
+  const H = Math.round((W * 122) / 352)
+  const S = 3 // stored at 3× for a crisp print
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onCancel])
+
+  const paint = () => {
+    const c = ref.current
+    if (!c) return
+    const ctx = c.getContext('2d')!
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.clearRect(0, 0, c.width, c.height)
+    ctx.setTransform(S, 0, 0, S, 0, 0)
+    ctx.strokeStyle = '#000'
+    ctx.fillStyle = '#000'
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    for (const st of [...strokes.current, ...(drawing.current ? [drawing.current] : [])]) {
+      if (st.length === 1) {
+        ctx.beginPath()
+        ctx.arc(st[0].x, st[0].y, 2.3, 0, Math.PI * 2)
+        ctx.fill()
+        continue
+      }
+      // a pen: thinner where it moves fast, smoothed through the midpoints
+      for (let i = 1; i < st.length; i++) {
+        const a = st[i - 1]
+        const b = st[i]
+        const v = Math.hypot(b.x - a.x, b.y - a.y) / Math.max(1, b.t - a.t)
+        ctx.lineWidth = Math.max(2.2, 4.6 - v * 1.4)
+        ctx.beginPath()
+        const m0 = i > 1 ? { x: (st[i - 2].x + a.x) / 2, y: (st[i - 2].y + a.y) / 2 } : a
+        const m1 = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+        ctx.moveTo(m0.x, m0.y)
+        ctx.quadraticCurveTo(a.x, a.y, m1.x, m1.y)
+        ctx.stroke()
+      }
+    }
+  }
+
+  const at = (e: ReactPointerEvent<HTMLCanvasElement>): Point => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H, t: e.timeStamp }
+  }
+  const down = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drawing.current = [at(e)]
+    paint()
+  }
+  const move = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (!drawing.current) return
+    drawing.current.push(at(e))
+    paint()
+  }
+  const up = () => {
+    if (!drawing.current) return
+    strokes.current.push(drawing.current)
+    drawing.current = null
+    setCount(strokes.current.length)
+    paint()
+  }
+  const undo = () => {
+    strokes.current.pop()
+    setCount(strokes.current.length)
+    paint()
+  }
+  const clear = () => {
+    strokes.current = []
+    setCount(0)
+    paint()
+  }
+
+  /** a photo of a signature: dark ink becomes black, the paper see-through */
+  const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    const url = URL.createObjectURL(file)
+    try {
+      const img = await new Promise<HTMLImageElement>((res, rej) => {
+        const i = new Image()
+        i.onload = () => res(i)
+        i.onerror = rej
+        i.src = url
+      })
+      const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight))
+      const c = document.createElement('canvas')
+      c.width = Math.max(1, Math.round(img.naturalWidth * k))
+      c.height = Math.max(1, Math.round(img.naturalHeight * k))
+      const x = c.getContext('2d')!
+      x.drawImage(img, 0, 0, c.width, c.height)
+      const d = x.getImageData(0, 0, c.width, c.height)
+      const p = d.data
+      for (let i = 0; i < p.length; i += 4) {
+        const lum = 0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]
+        // paper (light) → clear, ink (dark) → solid, a soft edge between
+        const ink = Math.max(0, Math.min(1, (190 - lum) / 90))
+        p[i + 3] = Math.round(p[i + 3] * ink)
+        p[i] = p[i + 1] = p[i + 2] = 0
+      }
+      x.putImageData(d, 0, 0)
+      onDone(c.toDataURL('image/png'))
+    } catch {
+      toast('無法讀取這張圖片')
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+
+  return (
+    <div className="sheet-backdrop hc-consent" onClick={onCancel}>
+      <div className="dialog hc-sign-dialog" role="dialog" aria-modal="true" aria-labelledby="hc-sign-title" onClick={(e) => e.stopPropagation()}>
+        <h2 id="hc-sign-title">簽名</h2>
+        <canvas
+          ref={ref}
+          className="hc-sign-pad"
+          width={W * S}
+          height={H * S}
+          style={{ aspectRatio: `${W} / ${H}` }}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+          aria-label="簽名板：用手指或滑鼠在這裡簽名"
+        />
+        <div className="hc-sign-tools">
+          <button type="button" onClick={undo} disabled={!count}>復原</button>
+          <button type="button" onClick={clear} disabled={!count}>清除</button>
+          <button type="button" onClick={() => fileRef.current?.click()}>上傳簽名照片</button>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
+        </div>
+        <div className="btn-pair">
+          <button type="button" className="btn btn-ghost" onClick={onCancel}>取消</button>
+          <button type="button" className="btn btn-primary" disabled={!count} onClick={() => ref.current && onDone(ref.current.toDataURL('image/png'))}>確定</button>
+        </div>
+      </div>
     </div>
   )
 }

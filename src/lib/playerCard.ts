@@ -32,7 +32,16 @@ export interface CardStats {
   pts: string
 }
 
+/** the front's design: 經典 (the original card) or 簽名卡 (a prism-foil autograph card) */
+export type CardTemplate = 'classic' | 'auto'
+
+export const TEMPLATES: { id: CardTemplate; name: string }[] = [
+  { id: 'classic', name: '經典' },
+  { id: 'auto', name: '簽名卡' },
+]
+
 export interface CardData {
+  template: CardTemplate
   /** on the front split into lines at the spaces (two at most) */
   name: string
   number: string
@@ -45,6 +54,8 @@ export interface CardData {
   photo: string | null
   portrait: string | null
   logo: string | null
+  /** 簽名卡's signature: black strokes on transparent (tinted when drawn); null = the sample's, '' = none */
+  signature: string | null
   /** has agreed that the photos are of themselves or used with consent */
   consent: boolean
 }
@@ -76,6 +87,7 @@ export const COLOR_PRESETS: { name: string; colors: [string, string, string] }[]
 ]
 
 export const SAMPLE: CardData = {
+  template: 'classic',
   name: 'Hooper George',
   number: '23',
   team: 'HOOPERALLY. HOOPERS',
@@ -87,6 +99,7 @@ export const SAMPLE: CardData = {
   photo: null,
   portrait: null,
   logo: null,
+  signature: null,
   consent: false,
 }
 
@@ -177,6 +190,9 @@ export interface CardAssets {
   logo: HTMLImageElement | null
   /** the sample photo is a full cut-out picture, placed by hand instead of filling the slot */
   samplePhoto: boolean
+  /** the photo has see-through parts (a cut-out): on 簽名卡 the player may rise out of the frame */
+  photoCutout: boolean
+  signature: HTMLImageElement | null
   wordmark: HTMLImageElement | null
   credit: HTMLImageElement | null
 }
@@ -216,18 +232,52 @@ const pick = (v: string | null, sample: string) => (v === null ? sample : v)
 /** the sample card's pictures, used while a slot is still null */
 export const SAMPLE_PICS = { photo: modelPhoto, portrait: modelAvatar, logo: '/icon-192.png' }
 
+/** the sample's autograph: a quick "Hooper George" scrawl */
+export const SAMPLE_SIGNATURE_URL =
+  'data:image/svg+xml;charset=utf-8,' +
+  encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="210" viewBox="0 0 600 210" fill="none" stroke="#000" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+<path d="M70 40c-6 40-14 90-22 140M48 112c40-14 80-22 112-24M150 30c-4 50-10 100-16 150"/>
+<path d="M150 150c18-30 40-44 54-36s-4 40-22 40-14-24 10-30c26-6 44 6 58 0 18-8 28-26 22-30s-22 14-18 34 26 22 44 6"/>
+<path d="M330 70c-30-12-64 8-70 44-6 38 24 62 58 44 22-12 30-34 22-46-6-10-26-2-30 14"/>
+<path d="M372 140c10-20 28-30 40-24s-6 30-22 30-6-22 16-26c22-4 40 8 60-4 14-8 20-24 14-26s-14 20-4 34 30 6 46-14 22-12 30 2"/>
+<path d="M60 190c120-22 300-30 500-40"/>
+</svg>`)
+
+/** any see-through pixel (sampled small): cut-out photos are PNGs with a transparent background */
+const alphaCache = new WeakMap<HTMLImageElement, boolean>()
+function seeThrough(img: HTMLImageElement): boolean {
+  let v = alphaCache.get(img)
+  if (v === undefined) {
+    const c = document.createElement('canvas')
+    c.width = c.height = 48
+    const x = c.getContext('2d', { willReadFrequently: true })!
+    x.drawImage(img, 0, 0, 48, 48)
+    const d = x.getImageData(0, 0, 48, 48).data
+    v = false
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 240) { v = true; break }
+    alphaCache.set(img, v)
+  }
+  return v
+}
+
 export async function loadAssets(card: CardData): Promise<CardAssets> {
   const photo = pick(card.photo, SAMPLE_PICS.photo)
   const portrait = pick(card.portrait, SAMPLE_PICS.portrait)
   const logo = pick(card.logo, SAMPLE_PICS.logo)
-  const [p, pt, l, wordmark, credit] = await Promise.all([
+  const signature = pick(card.signature, SAMPLE_SIGNATURE_URL)
+  const [p, pt, l, sig, wordmark, credit] = await Promise.all([
     photo ? cached(photo) : null,
     portrait ? cached(portrait) : null,
     logo ? cached(logo) : null,
+    signature ? cached(signature) : null,
     cached(svgUrl(wordmarkSvg, '#161616')),
     cached(svgUrl(dbjSvg, '#161616')),
   ])
-  return { photo: p, portrait: pt, logo: l, samplePhoto: card.photo === null, wordmark, credit }
+  return {
+    photo: p, portrait: pt, logo: l, signature: sig, wordmark, credit,
+    samplePhoto: card.photo === null,
+    photoCutout: !!p && seeThrough(p),
+  }
 }
 
 /* ---------- fonts ---------- */
@@ -246,6 +296,7 @@ export function loadCardFonts(card: CardData): Promise<unknown> {
     document.fonts.load(`400 30px ${DISPLAY}`, name || 'A'),
     document.fonts.load(`500 14px ${SANS}`, text),
     document.fonts.load(`700 14px ${SANS}`, text),
+    document.fonts.load(`900 30px ${SANS}`, name || 'A'),
   ]).catch(() => undefined)
 }
 
@@ -586,6 +637,303 @@ export function drawBack(ctx: Ctx, card: CardData, a: CardAssets) {
   ctx.fillText(COPYRIGHT, CARD_W / 2, 671)
 }
 
+/* ---------- 簽名卡: a prism-foil autograph card ---------- */
+
+type RGB = [number, number, number]
+const rgb = (hex: string): RGB => {
+  const h = hex.replace('#', '')
+  const n = parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h.slice(0, 6), 16)
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+}
+/** `a` moved toward `b` by t (0 → a, 1 → b) */
+const mix = (a: string, b: string, t: number, alpha = 1) => {
+  const [x, y] = [rgb(a), rgb(b)]
+  const c = x.map((v, i) => Math.round(v + (y[i] - v) * t))
+  return `rgb(${c[0]} ${c[1]} ${c[2]} / ${alpha})`
+}
+
+/** a fixed random sequence, so the foil pattern is the same every time it's drawn */
+function seeded(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** A polygon with each corner cut off by its own amount: [top-left, top-right, bottom-right, bottom-left]. */
+function chamfer(ctx: Ctx, x: number, y: number, w: number, h: number, c: [number, number, number, number]) {
+  const [tl, tr, br, bl] = c
+  ctx.beginPath()
+  ctx.moveTo(x + tl, y)
+  ctx.lineTo(x + w - tr, y)
+  ctx.lineTo(x + w, y + tr)
+  ctx.lineTo(x + w, y + h - br)
+  ctx.lineTo(x + w - br, y + h)
+  ctx.lineTo(x + bl, y + h)
+  ctx.lineTo(x, y + h - bl)
+  ctx.lineTo(x, y + tl)
+  ctx.closePath()
+}
+
+/** Shattered prism foil over the area: shards of the team colours, white glints and dark gaps. */
+function drawFoil(ctx: Ctx, main: string, frame: string, x0: number, y0: number, w: number, h: number, count: number, seed: number, strength = 1) {
+  const r = seeded(seed)
+  const g = ctx.createLinearGradient(x0, y0, x0 + w, y0 + h)
+  g.addColorStop(0, mix(main, '#000', 0.55))
+  g.addColorStop(0.5, mix(main, '#000', 0.25))
+  g.addColorStop(1, mix(main, '#000', 0.6))
+  ctx.fillStyle = g
+  ctx.fillRect(x0, y0, w, h)
+  const palette = [
+    () => mix(main, '#fff', 0.08 + r() * 0.22, 0.9 * strength),
+    () => mix(main, '#000', 0.3 + r() * 0.4, 0.9 * strength),
+    () => mix(main, '#fff', 0.4, 0.8 * strength),
+    () => mix(frame, '#fff', r() * 0.4, 0.8 * strength),
+    () => `rgb(255 255 255 / ${(0.55 + r() * 0.4) * strength})`,
+    () => mix(main, frame, 0.5, 0.7 * strength),
+    () => `rgb(0 0 0 / ${0.45 * strength})`,
+  ]
+  const weights = [6, 5, 1, 3, 1.5, 2, 3]
+  const total = weights.reduce((n, v) => n + v, 0)
+  for (let i = 0; i < count; i++) {
+    const cx = x0 + r() * w
+    const cy = y0 + r() * h
+    const size = 5 + r() ** 2 * 34
+    const sides = 3 + Math.floor(r() * 3)
+    const turn = r() * Math.PI * 2
+    let pickN = r() * total
+    let k = 0
+    while (pickN > weights[k]) pickN -= weights[k++]
+    ctx.fillStyle = palette[k]()
+    ctx.beginPath()
+    for (let j = 0; j < sides; j++) {
+      const ang = turn + (j / sides) * Math.PI * 2 + (r() - 0.5) * 0.9
+      const rad = size * (0.45 + r() * 0.75)
+      const px = cx + Math.cos(ang) * rad
+      const py = cy + Math.sin(ang) * rad * (0.6 + r() * 0.6)
+      if (j) ctx.lineTo(px, py)
+      else ctx.moveTo(px, py)
+    }
+    ctx.closePath()
+    ctx.fill()
+  }
+}
+
+/** a brushed-silver fill across a box */
+function silver(ctx: Ctx, y: number, h: number) {
+  const g = ctx.createLinearGradient(0, y, 0, y + h)
+  g.addColorStop(0, '#ffffff')
+  g.addColorStop(0.45, '#e3e3e3')
+  g.addColorStop(0.55, '#c9c9c9')
+  g.addColorStop(1, '#f4f4f4')
+  return g
+}
+
+const AUTO_WINDOW = { x: 27, y: 66, w: 446, h: 354 }
+
+export function drawAutoFront(ctx: Ctx, card: CardData, a: CardAssets) {
+  const [main, frame, ink] = card.colors
+  const W = AUTO_WINDOW
+
+  // the whole card is foil
+  drawFoil(ctx, main, frame, 0, 0, CARD_W, CARD_H, 520, 23)
+
+  // top band with the 副色 stripe, running into the window's frame
+  ctx.fillStyle = mix(main, '#000', 0.15)
+  chamfer(ctx, 14, 44, 472, 24, [10, 10, 0, 0])
+  ctx.fill()
+  ctx.fillStyle = frame
+  ctx.fillRect(40, 58, 420, 4)
+
+  // the photo window: deeper foil, a soft light behind the player
+  ctx.save()
+  chamfer(ctx, W.x, W.y, W.w, W.h, [26, 26, 8, 8])
+  ctx.clip()
+  drawFoil(ctx, main, frame, W.x, W.y, W.w, W.h, 260, 71, 0.55)
+  const glow = ctx.createRadialGradient(250, 210, 20, 250, 210, 260)
+  glow.addColorStop(0, mix(main, '#fff', 0.35, 0.7))
+  glow.addColorStop(1, 'rgb(0 0 0 / 0)')
+  ctx.fillStyle = glow
+  ctx.fillRect(W.x, W.y, W.w, W.h)
+  // light sweeps, like the lines across a foil card
+  ctx.strokeStyle = 'rgb(255 255 255 / .14)'
+  ctx.lineWidth = 1.2
+  for (let i = 0; i < 7; i++) {
+    ctx.beginPath()
+    ctx.ellipse(250, 330, 120 + i * 34, 60 + i * 22, 0, Math.PI, Math.PI * 2)
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  // the player: a cut-out may rise out over the top band, a plain photo stays in the window
+  ctx.save()
+  if (a.photo && (a.samplePhoto || a.photoCutout)) {
+    ctx.beginPath()
+    ctx.rect(W.x, 20, W.w, W.y + W.h - 20)
+    ctx.clip()
+    if (a.samplePhoto) ctx.drawImage(a.photo, -20, -38, 540, 720)
+    else drawImageIn(ctx, a.photo, W.x, W.y - 30, W.w, W.h + 30 + 80, 'cover')
+  } else {
+    chamfer(ctx, W.x, W.y, W.w, W.h, [26, 26, 8, 8])
+    ctx.clip()
+    if (a.photo) {
+      // the upper part of a tall photo: the face, not the shoes
+      const k = Math.max(W.w / a.photo.naturalWidth, W.h / a.photo.naturalHeight)
+      const dh = a.photo.naturalHeight * k
+      ctx.drawImage(a.photo, W.x + (W.w - a.photo.naturalWidth * k) / 2, W.y - (dh - W.h) * 0.3, a.photo.naturalWidth * k, dh)
+    } else drawEmptyPhoto(ctx, W.x, W.y, W.w, W.h, '上傳你的打球照')
+  }
+  ctx.restore()
+
+  // the window's silver rim
+  chamfer(ctx, W.x, W.y, W.w, W.h, [26, 26, 8, 8])
+  ctx.lineWidth = 3
+  ctx.strokeStyle = 'rgb(0 0 0 / .55)'
+  ctx.stroke()
+  ctx.lineWidth = 1.6
+  ctx.strokeStyle = 'rgb(255 255 255 / .85)'
+  ctx.stroke()
+
+  // HOOPERALLY. plate, top centre
+  chamfer(ctx, 168, 30, 164, 30, [10, 10, 10, 10])
+  ctx.fillStyle = silver(ctx, 30, 30)
+  ctx.fill()
+  ctx.lineWidth = 2
+  ctx.strokeStyle = '#2a2a2a'
+  ctx.stroke()
+  if (a.wordmark) ctx.drawImage(a.wordmark, 184, 40, 132, 132 * (25 / 332))
+
+  // AUTO badge, top left
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo(22, 18)
+  ctx.lineTo(80, 18)
+  ctx.lineTo(80, 64)
+  ctx.lineTo(51, 82)
+  ctx.lineTo(22, 64)
+  ctx.closePath()
+  ctx.fillStyle = '#161616'
+  ctx.fill()
+  ctx.lineWidth = 2.4
+  ctx.strokeStyle = '#fff'
+  ctx.stroke()
+  ctx.fillStyle = '#fff'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'alphabetic'
+  ctx.font = `400 12.5px ${DISPLAY}`
+  ctx.fillText('AUTO', 51, 46)
+  ctx.font = `700 6.5px ${SANS}`
+  spacing(ctx, 1.2)
+  ctx.fillText('AUTHENTIC', 52, 60)
+  spacing(ctx, 0)
+  ctx.restore()
+
+  // signature board: silver frame, a pale panel with faint repeated microtext, the autograph in 主色
+  chamfer(ctx, 38, 424, 424, 148, [12, 12, 18, 18])
+  ctx.fillStyle = silver(ctx, 424, 148)
+  ctx.fill()
+  ctx.lineWidth = 2
+  ctx.strokeStyle = 'rgb(0 0 0 / .45)'
+  ctx.stroke()
+  const P = { x: 74, y: 438, w: 352, h: 122 }
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(P.x, P.y, P.w, P.h)
+  ctx.fillStyle = '#ededed'
+  ctx.fill()
+  ctx.clip()
+  ctx.translate(P.x + P.w / 2, P.y + P.h / 2)
+  ctx.rotate(-0.6)
+  ctx.fillStyle = 'rgb(0 0 0 / .07)'
+  ctx.font = `700 6px ${SANS}`
+  ctx.textAlign = 'left'
+  spacing(ctx, 1)
+  for (let row = -14; row <= 14; row++) {
+    ctx.fillText('HOOPERALLY. AUTHENTIC SIGNATURE · '.repeat(6), -300 + (row % 2) * 40, row * 10)
+  }
+  spacing(ctx, 0)
+  ctx.restore()
+  if (a.signature) {
+    // tint the black strokes 主色 (darkened a touch so a light colour still reads on the pale board)
+    const s = document.createElement('canvas')
+    const k = Math.min((P.w - 24) / a.signature.naturalWidth, (P.h - 14) / a.signature.naturalHeight)
+    s.width = Math.max(1, Math.round(a.signature.naturalWidth * k * 3))
+    s.height = Math.max(1, Math.round(a.signature.naturalHeight * k * 3))
+    const sx = s.getContext('2d')!
+    sx.drawImage(a.signature, 0, 0, s.width, s.height)
+    sx.globalCompositeOperation = 'source-in'
+    sx.fillStyle = mix(main, '#000', rgb(main).reduce((n, v) => n + v, 0) > 560 ? 0.55 : 0.05)
+    sx.fillRect(0, 0, s.width, s.height)
+    const dw = s.width / 3
+    const dh = s.height / 3
+    ctx.drawImage(s, P.x + (P.w - dw) / 2, P.y + (P.h - dh) / 2, dw, dh)
+  } else {
+    ctx.fillStyle = 'rgb(0 0 0 / .3)'
+    ctx.font = `700 12px ${SANS}`
+    ctx.textAlign = 'center'
+    ctx.fillText('在「編輯卡片」簽名', CARD_W / 2, P.y + P.h / 2 + 4)
+  }
+
+  // name banner: 主色 bar, a 副色 stripe under it, the name in 第三色 with a dark outline
+  chamfer(ctx, 30, 578, 440, 40, [14, 14, 14, 14])
+  const bar = ctx.createLinearGradient(0, 578, 0, 618)
+  bar.addColorStop(0, mix(main, '#fff', 0.25))
+  bar.addColorStop(0.5, main)
+  bar.addColorStop(1, mix(main, '#000', 0.3))
+  ctx.fillStyle = bar
+  ctx.fill()
+  ctx.lineWidth = 1.5
+  ctx.strokeStyle = 'rgb(255 255 255 / .6)'
+  ctx.stroke()
+  ctx.fillStyle = frame
+  chamfer(ctx, 62, 620, 376, 6, [0, 0, 6, 6])
+  ctx.fill()
+
+  const name = displayName(card.name)
+  if (name) {
+    const font = (s: number) => `900 ${s}px ${SANS}`
+    const size = fitSize(ctx, name, font, 36, 14, 400 / 0.86, 0.02)
+    ctx.save()
+    ctx.translate(CARD_W / 2, 610)
+    ctx.scale(0.86, 1) // condensed, like a card's name bar
+    ctx.font = font(size)
+    spacing(ctx, size * 0.02)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 5
+    ctx.strokeStyle = 'rgb(0 0 0 / .75)'
+    ctx.strokeText(name, 0, 0)
+    const g = ctx.createLinearGradient(0, -size * 0.8, 0, 0)
+    g.addColorStop(0, ink)
+    g.addColorStop(0.55, mix(ink, '#8a8a8a', 0.35))
+    g.addColorStop(1, ink)
+    ctx.fillStyle = g
+    ctx.fillText(name, 0, 0)
+    spacing(ctx, 0)
+    ctx.restore()
+  }
+
+  // team plate
+  chamfer(ctx, 150, 634, 200, 28, [0, 0, 12, 12])
+  ctx.fillStyle = silver(ctx, 634, 28)
+  ctx.fill()
+  ctx.lineWidth = 1.5
+  ctx.strokeStyle = 'rgb(0 0 0 / .45)'
+  ctx.stroke()
+  const team = card.team.trim().toUpperCase()
+  if (team) {
+    fitSize(ctx, team, (s) => `700 ${s}px ${SANS}`, 13, 7, 176, 0.12)
+    ctx.fillStyle = '#161616'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillText(team, CARD_W / 2, 653)
+    spacing(ctx, 0)
+  }
+}
+
 /** One side drawn at `scale` × the card's units. */
 export function renderSide(canvas: HTMLCanvasElement, side: 'front' | 'back', card: CardData, a: CardAssets, scale: number) {
   const w = Math.round(CARD_W * scale)
@@ -595,7 +943,9 @@ export function renderSide(canvas: HTMLCanvasElement, side: 'front' | 'back', ca
   const ctx = canvas.getContext('2d')!
   ctx.setTransform(scale, 0, 0, scale, 0, 0)
   ctx.imageSmoothingQuality = 'high'
-  ;(side === 'front' ? drawFront : drawBack)(ctx, card, a)
+  if (side === 'back') drawBack(ctx, card, a)
+  else if (card.template === 'auto') drawAutoFront(ctx, card, a)
+  else drawFront(ctx, card, a)
 }
 
 const fileBase = (card: CardData) =>
