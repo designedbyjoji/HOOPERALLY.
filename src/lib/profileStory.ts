@@ -327,6 +327,14 @@ export async function renderProfileStory(user: User, stats: ProfileStats, locati
   ctx.font = `700 26px ${SANS}`
   spacing(ctx, 0)
   ctx.fillText('hooperally.com', 68, 1788)
+  // and the site's QR code bottom right, white like the card's own (light-on-dark codes scan fine)
+  const site = await QRCode.toDataURL('https://hooperally.com', { margin: 0, width: 336, errorCorrectionLevel: 'M', color: { dark: '#ffffffff', light: '#00000000' } })
+    .then((u) => loadImage(u))
+    .catch(() => null)
+  if (site) {
+    ctx.imageSmoothingEnabled = false
+    ctx.drawImage(site, 1023 - 84, 1726, 84, 84)
+  }
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'))
 }
