@@ -158,7 +158,8 @@ alter table users add column if not exists show_shoes boolean not null default t
 -- Last time the app was open on screen (updated by each GET /api/state poll): skip chat pushes while it is.
 alter table users add column if not exists last_active_at timestamptz;
 -- avatar_url is the URL of a photo the player uploaded (in Vercel Blob) or LINE / Google's.
--- users.avatar_v (the version of a photo once kept in the database) is no longer used; it stays, always null.
+-- users.avatar_v was the version of a photo once kept in the database; no longer used.
+alter table users drop column if exists avatar_v;
 -- Looking up the games and users concerning one player (/api/state).
 create index if not exists games_host on games (host_id);
 create index if not exists messages_game on messages (game_id) where game_id is not null;
