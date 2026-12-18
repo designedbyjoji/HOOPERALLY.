@@ -9,7 +9,7 @@
  * through Vite), the HOOPERALLY. | DbJ footer and its copyright.
  * Run: node scripts/tool-pages.mjs
  */
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
@@ -187,7 +187,7 @@ function head({ title, description, path }) {
     no logo here, the HOOPERALLY. | DbJ marks are in the footer */
 /** HOOPERALLY. over SIDELINE TOOLS: the mark of these pages, top left (links to the overview) */
 const brand = (current) =>
-  `      <a class="tl-brand" href="/tools/"${current ? ' aria-current="page"' : ''}><img src="/tools/assets/hooperally.svg" alt="HOOPERALLY." width="200" height="15" /><span>SIDELINE TOOLS</span></a>`
+  `      <a class="tl-brand" href="/tools/"${current ? ' aria-current="page"' : ''}><img src="/tools/assets/sideline-tools.svg" alt="HOOPERALLY. SIDELINE TOOLS" width="257" height="57" /></a>`
 
 const header = (left) => `
     <header class="tl-top">
@@ -335,6 +335,11 @@ mkdirSync(join(PUBLIC, 'tools/assets'), { recursive: true })
 copyFileSync(join(ROOT, 'src/assets/HOOPERALLY..svg'), join(PUBLIC, 'tools/assets/hooperally.svg'))
 copyFileSync(join(ROOT, 'src/assets/DBJ.svg'), join(PUBLIC, 'tools/assets/dbj.svg'))
 copyFileSync(join(ROOT, 'src/assets/court.webp'), join(PUBLIC, 'tools/assets/court.webp'))
+// the HOOPERALLY. / SIDELINE TOOLS mark, its viewBox trimmed to the letters (the file has space above and below)
+writeFileSync(
+  join(PUBLIC, 'tools/assets/sideline-tools.svg'),
+  readFileSync(join(ROOT, 'src/assets/Sideline Tools.svg'), 'utf8').replace('height="91" viewBox="0 0 257 91"', 'height="57" viewBox="0 17 257 57"'),
+)
 write('tools/index.html', indexPage(), ROOT)
 for (const t of TOOLS) write(`tools/${t.slug}/index.html`, toolPage(t), ROOT)
 write('sitemap.xml', sitemap())
