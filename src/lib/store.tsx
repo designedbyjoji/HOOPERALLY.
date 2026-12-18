@@ -282,6 +282,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           apply(n, null)
           return { ok: false, error: '登入已過期，請重新登入' }
         }
+        // 429: the Vercel Firewall rate limit (`vercel firewall rules list`) stopped this request
+        if (res.status === 429) return { ok: false, error: '操作太頻繁，請稍等一分鐘再試' }
         if (!res.ok || !data.ok) return { ok: false, error: data.error || '操作失敗，請稍後再試' }
         if (data.state) apply(n, data.state)
         return { ok: true, value: data.value as T }
