@@ -346,6 +346,7 @@ body { background: var(--bg); }
 .auth-legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 /* LINE from the iPhone home-screen app: waiting for Safari to hand the login back */
 .auth-handoff { display: flex; flex-direction: column; gap: 14px; }
+.auth-buttons.is-hidden { display: none; }
 .auth-handoff p, .auth-handoff-text { font-size: 14.5px; line-height: 1.75; color: rgb(255 255 255 / .8); }
 .auth-handoff-code { font-size: 14px !important; color: rgb(255 255 255 / .6) !important; }
 .auth-handoff-code b { margin-left: 6px; font-family: var(--font-num); font-size: 30px; font-weight: 700; letter-spacing: .25em; color: #fff; }

@@ -233,12 +233,19 @@ export function cancelHandoff(): void {
  * with LINE's return query, so LIFF (which holds the PKCE verifier here) finishes the login.
  */
 export async function claimHandoff(id: string): Promise<'done' | 'pending'> {
-  const r = await fetch('/api/auth/handoff', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    credentials: 'same-origin',
-    body: JSON.stringify({ op: 'claim', id }),
-  })
+  let r: Response
+  try {
+    r = await fetch('/api/auth/handoff', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ op: 'claim', id }),
+    })
+  } catch {
+    // No answer (offline, or cut off while iOS switches to the LINE app): keep waiting, ask again later.
+    return 'pending'
+  }
+  if (r.status >= 500 || r.status === 429) return 'pending' // a passing server hiccup
   const d = (await r.json().catch(() => ({}))) as { ok?: boolean; pending?: boolean; payload?: string; error?: string }
   if (r.ok && d.ok && d.payload) {
     cancelHandoff()

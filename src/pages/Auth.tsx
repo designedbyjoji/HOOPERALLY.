@@ -104,11 +104,16 @@ export function Login() {
     }
     tick()
     const t = setInterval(tick, 2000)
+    // back from LINE / Safari: check at once instead of on the next tick
     document.addEventListener('visibilitychange', tick)
+    window.addEventListener('focus', tick)
+    window.addEventListener('pageshow', tick)
     return () => {
       stop = true
       clearInterval(t)
       document.removeEventListener('visibilitychange', tick)
+      window.removeEventListener('focus', tick)
+      window.removeEventListener('pageshow', tick)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting])
@@ -188,7 +193,7 @@ export function Login() {
               <button className="auth-handoff-cancel" onClick={stopWaiting}>取消，改用其他方式登入</button>
             </div>
           )}
-          <div className="auth-buttons" hidden={!!waiting}>
+          <div className={'auth-buttons' + (waiting ? ' is-hidden' : '')}>
             <button className="btn btn-block btn-line" onClick={onLine} disabled={busy}>
               <LineIcon /> {busy ? '前往 LINE…' : '使用 LINE 登入'}
             </button>
