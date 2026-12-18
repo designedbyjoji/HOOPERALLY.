@@ -5,6 +5,7 @@ import personSvg from '../assets/icons/person.svg?raw'
 import bill100Svg from '../assets/icons/bill-100.svg?raw'
 import courtPng from '../assets/icons/court.png'
 import gearSvg from '../assets/icons/gear.svg?raw'
+import inviteSvg from '../assets/icons/invite.svg?raw'
 import cameraSvg from '../assets/icons/camera.svg?raw'
 import pinSvg from '../assets/icons/pin.svg?raw'
 import playlistSvg from '../assets/icons/playlist.svg?raw'
@@ -238,6 +239,7 @@ const TACTICS = recolor(tacticsSvg)
 const PERSON = recolor(personSvg)
 const BILL_100 = recolor(bill100Svg)
 const GEAR = recolor(gearSvg)
+const INVITE = recolor(inviteSvg)
 // drawn in #151515; paint it with the text color instead
 const CAMERA = cameraSvg.replace(/fill="#151515"/g, 'fill="currentColor"')
 const PIN = recolor(pinSvg)
@@ -252,6 +254,8 @@ export const FigmaPerson = (p: { width?: number; height?: number }) => <SvgFile 
 export const FigmaBill100 = (p: { width?: number; height?: number }) => <SvgFile svg={BILL_100} {...p} />
 export const FigmaCamera = ({ width = 18, height = 16 }: { width?: number; height?: number }) => <SvgFile svg={CAMERA} width={width} height={height} />
 export const FigmaGear = ({ width = 24, height = 24 }: { width?: number; height?: number }) => <SvgFile svg={GEAR} width={width} height={height} />
+/** 邀請打球: two players and a plus. */
+export const FigmaInvite = ({ width = 38, height = 22 }: { width?: number; height?: number }) => <SvgFile svg={INVITE} width={width} height={height} />
 export const FigmaPlaylist = ({ width = 40, height = 40 }: { width?: number; height?: number }) => <SvgFile svg={PLAYLIST} width={width} height={height} />
 export const FigmaCheck = ({ width = 18, height = 14 }: { width?: number; height?: number }) => <SvgFile svg={CHECK} width={width} height={height} />
 export const FigmaShoe = ({ width = 34, height = 34 }: { width?: number; height?: number }) => <SvgFile svg={SHOE} width={width} height={height} />

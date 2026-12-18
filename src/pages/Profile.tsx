@@ -17,7 +17,7 @@ import { ShareProfileButton } from '../components/ShareProfile'
 import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { PlayerCards } from '../components/KeptCards'
-import { FigmaCamera, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
+import { FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 
 /* ---------- shared pieces ---------- */
 
@@ -551,16 +551,6 @@ const IconCheckCircle = () => (
     <path d="m7 12.3 3.3 3.3L17 9" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 )
-/** 邀請打球: two players and a plus. */
-const IconUsersPlus = () => (
-  <svg width={30} height={22} viewBox="0 0 30 22" fill="currentColor" aria-hidden>
-    <circle cx="13" cy="6" r="5" />
-    <path d="M3.5 21c0-5 4.2-8.4 9.5-8.4s9.5 3.4 9.5 8.4z" />
-    <circle cx="22.5" cy="5.5" r="3.6" opacity=".9" />
-    <path d="M21 10.6c4.3.2 7.5 3 7.5 7.2H24c-.4-2.8-1.7-5.2-3.7-6.9z" opacity=".9" />
-    <path d="M5.5 5.5v7M2 9h7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-  </svg>
-)
 
 /** Another player's 實戰球鞋櫃, fetched when their profile opens. Nothing shows until they've added a pair. */
 function PlayerShoes({ userId }: { userId: string }) {
@@ -670,7 +660,7 @@ export function UserProfile() {
               <IconWalkie width={13} height={20} /> 傳訊息
             </Link>
             <button className="up-btn up-round" onClick={onInvite} aria-label="邀請打球" title="邀請打球">
-              <IconUsersPlus />
+              <FigmaInvite width={30} height={17} />
             </button>
           </div>
         </div>
