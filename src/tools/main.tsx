@@ -87,22 +87,24 @@ function gallery(root: HTMLElement) {
     play.setAttribute('aria-label', state === 'pause' ? '暫停自動播放' : state === 'replay' ? '重新播放' : '自動播放')
   }
 
+  // the slides line up with the page's left edge (the track's scroll-padding)
+  const leftOf = (s: HTMLElement) => s.offsetLeft - (parseFloat(getComputedStyle(track).scrollPaddingLeft) || 0)
+
   const go = (i: number) => {
-    const s = slides[i]
     programmatic = Date.now()
-    track.scrollTo({ left: s.offsetLeft - (track.clientWidth - s.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' })
+    track.scrollTo({ left: leftOf(slides[i]), behavior: still ? 'auto' : 'smooth' })
     setActive(i)
   }
 
-  // which slide is centred, as the user scrolls
+  // which slide is at the left edge, as the user scrolls
   let settle = 0
   track.addEventListener('scroll', () => {
     clearTimeout(settle)
     settle = window.setTimeout(() => {
-      const mid = track.scrollLeft + track.clientWidth / 2
+      const x = track.scrollLeft
       let best = 0
       slides.forEach((s, j) => {
-        if (Math.abs(s.offsetLeft + s.offsetWidth / 2 - mid) < Math.abs(slides[best].offsetLeft + slides[best].offsetWidth / 2 - mid)) best = j
+        if (Math.abs(leftOf(s) - x) < Math.abs(leftOf(slides[best]) - x)) best = j
       })
       if (best !== active) setActive(best)
     }, 90)

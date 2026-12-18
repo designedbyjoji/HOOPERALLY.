@@ -79,17 +79,20 @@
 
 .tg { margin-top: 38px; container-type: inline-size; }
 .tg-track {
-  --slide: min(1000px, 100cqw - 2 * var(--peek));
+  /* flush left with the page's left edge, like the heading above; the next card peeks in on the right.
+     The space after the last card lets it come to the left edge too. */
+  --slide: min(1000px, 100cqw - var(--pad) - 2 * var(--peek));
+  position: relative;
   display: flex; gap: 18px;
   overflow-x: auto; overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory; scrollbar-width: none;
-  padding: 8px calc((100cqw - var(--slide)) / 2) 34px;
-  scroll-padding-inline: calc((100cqw - var(--slide)) / 2);
+  padding: 8px calc(100cqw - var(--slide) - var(--pad)) 34px var(--pad);
+  scroll-padding-left: var(--pad);
   outline: none;
 }
 .tg-track::-webkit-scrollbar { display: none; }
 .tg-slide {
-  flex: none; width: var(--slide); scroll-snap-align: center;
+  flex: none; width: var(--slide); scroll-snap-align: start;
   display: grid; grid-template-rows: auto 1fr; gap: 36px;
   padding: 34px 24px 36px;
   border-radius: 30px; background: var(--surface);
