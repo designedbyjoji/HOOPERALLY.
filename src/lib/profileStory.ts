@@ -7,7 +7,7 @@ import { INTENSITY_EN } from './utils'
 import { profileUrl } from './returnTo'
 
 /**
- * 分享球員卡 → 限時動態: the HOOPER PROFILE card drawn as a 1080 × 1920 Instagram story, on the dark red
+ * 分享檔案 → 限時動態: the HOOPER PROFILE card drawn as a 1080 × 1920 Instagram story, on the dark red
  * with faint courts behind it, the QR code of the profile link in the card's top-right corner,
  * and "YOU. UP NEXT. · HOOPERALLY. | joji" at the bottom (like the game story).
  * Drawn on a canvas so it looks the same on every phone.

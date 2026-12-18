@@ -252,10 +252,10 @@ function Features() {
         </div>
         <MiniCardMaker />
         <div className="bento-me-text">
-          <h3 className="bento-title">專屬 HOOPER 球員卡</h3>
-          <p className="bento-body">自動累積個人實戰勝率、出賽場次與「實戰球鞋櫃」輪替紀錄，把每一場揮汗的足跡，都變成屬於你的籃球履歷。還能用球員卡生成器，放上自己的實戰照片、球隊配色與賽季數據，做一張正反兩面的專屬球卡。</p>
-          <nav className="bento-links" aria-label="球員卡">
-            <Link to="/me"><Go>查看我的球員卡</Go></Link>
+          <h3 className="bento-title">專屬 HOOPER 檔案</h3>
+          <p className="bento-body">自動累積個人實戰勝率、出賽場次與「實戰球鞋櫃」輪替紀錄，把每一場揮汗的足跡，都變成屬於你的籃球履歷。還能用球員卡生成器，放上自己的實戰照片、球隊配色與賽季數據，做一張正反兩面的專屬球卡，收進休息室的「球員卡收藏」。</p>
+          <nav className="bento-links" aria-label="HOOPER 檔案">
+            <Link to="/me"><Go>查看我的檔案</Go></Link>
             <Link to="/card"><Go>球員卡生成器</Go></Link>
           </nav>
         </div>

@@ -28,7 +28,7 @@ export function ProfileQr({ user }: { user: User }) {
 
   return (
     <>
-      <button type="button" className="me-qr" onClick={() => setOpen(true)} aria-label="放大球員卡 QR code">
+      <button type="button" className="me-qr" onClick={() => setOpen(true)} aria-label="放大 HOOPER 檔案 QR code">
         {small && <img src={small} alt="" />}
       </button>
       {open && <BigQr user={user} url={url} onClose={() => setOpen(false)} />}
@@ -49,8 +49,8 @@ function BigQr({ user, url, onClose }: { user: User; url: string; onClose: () =>
       <div className="out-menu qr-big" role="dialog" aria-modal="true" aria-labelledby="qr-title" onClick={(e) => e.stopPropagation()}>
         <h3 id="qr-title">{user.displayName}</h3>
         {user.handle && <p className="qr-big-handle">@{user.handle}</p>}
-        <div className="qr-big-code">{big && <img src={big} alt={`${user.displayName} 的球員卡 QR code`} />}</div>
-        <p className="qr-big-hint">掃描 QR code 查看 HOOPER 球員卡</p>
+        <div className="qr-big-code">{big && <img src={big} alt={`${user.displayName} 的 HOOPER 檔案 QR code`} />}</div>
+        <p className="qr-big-hint">掃描 QR code 查看 HOOPER 檔案</p>
         <button type="button" onClick={onClose}>關閉</button>
       </div>
     </div>

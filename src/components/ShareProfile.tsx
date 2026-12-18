@@ -7,13 +7,13 @@ import type { User } from '../types'
 import { IconShareOut, ShareOutMenu } from './ShareGame'
 
 
-/** 分享球員卡: LINE / Instagram (限時動態 or 訊息) / the phone's own share menu. */
+/** 分享檔案: LINE / Instagram (限時動態 or 訊息) / the phone's own share menu. */
 export function ShareProfileButton({ user, location }: { user: User; location?: string }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       <button type="button" className="me-action" onClick={() => setOpen(true)}>
-        <IconShareOut /> 分享球員卡
+        <IconShareOut /> 分享檔案
       </button>
       {open && <ProfileShareMenu user={user} location={location} onClose={() => setOpen(false)} />}
     </>
@@ -24,11 +24,11 @@ function ProfileShareMenu({ user, location, onClose }: { user: User; location?: 
   const story = useProfileStory(user, location)
   return (
     <ShareOutMenu
-      heading="分享球員卡"
-      title={`${user.displayName} 的 HOOPER 球員卡`}
-      text={`來看看我的 HOOPER 球員卡！${user.displayName}${user.handle ? ` @${user.handle}` : ''}`}
+      heading="分享檔案"
+      title={`${user.displayName} 的 HOOPER 檔案`}
+      text={`來看看我的 HOOPER 檔案！${user.displayName}${user.handle ? ` @${user.handle}` : ''}`}
       url={profileUrl(user.id)}
-      linkName="球員卡連結"
+      linkName="檔案連結"
       story={story}
       onClose={onClose}
     />

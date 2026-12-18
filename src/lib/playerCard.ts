@@ -4,6 +4,7 @@ import wordmarkSvg from '../assets/HOOPERALLY..svg?raw'
 import dbjSvg from '../assets/DBJ.svg?raw'
 import courtBlack from '../assets/court-black.jpg'
 import QRCode from 'qrcode'
+import type { CropView } from '../components/AvatarCropper'
 
 /**
  * 球員卡生成器 (HOOPER CARD): the card's data, where it is kept, and how both sides are drawn.
@@ -56,9 +57,16 @@ export interface CardData {
   logo: string | null
   /** 簽名卡's signature: black strokes on transparent (tinted when drawn); null = the sample's, '' = none */
   signature: string | null
+  /**
+   * each uploaded picture's original (downsized) and where it was placed in the crop window,
+   * so 調整 can move it again later instead of re-cropping the already-cropped picture
+   */
+  crops?: Partial<Record<PhotoSlot, { src: string; view?: CropView }>>
   /** has agreed that the photos are of themselves or used with consent */
   consent: boolean
 }
+
+export type PhotoSlot = 'photo' | 'portrait' | 'logo'
 
 export const STAT_COLUMNS: { key: keyof CardStats; label: string; hint: string }[] = [
   { key: 'season', label: 'SEASON', hint: '球季' },
@@ -117,8 +125,13 @@ let opening: Promise<IDBDatabase> | null = null
 
 function db(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open(DB, 1)
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE)
+    // v2 had a 'shelf' store (球員卡收藏 kept on the device, before it moved to the account): dropped in v3
+    const req = indexedDB.open(DB, 3)
+    req.onupgradeneeded = () => {
+      const d = req.result
+      if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE)
+      if (d.objectStoreNames.contains('shelf')) d.deleteObjectStore('shelf')
+    }
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
   }).catch((e) => {
@@ -153,6 +166,25 @@ export async function saveCard(card: CardData): Promise<void> {
   })
 }
 
+/* ---------- 球員卡收藏 ---------- */
+
+/** Cards one player can keep (the server checks too, api/action.ts MAX_CARDS): ~250 KB each, ~7.5 MB at most. */
+export const MAX_CARDS = 30
+
+/**
+ * The finished card's two sides as JPEGs for 球員卡收藏 (1000 × 1400): only these are uploaded to the
+ * account, never the photos or signature they were drawn from.
+ */
+export async function cardPictures(card: CardData, a: CardAssets): Promise<{ front: string; back: string }> {
+  await loadCardFonts(card)
+  const picture = (side: 'front' | 'back') => {
+    const c = document.createElement('canvas')
+    renderSide(c, side, card, a, 2)
+    return c.toDataURL('image/jpeg', 0.86)
+  }
+  return { front: picture('front'), back: picture('back') }
+}
+
 /** Forget the card and its photos (back to the sample). */
 export async function clearCard(): Promise<void> {
   const d = await db()
@@ -165,18 +197,26 @@ export async function clearCard(): Promise<void> {
 }
 
 /** A team logo as picked: shrunk to at most 600 px, kept as PNG so a see-through background stays so. */
-export async function readLogo(file: File): Promise<string> {
+export function readLogo(file: File): Promise<string> {
+  return readPicture(file, 600, true)
+}
+
+/**
+ * An uploaded picture, its longest side at most `max` pixels: kept as the original a photo is
+ * cropped from, so it can be adjusted again. PNG when it has see-through parts (or `png`), else JPEG.
+ */
+export async function readPicture(file: File, max = 2400, png = false): Promise<string> {
   const url = URL.createObjectURL(file)
   try {
     const img = await loadImage(url)
-    const k = Math.min(1, 600 / Math.max(img.naturalWidth, img.naturalHeight))
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight))
     const c = document.createElement('canvas')
     c.width = Math.max(1, Math.round(img.naturalWidth * k))
     c.height = Math.max(1, Math.round(img.naturalHeight * k))
     const ctx = c.getContext('2d')!
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(img, 0, 0, c.width, c.height)
-    return c.toDataURL('image/png')
+    return png || seeThrough(img) ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.92)
   } finally {
     URL.revokeObjectURL(url)
   }

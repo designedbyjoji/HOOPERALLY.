@@ -1,5 +1,5 @@
 /**
- * Photos players upload (profile photos, 實戰球鞋櫃 shoes) live in Vercel Blob, not in the database:
+ * Photos players upload (profile photos, 實戰球鞋櫃 shoes, 球員卡收藏 card pictures) live in Vercel Blob, not in the database:
  * the database keeps only the photo's URL. The app still sends a data URL (already shrunk on the
  * device); the server checks it, stores it here, and saves the URL.
  *
@@ -17,7 +17,7 @@ export function isStoredPhoto(url: unknown): url is string {
 }
 
 /** Store a checked data URL in Blob under folder/ (e.g. "avatars"). Resolves to its public URL. */
-export async function storePhoto(dataUrl: string, folder: 'avatars' | 'shoes'): Promise<string> {
+export async function storePhoto(dataUrl: string, folder: 'avatars' | 'shoes' | 'cards'): Promise<string> {
   const m = DATA_URL.exec(dataUrl)
   if (!m) throw new Error('not an image data URL')
   const [, contentType, ext] = m

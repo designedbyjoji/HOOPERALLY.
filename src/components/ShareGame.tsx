@@ -177,7 +177,7 @@ function useStoryFile(game: Game): File | null {
 /**
  * 分享到…: LINE / Instagram / 分享到… (the phone's own menu). Instagram then asks 限時動態 or 訊息.
  * (A web page can't see which app is picked inside the phone's menu, so the Instagram question has to
- * come from our own list.) Used by 分享球局 and 分享球員卡.
+ * come from our own list.) Used by 分享球局 and 分享檔案.
  * `story`: the 1080 × 1920 image for 限時動態, null while it's still being drawn.
  * `image`: share this picture instead of a link (球員卡生成器: the card lives only on the phone, so it has
  * no link). LINE, Instagram 訊息 and 分享到… then all go through the phone's share menu with the picture,

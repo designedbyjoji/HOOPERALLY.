@@ -175,6 +175,29 @@ create table if not exists push_subscriptions (
 );
 create index if not exists push_subscriptions_user on push_subscriptions (user_id);
 
+-- 球員卡收藏: finished cards made in 球員卡生成器. Only the two pictures (front / back, JPEG in Vercel Blob),
+-- never the photos or signature they were made from (those stay on the player's device).
+-- is_public: shown on the player's HOOPER 檔案. hidden: taken down by an admin after a report.
+create table if not exists player_cards (
+  id         text primary key,
+  user_id    text not null references users (id) on delete cascade,
+  name       text not null default '',
+  front      text not null,
+  back       text not null,
+  is_public  boolean not null default false,
+  hidden     boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists player_cards_user on player_cards (user_id, created_at);
+-- 檢舉 of a public card: one per player per card.
+create table if not exists card_reports (
+  card_id     text not null references player_cards (id) on delete cascade,
+  reporter_id text not null references users (id) on delete cascade,
+  reason      text not null,
+  created_at  timestamptz not null default now(),
+  primary key (card_id, reporter_id)
+);
+
 -- Courts (Taipei). Update with: insert … on conflict (id) do update.
 insert into courts (id, name, address, lat, lng, indoor, hue) values
   ('c-daan', '大安運動中心', '台北市大安區辛亥路三段55號', 25.0207, 121.5456, true, 18),

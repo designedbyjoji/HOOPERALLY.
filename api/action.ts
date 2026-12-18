@@ -120,6 +120,8 @@ const PROFILE_FIELDS: Record<string, (a: Args) => [string, unknown]> = {
 const MAX_PLAYLISTS = 30
 const MAX_FAVORITE_COURTS = 50
 const MAX_SHOES = 30
+/** 球員卡收藏 per player: a card is ~250 KB (two JPEGs), so at most ~7.5 MB each. Keep in step with src/lib/playerCard.ts. */
+const MAX_CARDS = 30
 /** A shoe photo after the app shrank it (≤ 800 px): a JPEG, or a cut-out WebP / PNG (PNG can be a few hundred KB). */
 const MAX_SHOE_PHOTO = 900_000
 
@@ -136,6 +138,18 @@ function shoePhoto(a: Args): string {
  * background: WebP / PNG) get a 'cut' prefix, which the state turns into Shoe.photoCut. Plain photos are JPEGs.
  */
 const photoVersion = (photo: string | null) => (photo ? newId(/^data:image\/(png|webp);/.test(photo) ? 'cut' : 'v') : null)
+
+/** One side of a 球員卡收藏 card as the app renders it: a 1000 × 1400 JPEG (a few hundred KB). */
+const MAX_CARD_PICTURE = 2_000_000
+const CARD_REPORT_REASONS = ['portrait', 'inappropriate', 'impersonation', 'other'] as const
+
+function cardPicture(a: Args, k: 'front' | 'back'): string {
+  const v = a[k]
+  if (typeof v !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) || v.length > MAX_CARD_PICTURE) {
+    throw new Fail('卡片圖片格式不正確或檔案太大')
+  }
+  return v
+}
 
 /** Collapse runs of spaces so "Book  2" and "Book 2" are the same model. */
 const tidy = (v: string) => v.replace(/\s+/g, ' ')
@@ -559,6 +573,61 @@ const actions: Record<string, Handler> = {
             and not exists(select 1 from shoes where user_id = ${me} and is_default)`,
     ])
     await removePhoto((removed as { photo: unknown }[])[0]?.photo)
+  },
+
+  /**
+   * 球員卡收藏: keep a finished card. Only its two pictures are sent (never the photos it was made from);
+   * they go to Blob storage, the database keeps their URLs. Resolves to the card's id.
+   */
+  async addCard(me, a) {
+    const name = str(a, 'name', { max: 40 })
+    const front = cardPicture(a, 'front')
+    const back = cardPicture(a, 'back')
+    if (typeof a.isPublic !== 'boolean') throw new Fail('isPublic 不正確')
+    const [{ count }] = await db()`select count(*)::int as count from player_cards where user_id = ${me}`
+    if (count >= MAX_CARDS) throw new Fail(`球員卡收藏最多 ${MAX_CARDS} 張，先刪掉幾張再存`)
+    const id = newId('pc')
+    const [frontUrl, backUrl] = await Promise.all([storePhoto(front, 'cards'), storePhoto(back, 'cards')])
+    try {
+      await db()`
+        insert into player_cards (id, user_id, name, front, back, is_public)
+        values (${id}, ${me}, ${name}, ${frontUrl}, ${backUrl}, ${a.isPublic})`
+    } catch (e) {
+      await Promise.all([removePhoto(frontUrl), removePhoto(backUrl)])
+      throw e
+    }
+    return id
+  },
+
+  /** Show a card on your HOOPER 檔案, or stop showing it. A card taken down after a report stays private. */
+  async setCardPublic(me, a) {
+    const id = str(a, 'id')
+    if (typeof a.isPublic !== 'boolean') throw new Fail('isPublic 不正確')
+    const [card] = await db()`select hidden from player_cards where id = ${id} and user_id = ${me}`
+    if (!card) throw new Fail('找不到這張卡片', 404)
+    if (card.hidden && a.isPublic) throw new Fail('這張卡片因檢舉已被下架，無法公開')
+    await db()`update player_cards set is_public = ${a.isPublic} where id = ${id} and user_id = ${me}`
+  },
+
+  /** Delete a card, and its pictures from Blob storage. */
+  async removeCard(me, a) {
+    const id = str(a, 'id')
+    const [card] = await db()`delete from player_cards where id = ${id} and user_id = ${me} returning front, back`
+    if (!card) throw new Fail('找不到這張卡片', 404)
+    await Promise.all([removePhoto(card.front), removePhoto(card.back)])
+  },
+
+  /** 檢舉 another player's public card (once per card; reporting again updates the reason). */
+  async reportCard(me, a) {
+    const id = str(a, 'id')
+    const reason = oneOf(a, 'reason', CARD_REPORT_REASONS)
+    const sql = db()
+    const [card] = await sql`select user_id from player_cards where id = ${id} and is_public and not hidden`
+    if (!card) throw new Fail('找不到這張卡片', 404)
+    if (card.user_id === me) throw new Fail('不能檢舉自己的卡片')
+    await sql`
+      insert into card_reports (card_id, reporter_id, reason) values (${id}, ${me}, ${reason})
+      on conflict (card_id, reporter_id) do update set reason = excluded.reason, created_at = now()`
   },
 }
 

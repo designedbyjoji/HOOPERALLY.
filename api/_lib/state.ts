@@ -31,6 +31,15 @@ export const SHOES_OF = `
          is_default as "isDefault", ${MS('created_at')} as "createdAt"
   from shoes where user_id = $1 order by is_default desc, created_at`
 
+/**
+ * One player's 球員卡收藏, newest first. $1 is the player's id. With `publicOnly`, only the cards shown
+ * on their HOOPER 檔案 (public, not taken down), for other players.
+ */
+export const cardsOf = (publicOnly: boolean) => `
+  select id, name, front, back, is_public as "isPublic", hidden, ${MS('created_at')} as "createdAt"
+  from player_cards where user_id = $1 ${publicOnly ? 'and is_public and not hidden' : ''}
+  order by created_at desc`
+
 /** Drop empty fields from SHOES_OF rows, to match the client's Shoe type. */
 export function tidyShoes(shoes: unknown[]): unknown[] {
   for (const s of shoes as { photoUrl: string | null; photoCut?: boolean }[]) {
@@ -113,6 +122,8 @@ export interface State {
   shoes: unknown[]
   /** Brand + model pairs players have added, most common first: suggestions when adding shoes. Only when asked for. */
   shoeModels?: unknown[]
+  /** Only the signed-in user's own 球員卡收藏 (pictures are Blob storage URLs). */
+  cards: unknown[]
 }
 
 export async function loadState(me: string, opts: { shoeModels?: boolean } = {}): Promise<State | null> {
@@ -157,6 +168,7 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
       [me],
     ),
     sql.query(SHOES_OF, [me]),
+    sql.query(cardsOf(false), [me]),
   ]
   if (opts.shoeModels) {
     queries.push(
@@ -166,7 +178,7 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
       ),
     )
   }
-  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, shoeModels] =
+  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, shoeModels] =
     await sql.transaction(queries, { readOnly: true })
 
   if (!users.some((u) => (u as { id: string }).id === me)) return null // account no longer exists
@@ -175,5 +187,5 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
   for (const c of courts as { placeId: string | null }[]) if (c.placeId === null) delete (c as { placeId?: string }).placeId
   for (const p of playlists as { coverUrl: string | null }[]) if (p.coverUrl === null) delete (p as { coverUrl?: string }).coverUrl
   tidyShoes(shoes)
-  return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, ...(shoeModels ? { shoeModels } : {}) }
+  return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, ...(shoeModels ? { shoeModels } : {}) }
 }

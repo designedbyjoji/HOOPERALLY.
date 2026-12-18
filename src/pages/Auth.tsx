@@ -126,7 +126,7 @@ export function Login() {
                   一個人打球也不尷尬。<br />開打前先看同場球友戰績與球風標籤，<br />還有專屬球場歌單暖場。
                 </div>
                 <div className="auth-quote">
-                  別讓你的汗水白流。<br />記錄實戰勝率、實戰鞋櫃與球場足跡<br />打造你的專屬球員卡。
+                  別讓你的汗水白流。<br />記錄實戰勝率、實戰鞋櫃與球場足跡<br />打造你的專屬 HOOPER 檔案。
                 </div>
                 <div className="auth-quote">
                   還在十幾個社團刷缺額？<br />打開地圖，今晚附近哪裡缺人<br />一秒直接卡位。

@@ -1,32 +1,39 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { useStore } from '../lib/store'
 import { useLightChrome, useUI } from '../components/ui'
 import { AvatarCropper } from '../components/AvatarCropper'
-import { IconBack, IconSend } from '../components/Icons'
+import type { CropView } from '../components/AvatarCropper'
+import { IconBack, IconPlayerCard, IconSend } from '../components/Icons'
 import { ShareOutMenu } from '../components/ShareGame'
 import {
-  CARD_H, CARD_W, COLOR_PRESETS, PHOTO_ASPECT, PORTRAIT_ASPECT, SAMPLE, SAMPLE_PICS, SAMPLE_SIGNATURE_URL, STAT_COLUMNS, TEMPLATES,
-  cardFile, cardFiles, clearCard, renderCardStory, loadAssets, loadCard, loadCardFonts, readLogo, renderSide, saveCard,
+  CARD_H, CARD_W, COLOR_PRESETS, PHOTO_ASPECT, PORTRAIT_ASPECT, SAMPLE, SAMPLE_PICS, MAX_CARDS, SAMPLE_SIGNATURE_URL, STAT_COLUMNS, TEMPLATES,
+  cardFile, cardFiles, cardPictures, clearCard, renderCardStory, loadAssets, loadCard, loadCardFonts, readLogo, readPicture, renderSide, saveCard,
 } from '../lib/playerCard'
 import type { CardAssets, CardData, CardStats } from '../lib/playerCard'
 
 /**
  * 球員卡生成器 (HOOPER CARD): a trading card of yourself, front (action photo, logo, name) and back
  * (portrait, team, number, 個人簡介, a season's stats), in up to three team colours.
- * 正 / 反 flips the card; 編輯卡片 opens the editor; 儲存卡片 saves both sides as images.
+ * 正 / 反 flips the card; 編輯卡片 opens the editor; 儲存卡片 saves both sides as images;
+ * 存到球員卡收藏 uploads the finished card (its two pictures only) to the account's 休息室 (/me/cards).
  * The card and its photos stay on this device (IndexedDB), never uploaded.
  */
 
 type Side = 'front' | 'back'
 type Slot = 'photo' | 'portrait' | 'logo'
-type Tab = 'look' | 'info' | 'stats'
+type Tab = 'template' | 'look' | 'info' | 'stats'
 
-/** 編輯卡片 is split in three, so none of it is a long scroll away from the preview */
+/**
+ * 編輯卡片 in the order a card is made: pick a 模板, then 設計 it (photos, colours), then 球員資料,
+ * last 球員數據; split up so none of it is a long scroll away from the preview
+ */
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'look', label: '照片・顏色' },
-  { id: 'info', label: '資料・簡介' },
-  { id: 'stats', label: '數據' },
+  { id: 'template', label: '模板' },
+  { id: 'look', label: '設計' },
+  { id: 'info', label: '球員資料' },
+  { id: 'stats', label: '球員數據' },
 ]
 
 export function PlayerCard() {
@@ -34,6 +41,9 @@ export function PlayerCard() {
   const nav = useNavigate()
   const { toast } = useUI()
   const [card, setCard] = useState<CardData>(SAMPLE)
+  // 存到球員卡收藏: the sheet asking 公開 or not; then the card as it was kept, so it isn't kept twice unchanged
+  const [keeping, setKeeping] = useState(false)
+  const [keptCard, setKeptCard] = useState<CardData | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [side, setSide] = useState<Side>('front')
   const [editing, setEditing] = useState(false)
@@ -79,7 +89,9 @@ export function PlayerCard() {
         if ((e as Error).name === 'AbortError') return
       }
     }
-    for (const f of files) {
+    // one after the other: two downloads started together, Safari keeps only the last (the back)
+    for (const [i, f] of files.entries()) {
+      if (i) await new Promise((r) => setTimeout(r, 700))
       const url = URL.createObjectURL(f)
       const a = document.createElement('a')
       a.href = url
@@ -87,10 +99,14 @@ export function PlayerCard() {
       document.body.append(a)
       a.click()
       a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 4000)
+      setTimeout(() => URL.revokeObjectURL(url), 10000)
     }
     toast('已儲存卡片正反兩面')
   }
+
+  const kept = keptCard === card
+  const { db } = useStore()
+  const full = (db.cards?.length ?? 0) >= MAX_CARDS
 
   const sample = card.photo === null && card.portrait === null && card.name === SAMPLE.name
 
@@ -139,9 +155,22 @@ export function PlayerCard() {
           </button>
         </div>
 
+        <div className="hc-keep-row">
+          <button
+            type="button"
+            className="hc-keep"
+            onClick={() => (full ? toast(`球員卡收藏最多 ${MAX_CARDS} 張，先到收藏刪掉幾張再存`) : setKeeping(true))}
+            disabled={!assets || kept}
+          >
+            <IconPlayerCard width={15} height={20} />
+            {kept ? '已存到球員卡收藏' : full ? '球員卡收藏已滿' : '存到球員卡收藏'}
+          </button>
+          <Link to="/me/cards" className="hc-keep-link">查看收藏</Link>
+        </div>
+
         {sample && <p className="hc-note">這是範例卡：{wide ? '在右邊' : '按「編輯卡片」'}換上你的照片、球隊與數據。</p>}
         <p className="hc-note hc-privacy">
-          照片與資料只存在這台裝置，不會上傳到 HOOPERALLY.，我們不會使用你的肖像或個人資料。
+          照片與資料只存在這台裝置；只有你按「存到球員卡收藏」時，才會把完成的卡片圖片存到你的帳號。我們不會把你的肖像或個人資料用在其他地方。
           <a href="/privacy.html" target="_blank" rel="noreferrer">隱私權政策</a>
         </p>
         </div>
@@ -149,9 +178,66 @@ export function PlayerCard() {
         {wide && <Editor inline card={card} setCard={setCard} assets={assets} onClose={() => undefined} />}
       </div>
 
+      {keeping && assets && <KeepSheet card={card} assets={assets} onDone={(ok) => { if (ok) setKeptCard(card); setKeeping(false) }} />}
+
       {sharing && assets && <CardShareMenu card={card} assets={assets} side={sharing} onClose={() => setSharing(null)} />}
 
       {editing && !wide && <Editor card={card} setCard={setCard} assets={assets} onClose={() => setEditing(false)} />}
+    </div>
+  )
+}
+
+/**
+ * 存到球員卡收藏: says what is uploaded (the two finished pictures, not the photos) and asks whether to
+ * show the card on the HOOPER 檔案. onDone(true) once it is kept.
+ */
+function KeepSheet({ card, assets, onDone }: { card: CardData; assets: CardAssets; onDone: (kept: boolean) => void }) {
+  const { addCard } = useStore()
+  const { toast } = useUI()
+  const [pics, setPics] = useState<{ front: string; back: string } | null>(null)
+  const [isPublic, setPublic] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    cardPictures(card, assets).then((p) => live && setPics(p), () => live && setPics(null))
+    return () => { live = false }
+  }, [card, assets])
+
+  const submit = async () => {
+    if (!pics) return
+    setBusy(true)
+    const r = await addCard({ name: card.name.trim().slice(0, 40), ...pics, isPublic })
+    setBusy(false)
+    if (!r.ok) return toast(r.error)
+    toast(isPublic ? '已存到球員卡收藏，並公開在你的 HOOPER 檔案' : '已存到球員卡收藏')
+    onDone(true)
+  }
+
+  return (
+    <div className="sheet-backdrop" onClick={() => !busy && onDone(false)}>
+      <div className="sheet hc-keep-sheet" role="dialog" aria-modal="true" aria-labelledby="hc-keep-title" onClick={(e) => e.stopPropagation()}>
+        <h2 id="hc-keep-title">存到球員卡收藏</h2>
+        <div className="hc-keep-pics" aria-hidden>
+          {pics ? <><img src={pics.front} alt="" /><img src={pics.back} alt="" /></> : <span className="hc-keep-wait">產生卡片中…</span>}
+        </div>
+        <p className="hc-keep-text">
+          我們會把這張卡的<b>正反兩面圖片</b>存到你的球員檔案；你上傳的原始照片和簽名不會上傳。
+        </p>
+        <label className="hc-keep-public">
+          <span>
+            <b>公開在我的 HOOPER 檔案</b>
+            <small>球友可以在你的檔案看到</small>
+          </span>
+          <button type="button" role="switch" aria-checked={isPublic} className={'toggle' + (isPublic ? ' on' : '')} onClick={() => setPublic((v) => !v)}>
+            <i />
+          </button>
+        </label>
+        <div className="btn-pair">
+          <button type="button" className="btn btn-ghost" onClick={() => onDone(false)} disabled={busy}>取消</button>
+          <button type="button" className="btn btn-primary" onClick={submit} disabled={!pics || busy}>{busy ? '上傳中…' : '存到收藏'}</button>
+        </div>
+      </div>
     </div>
   )
 }
@@ -242,9 +328,10 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
   onClose: () => void
 }) {
   const { toast, confirm } = useUI()
-  const [cropping, setCropping] = useState<{ slot: 'photo' | 'portrait'; file: File } | null>(null)
+  // the crop window: a fresh upload, or 調整 of one already on the card (its original, where it was left)
+  const [cropping, setCropping] = useState<{ slot: Slot; src: string; view?: CropView } | null>(null)
   const [asking, setAsking] = useState<Slot | null>(null)
-  const [tab, setTab] = useState<Tab>('look')
+  const [tab, setTab] = useState<Tab>('template')
   const [signing, setSigning] = useState(false)
   const inputs = { photo: useRef<HTMLInputElement>(null), portrait: useRef<HTMLInputElement>(null), logo: useRef<HTMLInputElement>(null) }
 
@@ -275,17 +362,34 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
     e.target.value = ''
     if (!file) return
     if (!file.type.startsWith('image/')) return toast('請選擇圖片檔')
-    if (slot === 'logo') {
-      try {
-        set('logo', await readLogo(file))
-      } catch {
-        toast('無法讀取這張圖片')
-      }
-    } else setCropping({ slot, file })
+    try {
+      if (slot === 'logo') {
+        // a logo goes on as it is (whole); 調整 can crop it afterwards
+        const src = await readLogo(file)
+        setCard((c) => ({ ...c, logo: src, crops: { ...c.crops, logo: { src } } }))
+      } else setCropping({ slot, src: await readPicture(file) })
+    } catch {
+      toast('無法讀取這張圖片')
+    }
   }
 
+  /** 調整: back into the crop window with the original photo, where it was left */
+  const adjust = (slot: Slot) => {
+    const kept = card.crops?.[slot]
+    // cards made before originals were kept: start from the cropped picture itself
+    const src = kept?.src ?? card[slot]
+    if (src) setCropping({ slot, src, view: kept?.view })
+  }
+
+  const remove = (slot: Slot) =>
+    setCard((c) => {
+      const crops = { ...c.crops }
+      delete crops[slot]
+      return { ...c, [slot]: '', crops }
+    })
+
   const reset = async () => {
-    if (!(await confirm({ title: '重設為範例卡？', message: '你的照片、文字與數據都會從這台裝置刪除。', confirmText: '重設', danger: true }))) return
+    if (!(await confirm({ title: '重設為範例卡？', message: '你的照片、文字與數據都會從這台裝置刪除；已存到球員卡收藏的卡片不受影響。', confirmText: '重設', danger: true }))) return
     await clearCard().catch(() => undefined)
     setCard(() => SAMPLE)
     toast('已重設為範例卡')
@@ -322,8 +426,8 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
         </div>
 
         <div className="hc-scroll">
-          {tab === 'look' && (
-            <div className="hc-pane" role="tabpanel" id="hc-pane-look" aria-labelledby="hc-tab-look">
+          {tab === 'template' && (
+            <div className="hc-pane" role="tabpanel" id="hc-pane-template" aria-labelledby="hc-tab-template">
             <section className="hc-sec">
               <h3>模板</h3>
               <div className="hc-templates" role="radiogroup" aria-label="卡片模板">
@@ -343,6 +447,11 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
               </div>
               <p className="hc-hint">模板只換正面的設計，背面、照片和資料都會沿用。</p>
             </section>
+            </div>
+          )}
+
+          {tab === 'look' && (
+            <div className="hc-pane" role="tabpanel" id="hc-pane-look" aria-labelledby="hc-tab-look">
             {card.template === 'auto' && (
               <section className="hc-sec">
                 <h3>簽名</h3>
@@ -362,9 +471,9 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
             <section className="hc-sec">
               <h3>照片</h3>
               <div className="hc-photos">
-                <PhotoTile label="正面球員照" hint="建議上傳去背 PNG" value={card.photo} sample={SAMPLE_PICS.photo} onPick={() => upload('photo')} onRemove={() => set('photo', '')} />
-                <PhotoTile label="背面大頭照" hint="上半身正面照" value={card.portrait} sample={SAMPLE_PICS.portrait} onPick={() => upload('portrait')} onRemove={() => set('portrait', '')} />
-                <PhotoTile label="球隊 Logo" hint="建議上傳去背 PNG" value={card.logo} sample={SAMPLE_PICS.logo} onPick={() => upload('logo')} onRemove={() => set('logo', '')} contain />
+                <PhotoTile label="正面球員照" hint="建議上傳去背 PNG" value={card.photo} sample={SAMPLE_PICS.photo} onPick={() => upload('photo')} onAdjust={() => adjust('photo')} onRemove={() => remove('photo')} />
+                <PhotoTile label="背面大頭照" hint="上半身正面照" value={card.portrait} sample={SAMPLE_PICS.portrait} onPick={() => upload('portrait')} onAdjust={() => adjust('portrait')} onRemove={() => remove('portrait')} />
+                <PhotoTile label="球隊 Logo" hint="建議上傳去背 PNG" value={card.logo} sample={SAMPLE_PICS.logo} onPick={() => upload('logo')} onAdjust={() => adjust('logo')} onRemove={() => remove('logo')} contain />
               </div>
               {(['photo', 'portrait', 'logo'] as const).map((s) => (
                 <input key={s} ref={inputs[s]} type="file" accept="image/*" hidden onChange={onFile(s)} />
@@ -487,14 +596,15 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
       {cropping && (
         <div onClick={(e) => e.stopPropagation()}>
           <AvatarCropper
-            file={cropping.file}
-            aspect={cropping.slot === 'photo' ? PHOTO_ASPECT : PORTRAIT_ASPECT}
-            size={cropping.slot === 'photo' ? 1100 : 360}
+            file={cropping.src}
+            initial={cropping.view}
+            {...CROP[cropping.slot]}
             round={false}
-            fit={cropping.slot === 'photo'}
-            keepAlpha={cropping.slot === 'photo'}
-            title={cropping.slot === 'photo' ? '調整正面球員照' : '調整背面大頭照'}
-            onDone={(url) => { set(cropping.slot, url); setCropping(null) }}
+            onDone={(url, view) => {
+              const { slot, src } = cropping
+              setCard((c) => ({ ...c, [slot]: url, crops: { ...c.crops, [slot]: { src, view } } }))
+              setCropping(null)
+            }}
             onCancel={() => setCropping(null)}
           />
         </div>
@@ -503,13 +613,21 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
   )
 }
 
-function PhotoTile({ label, hint, value, sample, onPick, onRemove, contain }: {
+/** the crop window for each picture: its shape, output width, and whether it may show the whole (cut-out) photo */
+const CROP: Record<Slot, { aspect: number; size: number; fit: boolean; keepAlpha: boolean; startFit: boolean; title: string }> = {
+  photo: { aspect: PHOTO_ASPECT, size: 1100, fit: true, keepAlpha: true, startFit: false, title: '調整正面球員照' },
+  portrait: { aspect: PORTRAIT_ASPECT, size: 360, fit: false, keepAlpha: false, startFit: false, title: '調整背面大頭照' },
+  logo: { aspect: 1, size: 600, fit: true, keepAlpha: true, startFit: true, title: '調整球隊 Logo' },
+}
+
+function PhotoTile({ label, hint, value, sample, onPick, onAdjust, onRemove, contain }: {
   label: string
   hint: string
   /** null: still the sample's picture; '': none */
   value: string | null
   sample: string
   onPick: () => void
+  onAdjust: () => void
   onRemove: () => void
   contain?: boolean
 }) {
@@ -523,6 +641,7 @@ function PhotoTile({ label, hint, value, sample, onPick, onRemove, contain }: {
       <small>{hint}</small>
       <span className="hc-tile-acts">
         <button type="button" onClick={onPick}>{value !== '' ? '更換' : '上傳'}</button>
+        {value && <button type="button" onClick={onAdjust}>調整</button>}
         {value !== '' && <button type="button" onClick={onRemove}>移除</button>}
       </span>
     </div>

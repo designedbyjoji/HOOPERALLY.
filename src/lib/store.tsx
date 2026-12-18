@@ -6,7 +6,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { DB, Game, Gender, Intensity, Message, Position, Result, User } from '../types'
+import type { CardReportReason, DB, Game, Gender, Intensity, Message, Position, Result, User } from '../types'
 import { providerSignOut } from './auth'
 import { ALL_DISTRICTS } from './districts'
 import type { PlaceDetails } from './places'
@@ -56,7 +56,7 @@ export type GameInput = Omit<Game, 'id' | 'hostId' | 'playerIds' | 'createdAt'>
 
 export type Ok<T = undefined> = { ok: true; value: T } | { ok: false; error: string }
 
-const EMPTY_DB: DB = { users: [], courts: [], games: [], friendships: [], messages: [], results: [], playlists: [], favoriteCourts: [], shoes: [], shoeModels: [] }
+const EMPTY_DB: DB = { users: [], courts: [], games: [], friendships: [], messages: [], results: [], playlists: [], favoriteCourts: [], shoes: [], shoeModels: [], cards: [] }
 
 /**
  * How often to pull fresh data (new players, messages…) while the page is visible. Every open app polls,
@@ -117,6 +117,12 @@ interface Store {
   updateShoe: (id: string, shoe: { brand: string; model: string; photo?: string | null }) => Promise<Ok>
   setDefaultShoe: (id: string) => Promise<Ok>
   removeShoe: (id: string) => Promise<Ok>
+  /** 球員卡收藏: keep a finished card (its two pictures as JPEG data URLs). Resolves to its id. */
+  addCard: (card: { name: string; front: string; back: string; isPublic: boolean }) => Promise<Ok<string>>
+  setCardPublic: (id: string, isPublic: boolean) => Promise<Ok>
+  removeCard: (id: string) => Promise<Ok>
+  /** 檢舉 another player's public card */
+  reportCard: (id: string, reason: CardReportReason) => Promise<Ok>
   /** Chat notifications on this device (see lib/push.ts). */
   pushOn: boolean
   enablePush: () => Promise<Ok>
@@ -374,6 +380,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateShoe: (id, shoe) => act('updateShoe', { id, ...shoe }),
     setDefaultShoe: (id) => act('setDefaultShoe', { id }),
     removeShoe: (id) => act('removeShoe', { id }),
+    addCard: (card) => act<string>('addCard', { ...card }),
+    setCardPublic: (id, isPublic) => act('setCardPublic', { id, isPublic }),
+    removeCard: (id) => act('removeCard', { id }),
+    reportCard: (id, reason) => act('reportCard', { id, reason }),
     pushOn,
     enablePush,
     disablePush,

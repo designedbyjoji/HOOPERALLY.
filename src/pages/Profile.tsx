@@ -16,7 +16,8 @@ import { DistrictMenu } from '../components/DistrictMenu'
 import { ShareProfileButton } from '../components/ShareProfile'
 import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
-import { FigmaCamera, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconCheck, IconPinSolid, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
+import { PlayerCards } from '../components/KeptCards'
+import { FigmaCamera, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconCheck, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 
 /* ---------- shared pieces ---------- */
 
@@ -110,7 +111,7 @@ export function MyProfile() {
         <div className="me-side">
           <PlayerCard user={me} location={location.label} linkable qr />
           <div className="me-actions">
-            <Link to="/me/edit" className="me-action"><FigmaGear width={20} height={20} /> 編輯 HOOPER 球員卡</Link>
+            <Link to="/me/edit" className="me-action"><FigmaGear width={20} height={20} /> 編輯 HOOPER 檔案</Link>
             <ShareProfileButton user={me} location={location.label} />
           </div>
         </div>
@@ -128,6 +129,10 @@ export function MyProfile() {
           <Link to="/me/shoes" className="me-item">
             <span className="me-item-icon"><FigmaShoe width={40} height={40} /></span>
             實戰球鞋櫃
+          </Link>
+          <Link to="/me/cards" className="me-item">
+            <span className="me-item-icon"><IconPlayerCard width={30} height={40} /></span>
+            球員卡收藏
           </Link>
           <NotificationsItem />
           {isAdmin(me.id) && (
@@ -641,6 +646,7 @@ export function UserProfile() {
           </button>
           <Link to={`/chat/${user.id}`} className="up-btn up-wide">傳訊息</Link>
         </div>
+        <PlayerCards userId={user.id} />
         <PlayerShoes userId={user.id} />
         </div>
       </div>

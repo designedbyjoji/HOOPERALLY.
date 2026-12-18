@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
 
+/** Where the photo sits in the window: zoom 1 just covers it; x, y move its centre, in screen pixels. */
+export type CropView = { zoom: number; x: number; y: number }
+
 /** Longest side of the crop window on screen, in CSS pixels. */
 const VIEW = 260
 const MAX_ZOOM = 4
@@ -12,21 +15,26 @@ const MAX_ZOOM = 4
  * Also crops to a rectangle (球員卡生成器): `aspect` is the window's width / height, `size` then the
  * output's width. With `fit` the photo may be zoomed out until it all shows (a cut-out player on a
  * transparent background); with `keepAlpha` a photo that has see-through pixels comes back as a PNG.
+ *
+ * `file` may also be an image URL (the original kept from before), with `initial` the placement
+ * `onDone` handed back then, so a photo can be adjusted again later; `startFit` starts zoomed out to the whole photo.
  */
-export function AvatarCropper({ file, size = 320, aspect = 1, round = true, fit = false, keepAlpha = false, title = '調整大頭貼', onDone, onCancel }: {
-  file: File
+export function AvatarCropper({ file, size = 320, aspect = 1, round = true, fit = false, keepAlpha = false, title = '調整大頭貼', initial, startFit = false, onDone, onCancel }: {
+  file: File | string
   size?: number
   aspect?: number
   round?: boolean
   fit?: boolean
   keepAlpha?: boolean
   title?: string
-  onDone: (dataUrl: string) => void
+  initial?: CropView
+  startFit?: boolean
+  onDone: (dataUrl: string, view: CropView) => void
   onCancel: () => void
 }) {
   const viewW = aspect >= 1 ? VIEW : Math.round(Math.min(VIEW, 320 * aspect))
   const viewH = Math.round(viewW / aspect)
-  const [src] = useState(() => URL.createObjectURL(file))
+  const [src] = useState(() => (typeof file === 'string' ? file : URL.createObjectURL(file)))
   const imgRef = useRef<HTMLImageElement>(null)
   const [nat, setNat] = useState<{ w: number; h: number } | null>(null)
   // zoom 1 = the photo just covers the circle; x, y = how far its centre is moved, in screen pixels
@@ -35,7 +43,9 @@ export function AvatarCropper({ file, size = 320, aspect = 1, round = true, fit 
   const pinch = useRef<{ dist: number; zoom: number } | null>(null)
   const stageRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => () => URL.revokeObjectURL(src), [src])
+  useEffect(() => () => {
+    if (src.startsWith('blob:')) URL.revokeObjectURL(src)
+  }, [src])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel()
@@ -55,6 +65,14 @@ export function AvatarCropper({ file, size = 320, aspect = 1, round = true, fit 
     const maxY = Math.abs(nat.h * cover * zoom - viewH) / 2
     return { zoom, x: Math.min(maxX, Math.max(-maxX, v.x)), y: Math.min(maxY, Math.max(-maxY, v.y)) }
   }
+  // once the photo's size is known, put it back where it was left (or show all of it)
+  useEffect(() => {
+    if (!nat) return
+    if (initial) setView(clamp(initial))
+    else if (startFit) setView({ zoom: minZoom, x: 0, y: 0 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nat])
+
   /** Zoom about the window's centre. */
   const zoomTo = (zoom: number) =>
     setView((v) => {
@@ -125,12 +143,12 @@ export function AvatarCropper({ file, size = 320, aspect = 1, round = true, fit 
     const ctx = canvas.getContext('2d')!
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(img, (viewW / 2 + view.x - w / 2) * k, (viewH / 2 + view.y - h / 2) * k, w * k, h * k)
-    if (keepAlpha && hasAlpha(ctx, canvas.width, canvas.height)) return onDone(canvas.toDataURL('image/png'))
+    if (keepAlpha && hasAlpha(ctx, canvas.width, canvas.height)) return onDone(canvas.toDataURL('image/png'), view)
     // JPEG has no transparency: whatever the photo doesn't cover turns black, not see-through
     ctx.globalCompositeOperation = 'destination-over'
     ctx.fillStyle = '#000'
     ctx.fillRect(0, 0, canvas.width, canvas.height)
-    onDone(canvas.toDataURL('image/jpeg', 0.85))
+    onDone(canvas.toDataURL('image/jpeg', 0.85), view)
   }
 
   return (

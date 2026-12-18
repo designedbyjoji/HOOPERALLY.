@@ -1,5 +1,6 @@
 /**
- * GET /api/admin — site numbers for the owner only (src/pages/Admin.tsx).
+ * GET /api/admin — site numbers for the owner only (src/pages/Admin.tsx), and the 球員卡 that were 檢舉.
+ * POST /api/admin { type: 'hideCard' | 'restoreCard' | 'dismissCard', id } — act on a reported card.
  * Anyone else gets 404, as if the endpoint did not exist.
  * Admins: ADMIN_USER_IDS (comma-separated user ids) if set, else the owner's account.
  */
@@ -19,7 +20,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const sql = db()
     // Days and "today" are counted in Taiwan time.
-    const [totals, daily, users] = await sql.transaction([
+    const [totals, daily, users, reports] = await sql.transaction([
       sql`select
             (select count(*)::int from users) as users,
             (select count(*)::int from users where provider = 'google') as google,
@@ -42,10 +43,59 @@ export async function GET(request: Request): Promise<Response> {
                  (select count(*)::int from game_players p where p.user_id = u.id) as joined
           from users u
           order by u.created_at desc`,
+      // reported cards, open ones (still shown) first, then the most reported
+      sql`select c.id, c.name, c.front, c.back, c.is_public as "isPublic", c.hidden,
+                 u.id as "ownerId", u.display_name as "ownerName",
+                 count(r.*)::int as reports,
+                 jsonb_object_agg(r.reason, 1) as reasons,
+                 max(r.created_at) as "lastAt"
+          from card_reports r
+          join player_cards c on c.id = r.card_id
+          join users u on u.id = c.user_id
+          group by c.id, u.id
+          order by c.hidden, count(r.*) desc, max(r.created_at) desc
+          limit 200`,
     ])
-    return json({ totals: totals[0], daily, users })
+    return json({ totals: totals[0], daily, users, reports })
   } catch (e) {
     console.error(e)
     return json({ error: '讀取統計失敗' }, { status: 500 })
+  }
+}
+
+/**
+ * A reported card: hideCard takes it down (off the owner's HOOPER 檔案, and it can't be made public again),
+ * restoreCard undoes that (clearing its reports), dismissCard keeps it up and clears its reports.
+ */
+export async function POST(request: Request): Promise<Response> {
+  const me = await readSession(request)
+  if (!me || !admins().includes(me)) return json({ error: 'Not found' }, { status: 404 })
+  let body: { type?: unknown; id?: unknown }
+  try {
+    body = (await request.json()) as typeof body
+  } catch {
+    return json({ ok: false, error: '格式錯誤' }, { status: 400 })
+  }
+  const id = typeof body.id === 'string' ? body.id : ''
+  if (!id) return json({ ok: false, error: '缺少 id' }, { status: 400 })
+  try {
+    const sql = db()
+    if (body.type === 'hideCard') {
+      await sql`update player_cards set hidden = true, is_public = false where id = ${id}`
+    } else if (body.type === 'restoreCard') {
+      // back as it was (private: the owner can make it public again), its reports cleared
+      await sql.transaction([
+        sql`update player_cards set hidden = false where id = ${id}`,
+        sql`delete from card_reports where card_id = ${id}`,
+      ])
+    } else if (body.type === 'dismissCard') {
+      await sql`delete from card_reports where card_id = ${id}`
+    } else {
+      return json({ ok: false, error: '不支援的操作' }, { status: 400 })
+    }
+    return json({ ok: true })
+  } catch (e) {
+    console.error(e)
+    return json({ ok: false, error: '操作失敗' }, { status: 500 })
   }
 }

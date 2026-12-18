@@ -144,6 +144,22 @@ export interface ShoeModel {
   model: string
 }
 
+/** A card kept in 球員卡收藏: the two finished pictures (Vercel Blob URLs), never the photos it was made from. */
+export interface KeptCard {
+  id: string
+  /** the player's name on the card */
+  name: string
+  front: string
+  back: string
+  /** shown on the player's HOOPER 檔案 */
+  isPublic: boolean
+  /** taken down by an admin after a 檢舉: private, and can't be made public again */
+  hidden: boolean
+  createdAt: number
+}
+
+export type CardReportReason = 'portrait' | 'inappropriate' | 'impersonation' | 'other'
+
 export interface DB {
   users: User[]
   courts: Court[]
@@ -159,4 +175,6 @@ export interface DB {
   shoes: Shoe[]
   /** Models players have added, most common first. */
   shoeModels: ShoeModel[]
+  /** Only the signed-in user's own 球員卡收藏, newest first. */
+  cards: KeptCard[]
 }

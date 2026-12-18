@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { useMe } from '../lib/store'
 import { isAdmin } from '../lib/admin'
-import { PageHead } from '../components/ui'
+import { PageHead, useUI } from '../components/ui'
+import { CardViewer, REPORT_REASONS } from '../components/KeptCards'
+import type { CardReportReason } from '../types'
 
 interface Totals {
   users: number
@@ -30,10 +32,25 @@ interface AdminUser {
   joined: number
 }
 
+/** A 球員卡 someone 檢舉 (api/admin.ts) */
+interface ReportedCard {
+  id: string
+  name: string
+  front: string
+  back: string
+  isPublic: boolean
+  hidden: boolean
+  ownerId: string
+  ownerName: string
+  reports: number
+  reasons: Partial<Record<CardReportReason, number>>
+}
+
 interface Stats {
   totals: Totals
   daily: { day: string; n: number }[]
   users: AdminUser[]
+  reports?: ReportedCard[]
 }
 
 const DAYS = 30
@@ -93,7 +110,7 @@ export function Admin() {
           <div className="admin-tiles">
             <Tile label="Google 登入" value={stats.totals.google} />
             <Tile label="LINE 登入" value={stats.totals.line} />
-            <Tile label="完成球員卡" value={stats.totals.complete} />
+            <Tile label="完成檔案" value={stats.totals.complete} />
             <Tile label="球局" value={stats.totals.games} />
             <Tile label="報名人次" value={stats.totals.joins} />
             <Tile label="訊息" value={stats.totals.messages} />
@@ -102,6 +119,8 @@ export function Admin() {
           </div>
 
           <SignupChart daily={stats.daily} />
+
+          {stats.reports && <CardReports reports={stats.reports} reload={load} />}
 
           <section>
             <h2 className="admin-title">用戶列表 <small>新到舊</small></h2>
@@ -113,7 +132,7 @@ export function Admin() {
                     <b>{u.name}</b>
                     <span>
                       @{u.handle} · {u.provider === 'line' ? 'LINE' : 'Google'}
-                      {!u.complete && ' · 未完成球員卡'}
+                      {!u.complete && ' · 未完成檔案'}
                     </span>
                   </div>
                   <div className="admin-user-side">
@@ -127,6 +146,80 @@ export function Admin() {
         </>
       )}
     </div>
+  )
+}
+
+/** 球員卡檢舉: open (still shown) first. 下架 takes a card off its owner's HOOPER 檔案; 忽略 clears its reports. */
+function CardReports({ reports, reload }: { reports: ReportedCard[]; reload: () => void }) {
+  const { confirm, toast } = useUI()
+  const [viewing, setViewing] = useState<ReportedCard | null>(null)
+  const open = reports.filter((c) => !c.hidden).length
+
+  const act = async (type: 'hideCard' | 'restoreCard' | 'dismissCard', c: ReportedCard) => {
+    if (type === 'hideCard' && !(await confirm({ title: `下架「${c.name || '未命名'}」？`, message: '這張卡會從主人的 HOOPER 檔案移除，主人也無法再公開它。', confirmText: '下架', danger: true }))) return
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ type, id: c.id }),
+    }).catch(() => null)
+    if (!res?.ok) return toast('操作失敗，請稍後再試')
+    toast({ hideCard: '已下架', restoreCard: '已恢復', dismissCard: '已忽略檢舉' }[type])
+    setViewing(null)
+    reload()
+  }
+
+  const reasonText = (c: ReportedCard) =>
+    REPORT_REASONS.filter((r) => c.reasons?.[r.id]).map((r) => r.label).join('、')
+
+  return (
+    <section>
+      <h2 className="admin-title">球員卡檢舉 <small>{open ? `${open} 張待處理` : '沒有待處理'}</small></h2>
+      {reports.length === 0 ? (
+        <p className="admin-muted">目前沒有被檢舉的球員卡。</p>
+      ) : (
+        <div className="admin-users">
+          {reports.map((c) => (
+            <div key={c.id} className={'admin-user admin-report' + (c.hidden ? ' done' : '')}>
+              <button type="button" className="admin-report-pic" onClick={() => setViewing(c)} aria-label="查看卡片">
+                <img src={c.front} alt="" />
+              </button>
+              <div className="admin-user-main">
+                <b>{c.name || '未命名'} {c.hidden && <em className="cs-tag down">已下架</em>}</b>
+                <span><Link to={`/user/${c.ownerId}`}>{c.ownerName}</Link> · {c.reports} 次檢舉</span>
+                <span>{reasonText(c)}</span>
+              </div>
+              <div className="admin-report-acts">
+                {c.hidden ? (
+                  <button type="button" onClick={() => act('restoreCard', c)}>恢復</button>
+                ) : (
+                  <>
+                    <button type="button" className="danger" onClick={() => act('hideCard', c)}>下架</button>
+                    <button type="button" onClick={() => act('dismissCard', c)}>忽略</button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {viewing && (
+        <CardViewer
+          card={{ ...viewing, createdAt: 0 }}
+          title={`${viewing.name || '未命名'}・${viewing.ownerName}`}
+          onClose={() => setViewing(null)}
+        >
+          <div className="btn-pair">
+            {viewing.hidden ? (
+              <button type="button" className="btn btn-ghost" onClick={() => act('restoreCard', viewing)}>恢復</button>
+            ) : (
+              <button type="button" className="btn btn-ghost" onClick={() => act('hideCard', viewing)}><span className="pl-danger">下架</span></button>
+            )}
+            <button type="button" className="btn btn-primary" onClick={() => setViewing(null)}>關閉</button>
+          </div>
+        </CardViewer>
+      )}
+    </section>
   )
 }
 

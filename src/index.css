@@ -3756,12 +3756,12 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .hc-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -18px; padding: 0 18px; }
 @media (max-height: 700px) { .hc-mini canvas { width: min(28vw, 100px); } }
 
-/* 照片・顏色 | 資料・簡介 | 數據: the 正／反 switch with three stops, sticky under the title */
+/* 模板 | 設計 | 球員資料 | 球員數據: the 正／反 switch with four stops, sticky under the title */
 .hc-tabs {
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-  align-self: center; width: min(100%, 330px); height: 38px; margin: 0 0 14px; flex: none;
+  align-self: center; width: min(100%, 360px); height: 38px; margin: 0 0 14px; flex: none;
 }
-.hc-tabs button { font-size: 13.5px; letter-spacing: .04em; white-space: nowrap; }
+.hc-tabs button { font-size: 13px; letter-spacing: .02em; white-space: nowrap; }
 .hc-tabs .hc-toggle-knob { width: calc((100% - 4px) / var(--n)); translate: calc(100% * var(--i)) 0; }
 .hc-sec h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0; font-size: 15px; font-weight: 800; letter-spacing: .06em; }
 .hc-sec h3 small { font: 500 12px var(--font-num); color: var(--muted); }
@@ -3784,7 +3784,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .hc-tile-pic.contain img { object-fit: contain; padding: 10%; }
 .hc-tile b { font-size: 13px; }
 .hc-tile small { font-size: 11px; color: var(--muted); }
-.hc-tile-acts { display: flex; gap: 12px; margin-top: 2px; }
+.hc-tile-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; margin-top: 2px; }
 .hc-tile-acts button { padding: 4px 0; font-size: 12.5px; font-weight: 700; color: rgb(255 255 255 / .75); text-decoration: underline; text-underline-offset: 3px; }
 
 .hc-presets { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -3839,7 +3839,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   .hc-editor-inline .hc-editor-head h2 { font-size: 22px; }
   /* beside the card the panel just grows with its content (the page scrolls), with roomier spacing */
   .hc-editor-inline .hc-scroll { flex: none; overflow: visible; margin: 0 -22px; padding: 0 30px 10px; }
-  .hc-editor-inline .hc-tabs { width: min(100%, 360px); height: 42px; margin-bottom: 30px; }
+  .hc-editor-inline .hc-tabs { width: min(100%, 420px); height: 42px; margin-bottom: 30px; }
   .hc-editor-inline .hc-tabs button { font-size: 14.5px; }
   .hc-editor-inline .hc-sec { gap: 18px; padding: 28px 0; }
   .hc-editor-inline .hc-pane .hc-sec:first-child { padding-top: 4px; }
@@ -4154,3 +4154,87 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .hc-sign-tools { display: flex; justify-content: center; gap: 18px; }
 .hc-sign-tools button { padding: 4px 0; font-size: 13px; font-weight: 700; color: rgb(255 255 255 / .75); text-decoration: underline; text-underline-offset: 3px; }
 .hc-sign-tools button:disabled { opacity: .35; text-decoration: none; }
+
+/* 存到球員卡收藏, under 編輯卡片 / 儲存卡片 */
+.hc-keep-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 18px; }
+.hc-keep {
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 18px; border-radius: 999px;
+  background: #fff; color: #161616; box-shadow: inset 0 0 0 1.5px #161616;
+  font-size: 13.5px; font-weight: 900; letter-spacing: .08em;
+}
+.hc-keep:active:not(:disabled) { transform: scale(.97); }
+.hc-keep:disabled { opacity: .55; }
+.hc-keep-link { font-size: 13px; font-weight: 700; color: rgb(0 0 0 / .6); text-decoration: underline; text-underline-offset: 3px; }
+
+/* 球員卡收藏 (/me/cards) */
+.cs-view { align-items: center; }
+.cs-view h2 { align-self: stretch; }
+.cs-flip { width: min(100%, 300px); margin: 4px auto 0; }
+@media (max-height: 760px) { .cs-flip { width: min(100%, 240px); } }
+.cs-hint { margin: 0; text-align: center; font-size: 12px; color: var(--muted); }
+.cs-view .btn-pair { align-self: stretch; }
+
+/* 存到球員卡收藏 sheet; also 公開 in the collection's viewer */
+.hc-keep-pics { display: flex; justify-content: center; gap: 12px; min-height: 160px; align-items: center; }
+.hc-keep-pics img { width: min(36vw, 140px); aspect-ratio: 5 / 7; border-radius: 3px; box-shadow: 0 6px 14px rgb(0 0 0 / .45); }
+.hc-keep-wait { font-size: 13px; color: var(--muted); }
+.hc-keep-text { margin: 0; font-size: 13px; line-height: 1.7; color: rgb(255 255 255 / .75); }
+.hc-keep-text b { color: #fff; }
+.hc-keep-public { display: flex; align-items: center; justify-content: space-between; gap: 14px; align-self: stretch; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.hc-keep-public > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hc-keep-public b { font-size: 14px; }
+.hc-keep-public small { font-size: 11.5px; color: var(--muted); }
+.cs-tag { display: inline-block; margin-left: 8px; padding: 0 7px; border-radius: 999px; background: rgb(255 255 255 / .14); color: #fff; font: 700 10.5px/1.7 var(--font-sans, inherit); font-style: normal; }
+.cs-tag.down { background: rgb(255 143 134 / .2); color: #ff8f86; }
+.cs-down { margin: 0; align-self: stretch; padding: 10px 14px; border-radius: 12px; background: rgb(255 143 134 / .12); color: #ff8f86; font-size: 12.5px; line-height: 1.6; }
+.cs-report-backdrop { z-index: 60; }
+.cs-reason { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 1.5px solid transparent; }
+.cs-reason.on { border-color: #fff; }
+.cs-report-note { text-align: left; }
+
+/* another player's cards on their HOOPER 檔案 */
+.up-cards { display: flex; flex-direction: column; gap: 14px; padding-bottom: 26px; }
+.up-cards .set-label { margin-bottom: -2px; }
+.up-cards-row { display: grid; grid-auto-flow: column; grid-auto-columns: min(38vw, 150px); gap: 14px; overflow-x: auto; padding: 4px 2px 12px; scrollbar-width: none; }
+.up-cards-row::-webkit-scrollbar { display: none; }
+.up-cards .cs-card img { margin-bottom: 0; }
+
+/* 管理後台: 球員卡檢舉 */
+.admin-report.done { opacity: .6; }
+.admin-report-pic { flex: none; width: 46px; }
+.admin-report-pic img { display: block; width: 100%; aspect-ratio: 5 / 7; border-radius: 3px; }
+.admin-report .admin-user-main a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.admin-report-acts { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.admin-report-acts button { padding: 5px 12px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 12.5px; font-weight: 700; }
+.admin-report-acts button.danger { background: rgb(255 143 134 / .18); color: #ff8f86; }
+/* 球員卡收藏's count, right of the title: 12/30 */
+.cs-count { grid-column: 3; justify-self: end; padding-right: 4px; font: 700 15px var(--font-num); letter-spacing: .02em; color: rgb(255 255 255 / .8); white-space: nowrap; }
+.cs-count.full { color: var(--accent); }
+
+/* 球員卡收藏 (/me/cards): the cards, then 製作新球員卡; each name under its card, one word a line */
+.cs-body { display: flex; flex-direction: column; gap: 28px; padding-top: 30px; max-width: 1240px; margin: 0 auto; }
+.cs-note { margin: 0; font-size: 14px; font-weight: 500; line-height: 1.7; color: rgb(255 255 255 / .9); }
+.cs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 18px; align-items: start; }
+@media (min-width: 640px) { .cs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1024px) {
+  .cs-body { gap: 44px; padding-top: 56px; }
+  .cs-note { font-size: 16px; }
+  .cs-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 40px 34px; }
+}
+.cs-card { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; color: #fff; text-decoration: none; }
+.cs-card > img, .cs-new-pic { display: block; width: 100%; aspect-ratio: 5 / 7; box-shadow: 0 10px 22px rgb(0 0 0 / .45); background: var(--surface); }
+.cs-card:active > img, .cs-card:active .cs-new-pic { transform: scale(.98); }
+.cs-name { display: flex; flex-direction: column; align-items: center; min-width: 0; max-width: 100%; text-align: center; }
+.cs-line {
+  display: flex; align-items: center; gap: 8px; max-width: 100%;
+  font: 400 15px/1.75 var(--font-display); letter-spacing: .14em; text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.cs-name .cs-tag { margin: 6px 0 0; }
+@media (min-width: 1024px) { .cs-line { font-size: 17px; } }
+/* 製作新球員卡: a dark blank card with a player spinning the ball, + in its corner */
+.cs-new-pic { position: relative; display: grid; place-items: center; background: #1d1d1d; }
+.cs-new-pic img { width: 38%; height: auto; margin-top: 6%; opacity: .5; }
+.cs-new-pic svg { position: absolute; top: 7%; right: 8%; color: rgb(255 255 255 / .6); }
+.cs-new-label { font-size: 14px; font-weight: 700; letter-spacing: .08em; color: rgb(255 255 255 / .55); }
+@media (min-width: 1024px) { .cs-new-label { font-size: 16px; } }
