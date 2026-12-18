@@ -201,8 +201,16 @@ body { background: var(--bg); }
 /* pages without the tab bar slide it down out of sight rather than removing it: on iPhone, glass
    that is re-shown is first drawn as a blurred square before its rounded corners apply */
 .app-nav { transition: translate .32s cubic-bezier(.2, .8, .2, 1); }
-@media (max-width: 767px) { .app-nav.phone-hidden { translate: 0 calc(100% + 60px); pointer-events: none; } }
-@media (prefers-reduced-motion: reduce) { .app-nav { transition: none; } }
+@media (max-width: 767px) {
+  /* iOS Safari can leave the moved bar's glass layer painted where it was (an empty red pill), so
+     once it has slid away it is also made invisible; it turns visible again the moment it starts
+     sliding back, while still off-screen, so the blurred-square redraw is never seen */
+  .app-nav.phone-hidden {
+    translate: 0 calc(100% + 60px); pointer-events: none;
+    visibility: hidden; transition: translate .32s cubic-bezier(.2, .8, .2, 1), visibility 0s .32s;
+  }
+}
+@media (prefers-reduced-motion: reduce) { .app-nav, .app-nav.phone-hidden { transition: none; } }
 
 /* tablet: glass icon rail */
 @media (min-width: 768px) {
