@@ -3,10 +3,10 @@ import type { ReactNode } from 'react'
 import { rememberReturn, peekReturn, clearReturn } from './lib/returnTo'
 import { HashRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { StoreProvider, useStore } from './lib/store'
-import { captureHandoffReturn, resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
+import { resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
 import { AppNav, UIProvider } from './components/ui'
 import { MessageBanner } from './components/MessageBanner'
-import { HandoffPage, Login, Splash, Welcome } from './pages/Auth'
+import { Login, Splash, Welcome } from './pages/Auth'
 import { Home } from './pages/Home'
 import { About } from './pages/About'
 import { Explore } from './pages/Explore'
@@ -77,8 +77,7 @@ function Shell() {
 /** Finishes a LINE login when LINE redirects back here (or when opened inside the LINE app). */
 function useLineResume(): boolean {
   const { refresh } = useStore()
-  // Safari opened by LINE for the home-screen app: pass LINE's answer back instead (HandoffPage).
-  const [pending, setPending] = useState(() => !captureHandoffReturn() && shouldResumeLine())
+  const [pending, setPending] = useState(shouldResumeLine)
   useEffect(() => {
     if (!pending) return
     resumeLine()
@@ -127,7 +126,6 @@ function AppRoutes() {
   return (
     <Routes location={location}>
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
-      <Route path="/handoff" element={<HandoffPage />} />
       <Route element={<RequireAuth />}>
         <Route path="/welcome" element={<Welcome />} />
         {/* full screen camera: no nav */}

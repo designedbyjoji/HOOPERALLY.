@@ -163,142 +163,17 @@ function loadLiff(): Promise<Liff> {
  * for user-initiated navigation, not for a redirect made after async work.
  */
 export function prepareLine(): void {
-  if (!lineConfigured) return
-  loadLiff().catch(() => {})
-  if (isIosHomeScreenApp()) openHandoff().then((id) => { handoffReady = id }, () => {})
+  if (lineConfigured) loadLiff().catch(() => {})
 }
 
-/* ---- LINE from the iPhone home-screen app ----
- * After the LINE app approves, iOS opens the return URL in Safari, not in the home-screen app,
- * and the two don't share cookies. So the app opens a handoff (api/auth/handoff.ts) whose id rides
- * in the return URL; Safari, once signed in, confirms it; the app then claims a session of its own.
+/**
+ * Running as an app added to the iPhone / iPad home screen. LINE login is hidden there: after the
+ * LINE app approves, iOS always reopens the page in Safari, never in the home-screen app, so the
+ * app itself would stay signed out. Bring it back once there is a native app.
  */
-
-const HANDOFF_KEY = 'hooperally.lineHandoff'
-const HANDOFF_DONE_KEY = 'hooperally.handoffToComplete'
-const HANDOFF_TTL_MS = 10 * 60_000
-
-/** Running as an app added to the iPhone / iPad home screen. */
 export function isIosHomeScreenApp(): boolean {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   return ios && ((navigator as { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone)').matches)
-}
-
-let openedHandoff: Promise<string> | null = null
-let openedAt = 0
-/** A fresh handoff id for this login screen (the server keeps its secret in this app's cookie). */
-function openHandoff(): Promise<string> {
-  // the server drops handoffs after 10 minutes: open a new one well before that
-  if (openedHandoff && Date.now() - openedAt > HANDOFF_TTL_MS - 2 * 60_000) forgetHandoff()
-  openedAt ||= Date.now()
-  openedHandoff ??= fetch('/api/auth/handoff', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    credentials: 'same-origin',
-    body: JSON.stringify({ op: 'start' }),
-  }).then(async (r) => {
-    const d = (await r.json().catch(() => ({}))) as { id?: string }
-    if (!r.ok || !d.id) throw new Error('LINE 登入準備失敗，請稍後再試')
-    return d.id
-  })
-  openedHandoff.catch(forgetHandoff)
-  return openedHandoff
-}
-let handoffReady: string | null = null
-/** The next LINE login opens a new handoff (this one is used up, expired or cancelled). */
-function forgetHandoff(): void {
-  openedHandoff = null
-  handoffReady = null
-  openedAt = 0
-}
-
-/** The handoff this app is waiting on, if any (survives the app being closed while in LINE). */
-export function pendingHandoff(): string | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(HANDOFF_KEY) || 'null') as { id: string; at: number } | null
-    if (v && Date.now() - v.at < HANDOFF_TTL_MS) return v.id
-  } catch {
-    /* ignore */
-  }
-  localStorage.removeItem(HANDOFF_KEY)
-  return null
-}
-export function cancelHandoff(): void {
-  localStorage.removeItem(HANDOFF_KEY)
-  forgetHandoff()
-}
-
-/**
- * Ask the server whether Safari has passed LINE's answer back. When it has, this reloads the app
- * with LINE's return query, so LIFF (which holds the PKCE verifier here) finishes the login.
- */
-export async function claimHandoff(id: string): Promise<'done' | 'pending'> {
-  let r: Response
-  try {
-    r = await fetch('/api/auth/handoff', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      credentials: 'same-origin',
-      body: JSON.stringify({ op: 'claim', id }),
-    })
-  } catch {
-    // No answer (offline, or cut off while iOS switches to the LINE app): keep waiting, ask again later.
-    return 'pending'
-  }
-  if (r.status >= 500 || r.status === 429) return 'pending' // a passing server hiccup
-  const d = (await r.json().catch(() => ({}))) as { ok?: boolean; pending?: boolean; payload?: string; error?: string }
-  if (r.ok && d.ok && d.payload) {
-    cancelHandoff()
-    location.replace(location.origin + location.pathname + d.payload)
-    return 'done'
-  }
-  if (r.ok && d.pending) return 'pending'
-  if (r.status === 410 || r.status === 400) cancelHandoff()
-  throw new Error(d.error || 'LINE 登入失敗，請稍後再試')
-}
-
-/**
- * Safari, opened by LINE for a login that started in the home-screen app (?handoff=… in the URL).
- * Don't sign in here: keep LINE's return query for the app and clean the address bar. True if so.
- * Call before anything else reads the URL (it decides whether to show HandoffPage).
- */
-export function captureHandoffReturn(): boolean {
-  const q = new URLSearchParams(location.search)
-  const id = q.get('handoff')
-  if (!id || isIosHomeScreenApp()) return false
-  q.delete('handoff')
-  sessionStorage.setItem(HANDOFF_DONE_KEY, JSON.stringify({ id, payload: '?' + q.toString() }))
-  history.replaceState(null, '', location.pathname + '#/handoff')
-  return true
-}
-
-/** In Safari: the handoff waiting for the person to confirm, if any. */
-export function handoffToComplete(): { id: string; payload: string } | null {
-  try {
-    return JSON.parse(sessionStorage.getItem(HANDOFF_DONE_KEY) || 'null')
-  } catch {
-    return null
-  }
-}
-export function dropHandoffToComplete(): void {
-  sessionStorage.removeItem(HANDOFF_DONE_KEY)
-}
-export async function completeHandoff(h: { id: string; payload: string }): Promise<void> {
-  const r = await fetch('/api/auth/handoff', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    credentials: 'same-origin',
-    body: JSON.stringify({ op: 'complete', id: h.id, payload: h.payload }),
-  })
-  const d = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string }
-  if (!r.ok || !d.ok) throw new Error(d.error || '無法完成登入，請稍後再試')
-  sessionStorage.removeItem(HANDOFF_DONE_KEY)
-}
-
-/** A 4-digit code shown in both the app and Safari, so people can see the two belong together. */
-export async function handoffCode(id: string): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id)))
-  return String(((d[0] << 16) | (d[1] << 8) | d[2]) % 10000).padStart(4, '0')
 }
 
 /** Opened inside LINE / Facebook / Instagram instead of a real browser. */
@@ -350,22 +225,14 @@ export async function resumeLine(): Promise<boolean> {
 
 /** Start LINE login. Usually navigates away to LINE and comes back (see resumeLine). */
 export async function startLineLogin(): Promise<boolean> {
-  const homeScreen = isIosHomeScreenApp()
-  const returnUrl = () => {
-    const base = location.origin + location.pathname
-    if (!homeScreen || !handoffReady) return base
-    localStorage.setItem(HANDOFF_KEY, JSON.stringify({ id: handoffReady, at: Date.now() }))
-    return `${base}?handoff=${encodeURIComponent(handoffReady)}`
-  }
   // Already loaded: redirect right now, still inside the tap (liff.login() is synchronous).
-  if (liffLoaded && !liffLoaded.isLoggedIn() && (!homeScreen || (handoffReady && Date.now() - openedAt < HANDOFF_TTL_MS - 2 * 60_000))) {
-    liffLoaded.login({ redirectUri: returnUrl() })
+  if (liffLoaded && !liffLoaded.isLoggedIn()) {
+    liffLoaded.login({ redirectUri: location.origin + location.pathname })
     return false
   }
   const liff = await loadLiff()
   if (liff.isLoggedIn()) return lineSignIn(liff)
-  if (homeScreen) handoffReady = await openHandoff()
-  liff.login({ redirectUri: returnUrl() })
+  liff.login({ redirectUri: location.origin + location.pathname })
   return false
 }
 
