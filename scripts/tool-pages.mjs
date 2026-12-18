@@ -183,8 +183,8 @@ function head({ title, description, path }) {
     <link rel="stylesheet" href="/fonts/fonts.css" />`
 }
 
-/** the page's own heading (or the tool page's path) top left, the button into the app top right;
-    no logo here, the HOOPERALLY. | DbJ marks are in the footer */
+/** a bar like the app's page headers (its colour, a hairline and a shadow under it):
+    the HOOPERALLY. / SIDELINE TOOLS mark left, the button into the app right */
 /** HOOPERALLY. over SIDELINE TOOLS: the mark of these pages, top left (links to the overview) */
 const brand = (current) =>
   `      <a class="tl-brand" href="/tools/"${current ? ' aria-current="page"' : ''}><img src="/tools/assets/sideline-tools.svg" alt="HOOPERALLY. SIDELINE TOOLS" width="257" height="57" /></a>`
@@ -270,10 +270,12 @@ function indexPage() {
   const n = TOOLS.length
   return `${head({ title, description, path: '/tools/' })}
   </head>
-  <body class="tl">${header(`${brand(true)}
-      <h1 class="tl-display">籃球場邊工具</h1>
-      <p class="tl-lead">從賽前分隊、場上計分與講戰術，到賽後的數據與影片，一支手機搞定整晚比賽。</p>`)}
+  <body class="tl">${header(brand(true))}
     <main>
+      <section class="tl-intro tl-wrap">
+        <h1 class="tl-display">籃球場邊工具</h1>
+        <p class="tl-lead">從賽前分隊、場上計分與講戰術，到賽後的數據與影片，一支手機搞定整晚比賽。</p>
+      </section>
 
       <section class="tg" data-gallery aria-roledescription="carousel" aria-label="場邊工具">
         <div class="tg-track" tabindex="0">

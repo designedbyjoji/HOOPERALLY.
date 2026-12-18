@@ -8,14 +8,15 @@
 /* the page's content runs edge to edge, inside the same side margins as the header */
 .tl-wrap { padding: 0 var(--pad); }
 
-/* ---------- header: the page's heading top left (no logo: it is in the footer), the app button top right ---------- */
+/* ---------- header: a bar like the app's page headers, the mark left and the app button right ---------- */
 .tl-top {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px 16px;
-  padding: calc(env(safe-area-inset-top, 0px) + 26px) var(--pad) 14px;
+  position: relative; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: calc(env(safe-area-inset-top, 0px) + 22px) var(--pad) 18px;
+  background: var(--bg);
+  border-bottom: 1px solid rgb(255 255 255 / .08);
+  box-shadow: 0 6px 16px rgb(0 0 0 / .35);
 }
-.tl-top > * { grid-column: 1 / -1; }
-.tl-top > :first-child { grid-column: 1; grid-row: 1; }
-.tl-top > .tl-chip { grid-column: 2; grid-row: 1; justify-self: end; }
 .tl-chip {
   display: inline-flex; align-items: center; height: 36px; padding: 0 16px;
   border-radius: 999px; background: #fff; color: var(--surface);
@@ -131,10 +132,10 @@
 /* HOOPERALLY. over SIDELINE TOOLS, top left of every /tools page */
 .tl-brand { display: block; justify-self: start; }
 .tl-brand img { display: block; width: 160px; height: auto; }
-.tl-top > .tl-display { margin-top: 22px; }
+.tl-intro { display: flex; flex-direction: column; gap: 12px; padding-top: 40px; }
 
 /* the six tools' icons across the top, to jump between their pages; the current one is ringed */
-.tl-switch { margin: 6px calc(-1 * var(--pad)) 0; }
+.tl-switch { margin: 22px calc(-1 * var(--pad)) 0; }
 .tl-switch ul {
   display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
   /* the first circle (not its wider label box) lines up with the page's left edge */
