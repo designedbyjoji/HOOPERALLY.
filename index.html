@@ -39,7 +39,7 @@
     <link rel="preload" href="/fonts/chiron/700-00.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/dela/100-00.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/fonts/fonts.css" />
-    <meta name="description" content="HOOPERALLY. 球聚 — 籃球球局媒合平台：找球局、發起球局、認識球友。" />
+    <meta name="description" content="HOOPERALLY. 球聚是籃球揪團平台：用地圖找附近的籃球球局、一鍵發起球局並自動候補，還有計分板、戰術板、分隊器等場邊工具，認識一起打球的球友。" />
     <link rel="canonical" href="https://hooperally.com/" />
     <!-- Share preview (LINE / Facebook / X). The picture is made by scripts/og-image.mjs. -->
     <meta property="og:type" content="website" />
@@ -53,10 +53,38 @@
     <meta property="og:image:alt" content="HOOPERALLY. 球友集結，就在球聚" />
     <meta property="og:locale" content="zh_TW" />
     <meta name="twitter:card" content="summary_large_image" />
-    <title>HOOPERALLY. 球聚</title>
+    <title>HOOPERALLY. 球聚｜籃球揪團、找球局、找球友</title>
+    <style>
+      .seo-intro { max-width: 640px; margin: 0 auto; padding: 48px 24px; color: #f6f3ee; font-family: system-ui, sans-serif; line-height: 1.7; }
+      .seo-intro h1 { font-size: 28px; margin: 0 0 12px; }
+      .seo-intro h2 { font-size: 18px; margin: 28px 0 8px; }
+      .seo-intro p, .seo-intro li { font-size: 15px; opacity: 0.85; }
+      .seo-intro a { color: inherit; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Readable without JavaScript, for search engines; React replaces it as soon as the app starts. -->
+    <div id="root">
+      <main class="seo-intro">
+        <h1>HOOPERALLY. 球聚｜籃球揪團、找球局、找球友</h1>
+        <p>HOOPERALLY. 球聚是籃球球局媒合平台。想打球卻湊不到人、群組接龍老是算錯人數？在球聚可以用地圖找附近的球局、一鍵發起自己的球局，認識一起打球的球友。</p>
+        <h2>球局地圖與強度分級</h2>
+        <p>在地圖上找附近的籃球場與球局，用 LO / M / HI 三級強度篩選。想輕鬆流汗或全場高強度對決，都能找到合拍的場次。</p>
+        <h2>一鍵開局與自動候補</h2>
+        <p>主揪建立球局後，報名人數即時更新；有人臨時取消時，系統會自動通知候補球友遞補。</p>
+        <h2>場邊實戰工具箱</h2>
+        <ul>
+          <li>計分板：高對比的現場籃球計分板</li>
+          <li>戰術板：在球場圖上排戰術、畫跑位</li>
+          <li>分隊器：一鍵隨機分好隊伍</li>
+          <li>紀錄台：即時記下每位球員的數據</li>
+          <li>賽事錄影：把計分條直接錄進比賽影片</li>
+        </ul>
+        <h2>專屬 HOOPER 檔案</h2>
+        <p>自動累積出賽場次與實戰勝率，收好你的實戰球鞋櫃與球局歌單，還能用球員卡生成器做一張正反兩面的專屬球員卡。</p>
+        <p><a href="/privacy.html">隱私權政策</a> · <a href="/terms.html">服務條款</a></p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
