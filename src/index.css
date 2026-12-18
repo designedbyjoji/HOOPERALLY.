@@ -4269,7 +4269,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 
 /* ---------- 聯繫開發者 (FEEDBACK, /me/feedback) ---------- */
 .fb-body { max-width: 640px; }
-@media (min-width: 1024px) { .fb-body { display: flex; flex-direction: column; } }
+.fb-main { display: flex; flex-direction: column; gap: 26px; }
 .fb-dev { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .fb-marks .hf-wordmark { width: 150px; }
 .fb-marks .hf-credit { width: 104px; }
@@ -4306,3 +4306,22 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .admin-fb-device { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
 .admin-fb-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; font-style: normal; font-weight: 700; background: var(--surface-2); color: var(--text); }
 .admin-fb-reply { padding: 5px 12px; border-radius: 999px; background: #fff; color: #161616; font-size: 12.5px; font-weight: 700; text-align: center; text-decoration: none; }
+
+/* computer: the developer on the left, the form on the right, larger type */
+@media (min-width: 1024px) {
+  .fb-body { max-width: 1180px; grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr); column-gap: 64px; row-gap: 40px; padding-top: 56px; }
+  .fb-dev { position: sticky; top: 120px; gap: 26px; }
+  .fb-marks { gap: 20px; }
+  .fb-marks .hf-wordmark { width: 230px; }
+  .fb-marks .hf-divider { width: 2.5px; min-height: 44px; }
+  .fb-marks .hf-credit { width: 160px; }
+  .fb-intro { font-size: 18px; line-height: 1.9; }
+  .fb-ig { padding: 10px 20px; font-size: 16px; }
+  .fb-main { gap: 30px; }
+  .fb-card { gap: 34px; padding: 34px 32px; }
+  .fb-kinds .set-choice { height: 64px; font-size: 18px; }
+  .fb-area { min-height: 260px; font-size: 17.5px; }
+  .fb-sent b { font-size: 19px; }
+  .fb-sent span { font-size: 15.5px; }
+  .fb-copy { grid-column: 1 / -1; margin-top: 24px; font-size: 13px; }
+}

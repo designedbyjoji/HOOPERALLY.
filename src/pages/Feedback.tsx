@@ -94,6 +94,7 @@ export function Feedback() {
           </a>
         </section>
 
+        <div className="fb-main">
         {sent && (
           <section className="set-card fb-sent" role="status">
             <b>收到了，謝謝你！</b>
@@ -138,6 +139,7 @@ export function Feedback() {
             也可以寄信到 <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('HOOPERALLY. 意見回饋')}`}>{CONTACT_EMAIL}</a>
           </p>
         )}
+        </div>
 
         <p className="fb-copy">© 2026 Designed by Joji Co., Ltd. All Rights Reserved.</p>
       </form>
