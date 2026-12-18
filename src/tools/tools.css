@@ -5,17 +5,20 @@
 @media (min-width: 900px) { .tl { --pad: 48px; --peek: 64px; } }
 .tl h3, .tl ol, .tl ul { margin: 0; }
 .tl ol, .tl ul { list-style: none; padding: 0; }
-.tl-wrap { max-width: 1180px; margin: 0 auto; padding: 0 var(--pad); }
+/* flush left with the header's HOOPERALLY.; only the gallery is centred */
+.tl-wrap { max-width: calc(1180px + 2 * var(--pad)); padding: 0 var(--pad); }
 
 /* ---------- header: the two-line HOOPER. / RALLY. of every app page ---------- */
 .tl-top {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
   /* a page of its own: no nav rail to leave room for, so the mark and the button sit at the edges */
-  padding: calc(env(safe-area-inset-top, 0px) + 30px) var(--pad) 14px;
+  padding: calc(env(safe-area-inset-top, 0px) + 26px) var(--pad) 14px;
 }
-.tl-mark { font-size: 15px; line-height: 2.1; }
+/* one line: the HOOPERALLY. wordmark, not the app's two-line HOOPER. / RALLY. */
+.tl-mark { display: block; }
+.tl-mark img { display: block; width: 150px; height: auto; }
 .tl-chip {
-  display: inline-flex; align-items: center; height: 36px; margin-top: 6px; padding: 0 16px;
+  display: inline-flex; align-items: center; height: 36px; padding: 0 16px;
   border-radius: 999px; background: #fff; color: var(--surface);
   font-size: 13px; font-weight: 700; letter-spacing: .08em; white-space: nowrap;
   box-shadow: 0 10px 24px rgb(0 0 0 / .35); transition: transform .12s;
@@ -54,7 +57,7 @@
   content: ''; position: absolute; inset: -8%; z-index: 0; pointer-events: none;
   background: radial-gradient(closest-side, rgb(160 40 40 / .45), rgb(100 25 25 / 0));
 }
-.tl-demo { position: relative; z-index: 1; display: grid; place-items: center; width: min(100%, 560px); }
+.tl-demo { position: relative; z-index: 1; display: grid; place-items: center; width: min(100%, 460px); }
 .tl-demo > * { width: 100%; }
 .tl-demo .bento-art { border-radius: 22px; box-shadow: 0 24px 48px rgb(0 0 0 / .5); }
 .tl-demo .bento-art:hover { transform: none; }
@@ -62,7 +65,7 @@
 .tl-demo .msb-team { font-size: 22px; }
 .tl-demo .art-cb, .tl-demo .art-ts, .tl-demo .art-st { padding: 22px; }
 .tl-demo-player-card { width: min(100%, 230px); }
-@media (min-width: 900px) { .tl-demo-player-card { width: min(100%, 300px); } }
+@media (min-width: 900px) { .tl-demo-player-card { width: min(100%, 240px); } }
 .tl-demo .art-cm { gap: 18px; }
 .tl-demo .mcm-card { max-width: 300px; }
 .tl-fallback { width: 120px !important; }
@@ -73,7 +76,7 @@
 
 .tg { margin-top: 38px; container-type: inline-size; }
 .tg-track {
-  --slide: min(1180px, 100cqw - 2 * var(--peek));
+  --slide: min(1000px, 100cqw - 2 * var(--peek));
   display: flex; gap: 18px;
   overflow-x: auto; overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory; scrollbar-width: none;
@@ -171,14 +174,14 @@
 
 /* ---------- wide screens: copy left, preview right ---------- */
 @media (min-width: 900px) {
-  .tl-mark { font-size: 17px; }
+  .tl-mark img { width: 190px; }
   .tl-lockup .wordmark { font-size: 22px; }
   .tg-slide, .tl-hero {
     grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); grid-template-rows: none;
-    align-items: center; gap: 48px; padding: 56px 56px 56px 64px; border-radius: 36px;
+    align-items: center; gap: 40px; padding: 44px 44px 44px 52px; border-radius: 32px;
   }
-  .tg-slide { height: clamp(560px, 72vh, 680px); }
-  .tl-hero { min-height: 560px; }
+  .tg-slide { height: clamp(440px, 58vh, 520px); }
+  .tl-hero { min-height: 440px; }
   .tl-features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .tl-foot-wordmark { width: 150px; }
   .tl-foot-credit { width: 110px; }
