@@ -208,11 +208,6 @@ const CHEVRON = '<svg width="8" height="13" viewBox="0 0 8 13" aria-hidden="true
 /** the tagline, broken after its comma */
 const tagline = (t) => esc(t.tagline).replace('，', '，<br />')
 
-const access = (t) =>
-  t.open
-    ? '<span class="tl-tag tl-tag-open">免登入</span><span class="tl-tag">免安裝</span>'
-    : '<span class="tl-tag">Google／LINE 登入</span><span class="tl-tag">免安裝</span>'
-
 const lockup = (slug, tag = 'p') =>
   `<${tag} class="tl-lockup"><span class="wordmark">${esc(LOOK[slug].en)}</span><span class="tl-lockup-sub">${esc(LOOK[slug].sub)}</span></${tag}>`
 
@@ -241,11 +236,9 @@ function toolPage(t) {
       <section class="tl-hero">
         <div class="tl-hero-copy">
           ${lockup(t.slug)}
-          <h1 class="tl-hero-h1"><span class="tl-hero-name">${esc(t.name)}</span><span class="tl-display">${tagline(t)}</span></h1>
+          <h1 class="tl-display">${tagline(t)}</h1>
           <p class="tl-lead">${esc(t.lead)}</p>
-          <div class="tl-tags">${access(t)}</div>
           <a class="tl-cta" href="/#${t.route}">開啟${esc(l.sub)}${ARROW}</a>
-          <p class="tl-note">${t.open ? '手機、平板、電腦的瀏覽器都能開，資料只存在你的裝置上。' : '用 Google 或 LINE 帳號登入 HOOPERALLY. 球聚就能使用，手機、平板、電腦的瀏覽器都能開。'}</p>
         </div>
         ${stage(t.slug)}
       </section>
@@ -275,9 +268,9 @@ function indexPage() {
   <body class="tl">${header}
     <main>
       <section class="tl-intro tl-wrap">
-        <p class="tl-lockup tl-lockup-start"><span class="wordmark">SIDELINE TOOLS</span><span class="tl-lockup-sub">場邊工具</span></p>
-        <h1 class="tl-display tl-display-xl">籃球場邊工具</h1>
-        <p class="tl-lead">從賽前分隊、場上計分與講戰術，到賽後的數據與影片，一支手機搞定整晚比賽。計分版、戰術版、分隊器免登入就能用。</p>
+        <p class="tl-eyebrow wordmark">SIDELINE TOOLS</p>
+        <h1 class="tl-display">籃球場邊工具</h1>
+        <p class="tl-lead">從賽前分隊、場上計分與講戰術，到賽後的數據與影片，一支手機搞定整晚比賽。</p>
       </section>
 
       <section class="tg" data-gallery aria-roledescription="carousel" aria-label="場邊工具">
@@ -287,8 +280,7 @@ ${TOOLS.map((t, i) => `          <article class="tg-slide${i ? '' : ' is-active'
               ${lockup(t.slug)}
               <h2 class="tg-title">${tagline(t)}</h2>
               <p class="tg-text">${esc(t.lead)}</p>
-              <div class="tl-tags">${access(t)}</div>
-              <div class="tg-links">
+                  <div class="tg-links">
                 <a class="tl-cta tl-cta-sm" href="/#${t.route}">開啟${esc(LOOK[t.slug].sub)}${ARROW}</a>
                 <a class="tl-more" href="/tools/${t.slug}/">了解${esc(t.name)}${CHEVRON}</a>
               </div>
