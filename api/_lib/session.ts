@@ -67,8 +67,9 @@ function getCookie(request: Request, name: string): string | null {
 }
 
 export function json(body: unknown, init: ResponseInit = {}): Response {
-  return new Response(JSON.stringify(body), {
-    ...init,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...init.headers },
-  })
+  // a Headers object (e.g. two set-cookie lines) survives this; spreading one into {} would not
+  const headers = new Headers(init.headers)
+  if (!headers.has('content-type')) headers.set('content-type', 'application/json; charset=utf-8')
+  if (!headers.has('cache-control')) headers.set('cache-control', 'no-store')
+  return new Response(JSON.stringify(body), { ...init, headers })
 }

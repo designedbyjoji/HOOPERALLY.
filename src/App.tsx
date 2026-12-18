@@ -3,10 +3,10 @@ import type { ReactNode } from 'react'
 import { rememberReturn, peekReturn, clearReturn } from './lib/returnTo'
 import { HashRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { StoreProvider, useStore } from './lib/store'
-import { resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
+import { handoffToComplete, resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
 import { AppNav, UIProvider } from './components/ui'
 import { MessageBanner } from './components/MessageBanner'
-import { Login, Splash, Welcome } from './pages/Auth'
+import { HandoffPage, Login, Splash, Welcome } from './pages/Auth'
 import { Home } from './pages/Home'
 import { About } from './pages/About'
 import { Explore } from './pages/Explore'
@@ -84,7 +84,7 @@ function useLineResume(): boolean {
       .then(async (signedIn) => {
         if (!signedIn) return
         const u = await refresh()
-        if (u) location.hash = u.profileComplete ? '#/' : '#/welcome'
+        if (u) location.hash = handoffToComplete() ? '#/handoff' : u.profileComplete ? '#/' : '#/welcome'
       })
       .catch((e: Error) => setAuthError(e.message || 'LINE 登入失敗，請稍後再試'))
       .finally(() => setPending(false))
@@ -126,6 +126,7 @@ function AppRoutes() {
   return (
     <Routes location={location}>
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+      <Route path="/handoff" element={<HandoffPage />} />
       <Route element={<RequireAuth />}>
         <Route path="/welcome" element={<Welcome />} />
         {/* full screen camera: no nav */}

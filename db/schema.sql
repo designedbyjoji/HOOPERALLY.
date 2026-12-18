@@ -211,3 +211,13 @@ insert into courts (id, name, address, lat, lng, indoor, hue) values
   ('c-youth', '青年公園籃球場', '台北市萬華區水源路199號', 25.0228, 121.505, false, 190),
   ('c-dajia', '大佳河濱公園籃球場', '台北市中山區濱江街5號', 25.0756, 121.539, false, 140)
 on conflict (id) do nothing;
+
+-- LINE login from the iPhone home-screen app: LINE sends the user back to Safari, not to the app.
+-- The app opens a handoff, Safari attaches the signed-in user to it, the app claims it for its own session.
+-- secret_hash: SHA-256 of a secret that only the app's own cookie holds; rows live 10 minutes.
+create table if not exists login_handoffs (
+  id          text primary key,
+  secret_hash text not null,
+  user_id     text references users (id) on delete cascade,
+  created_at  timestamptz not null default now()
+);

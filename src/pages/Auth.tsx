@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
-import { externalBrowserUrl, googleConfigured, inAppBrowser, lineConfigured, prepareLine, renderGoogleButton, startLineLogin, takeAuthError } from '../lib/auth'
+import { cancelHandoff, claimHandoff, completeHandoff, externalBrowserUrl, googleConfigured, handoffCode, handoffToComplete, inAppBrowser, lineConfigured, pendingHandoff, prepareLine, renderGoogleButton, startLineLogin, takeAuthError } from '../lib/auth'
 import { useUI } from '../components/ui'
 import { peekReturn } from '../lib/returnTo'
 import { BasicInfoSection, HomeAreaSection, IdentitySection, PlayerCard, useProfileForm } from './Profile'
@@ -83,6 +83,43 @@ export function Login() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Home-screen app: LINE finishes in Safari, so wait here until Safari hands the login back.
+  const [waiting, setWaiting] = useState(pendingHandoff)
+  const [code, setCode] = useState('')
+  useEffect(() => {
+    if (!waiting) return
+    handoffCode(waiting).then(setCode, () => {})
+    let stop = false
+    const tick = async () => {
+      if (stop || document.visibilityState !== 'visible') return
+      try {
+        if ((await claimHandoff(waiting)) === 'done') {
+          stop = true
+          await done()
+        }
+      } catch (e) {
+        stop = true
+        setWaiting(null)
+        setBusy(false)
+        toast((e as Error).message)
+      }
+    }
+    tick()
+    const t = setInterval(tick, 2000)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      stop = true
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', tick)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting])
+  const stopWaiting = () => {
+    cancelHandoff()
+    setWaiting(null)
+    setBusy(false)
+  }
+
   const notConfigured = (name: string, envName: string) =>
     toast(`尚未設定 ${name} 登入：請在 .env.local 設定 ${envName}（見 README）`)
 
@@ -92,6 +129,7 @@ export function Login() {
     try {
       const signedIn = await startLineLogin() // usually redirects to LINE
       if (signedIn) await done()
+      else setWaiting(pendingHandoff())
     } catch (e) {
       toast((e as Error).message || 'LINE 登入失敗，請稍後再試')
       setBusy(false)
@@ -141,7 +179,18 @@ export function Login() {
         <div className="auth-panel-body">
           <h1 className="auth-heading">登入開始打球</h1>
 
-          <div className="auth-buttons">
+          {/* the buttons stay mounted (hidden) so Google's button is still there after 取消 */}
+          {waiting && (
+            <div className="auth-handoff" role="status">
+              <p>在 LINE 同意登入後，Safari 會打開 HOOPERALLY。在那邊按「確認」，再回到這裡就會自動登入。</p>
+              {code && <p className="auth-handoff-code">代碼 <b>{code}</b></p>}
+              <button className="btn btn-block btn-line" onClick={onLine}>
+                <LineIcon /> 重新開啟 LINE
+              </button>
+              <button className="auth-handoff-cancel" onClick={stopWaiting}>取消，改用其他方式登入</button>
+            </div>
+          )}
+          <div className="auth-buttons" hidden={!!waiting}>
             <button className="btn btn-block btn-line" onClick={onLine} disabled={busy}>
               <LineIcon /> {busy ? '前往 LINE…' : '使用 LINE 登入'}
             </button>
@@ -260,6 +309,71 @@ export function Welcome() {
             </div>
           )}
         </form>
+      </main>
+    </div>
+  )
+}
+
+/**
+ * Safari, after a LINE login that started in the iPhone home-screen app: confirm to pass the login
+ * back to the app. Confirming is deliberate: a login link made by someone else would otherwise
+ * hand them this account, so the page shows the same code as the app and waits for a tap.
+ */
+export function HandoffPage() {
+  const { me } = useStore()
+  const nav = useNavigate()
+  const { toast } = useUI()
+  const [id] = useState(handoffToComplete)
+  const [code, setCode] = useState('')
+  const [state, setState] = useState<'ask' | 'sending' | 'done'>('ask')
+  useEffect(() => {
+    if (id) handoffCode(id).then(setCode, () => {})
+  }, [id])
+
+  if (!id || !me) return <Navigate to="/" replace />
+
+  const confirm = async () => {
+    setState('sending')
+    try {
+      await completeHandoff(id)
+      setState('done')
+    } catch (e) {
+      toast((e as Error).message)
+      setState('ask')
+    }
+  }
+  const stay = () => {
+    sessionStorage.removeItem('hooperally.handoffToComplete')
+    nav(me.profileComplete ? '/' : '/welcome', { replace: true })
+  }
+
+  return (
+    <div className="auth-page">
+      <CourtPattern />
+      <main className="auth-panel">
+        <div className="auth-panel-body">
+          {state === 'done' ? (
+            <>
+              <h1 className="auth-heading">完成了！</h1>
+              <p className="auth-handoff-text">請回到主畫面的 HOOPERALLY App，會自動登入。這個 Safari 頁面可以關掉了。</p>
+            </>
+          ) : (
+            <>
+              <h1 className="auth-heading">回到 App 完成登入</h1>
+              <p className="auth-handoff-text">
+                {me.displayName}，你剛剛是從主畫面的 HOOPERALLY App 按下 LINE 登入的嗎？確認 App 上顯示的代碼和這裡一樣，再按確認。
+              </p>
+              {code && <p className="auth-handoff-code">代碼 <b>{code}</b></p>}
+              <div className="auth-buttons">
+                <button className="btn btn-block btn-line" onClick={confirm} disabled={state === 'sending'}>
+                  {state === 'sending' ? '處理中…' : '確認，在 App 登入'}
+                </button>
+                <button className="auth-handoff-cancel" onClick={stay}>不是，留在瀏覽器使用</button>
+              </div>
+            </>
+          )}
+        </div>
+        <img className="auth-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />
       </main>
     </div>
   )
