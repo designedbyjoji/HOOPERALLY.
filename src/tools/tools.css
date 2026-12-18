@@ -128,8 +128,26 @@
 .tg-dot:focus-visible, .tg-play:focus-visible, .tg-track:focus-visible .tg-slide.is-active { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* ---------- a tool's page ---------- */
-.tl-crumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
-.tl-crumbs a:hover { color: #fff; }
+/* a tool's page: the HOOPERALLY. wordmark top left (back to the overview) */
+.tl-logo { display: block; justify-self: start; }
+.tl-logo img { display: block; width: 130px; height: auto; }
+
+/* the six tools' icons across the top, to jump between their pages; the current one is ringed */
+.tl-switch { margin: 6px calc(-1 * var(--pad)) 0; }
+.tl-switch ul {
+  display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+  /* the first circle (not its wider label box) lines up with the page's left edge */
+  padding: 8px var(--pad) 10px calc(var(--pad) - 13px);
+}
+.tl-switch ul::-webkit-scrollbar { display: none; }
+.tl-switch-item { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 84px; flex: none; }
+.tl-switch-item .glass-circle { width: 58px; background-color: var(--surface); transition: transform .12s, box-shadow .2s; }
+.tl-switch-item:hover .glass-circle { transform: translateY(-2px); }
+.tl-switch-item:active .glass-circle { transform: scale(.93); }
+.tl-switch-label { font-size: 12.5px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; color: rgb(255 255 255 / .62); transition: color .2s; }
+.tl-switch-item:hover .tl-switch-label { color: #fff; }
+.tl-switch-item[aria-current='page'] .glass-circle { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent), 0 10px 24px rgb(0 0 0 / .35); }
+.tl-switch-item[aria-current='page'] .tl-switch-label { color: #fff; }
 .tl-hero {
   margin-top: 10px;
   display: grid; gap: 34px; overflow: hidden;
@@ -152,12 +170,6 @@
 .tl-features h3 { font-size: 16.5px; font-weight: 900; letter-spacing: .04em; }
 .tl-features p { font-size: 14px; color: rgb(255 255 255 / .78); }
 
-/* the round icon buttons of Home's 打個球吧？ */
-.tl-others { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 30px 8px; }
-.tl-other { display: flex; flex-direction: column; align-items: center; gap: 14px; font-size: 13.5px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
-.tl-other .glass-circle { width: 68px; background-color: var(--surface); transition: transform .12s; }
-.tl-other:hover .glass-circle { transform: translateY(-2px); }
-.tl-other:active .glass-circle { transform: scale(.93); }
 
 /* ---------- footer: HOOPERALLY. | DbJ, as on Home ---------- */
 .tl-foot {
@@ -176,6 +188,10 @@
 
 /* ---------- wide screens: copy left, preview right ---------- */
 @media (min-width: 900px) {
+  .tl-logo img { width: 160px; }
+  .tl-switch-item { width: 92px; }
+  .tl-switch-item .glass-circle { width: 64px; }
+  .tl-switch ul { padding-left: calc(var(--pad) - 14px); }
   .tl-lockup .wordmark { font-size: 22px; }
   .tg-slide, .tl-hero {
     grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); grid-template-rows: none;
@@ -188,6 +204,6 @@
   .tl-foot-credit { width: 110px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tg-dot, .tg-copy, .tl-cta, .tl-chip, .tg-play, .tl-other .glass-circle { transition: none; }
+  .tg-dot, .tg-copy, .tl-cta, .tl-chip, .tg-play, .tl-switch-item .glass-circle, .tl-switch-label { transition: none; }
   .tg-track { scroll-behavior: auto; }
 }

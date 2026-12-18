@@ -219,7 +219,6 @@ const stage = (slug) =>
 
 function toolPage(t) {
   const l = LOOK[t.slug]
-  const others = TOOLS.filter((o) => o !== t)
   const crumbs = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -232,8 +231,13 @@ function toolPage(t) {
   return `${head({ title: `${t.title}｜HOOPERALLY. 球聚`, description: t.description, path: `/tools/${t.slug}/` })}
     <script type="application/ld+json">${JSON.stringify(crumbs)}</script>
   </head>
-  <body class="tl">${header(`      <nav class="tl-crumbs" aria-label="目前位置"><a href="/">HOOPERALLY.</a><span aria-hidden="true">/</span><a href="/tools/">場邊工具</a><span aria-hidden="true">/</span><span>${esc(l.sub)}</span></nav>`)}
+  <body class="tl">${header(`      <a class="tl-logo" href="/tools/" aria-label="HOOPERALLY. 場邊工具"><img src="/tools/assets/hooperally.svg" alt="HOOPERALLY." width="150" height="11" /></a>`)}
     <main class="tl-wrap">
+      <nav class="tl-switch" aria-label="切換場邊工具">
+        <ul>
+${TOOLS.map((o) => `          <li><a class="tl-switch-item" href="/tools/${o.slug}/"${o === t ? ' aria-current="page"' : ''}><span class="glass-circle">${icon(o.slug)}</span><span class="tl-switch-label">${esc(LOOK[o.slug].sub)}</span></a></li>`).join('\n')}
+        </ul>
+      </nav>
       <section class="tl-hero">
         <div class="tl-hero-copy">
           ${lockup(t.slug)}
@@ -249,10 +253,6 @@ function toolPage(t) {
 ${t.features.map(([k, v], i) => `        <li><span class="tl-num">${String(i + 1).padStart(2, '0')}</span><h3>${esc(k)}</h3><p>${esc(v)}</p></li>`).join('\n')}
       </ol>
 
-      <h2 class="tl-section">其他場邊工具</h2>
-      <ul class="tl-others">
-${others.map((o) => `        <li><a class="tl-other" href="/tools/${o.slug}/"><span class="glass-circle">${icon(o.slug)}</span><span>${esc(LOOK[o.slug].sub)}</span></a></li>`).join('\n')}
-      </ul>
     </main>${footer}${SCRIPT}
   </body>
 </html>
