@@ -131,7 +131,7 @@
 /* a tool's page: the HOOPERALLY. wordmark top left (back to the overview) */
 /* HOOPERALLY. over SIDELINE TOOLS, top left of every /tools page */
 .tl-brand { display: block; justify-self: start; }
-.tl-brand img { display: block; width: 160px; height: auto; }
+.tl-brand img { display: block; width: auto; height: 15px; max-width: 54vw; }
 .tl-intro { display: flex; flex-direction: column; gap: 12px; padding-top: 40px; }
 
 /* the six tools' icons across the top, to jump between their pages; the current one is ringed */
@@ -199,7 +199,7 @@
 
 /* ---------- wide screens: copy left, preview right ---------- */
 @media (min-width: 900px) {
-  .tl-brand img { width: 210px; }
+  .tl-brand img { height: 22px; max-width: none; }
   .tl-switch-item { width: 92px; }
   .tl-switch-item .glass-circle { width: 64px; }
   .tl-hero .tl-demo { width: min(100%, 540px); }
