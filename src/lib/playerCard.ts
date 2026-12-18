@@ -33,12 +33,13 @@ export interface CardStats {
   pts: string
 }
 
-/** the front's design: 經典 (the original card) or 簽名卡 (a prism-foil autograph card) */
-export type CardTemplate = 'classic' | 'auto'
+/** the front's design: 經典 (the original card), 簽名卡 (a prism-foil autograph card) or 球衣碎片卡 (a jersey-swatch card) */
+export type CardTemplate = 'classic' | 'auto' | 'patch'
 
 export const TEMPLATES: { id: CardTemplate; name: string }[] = [
   { id: 'classic', name: '經典' },
   { id: 'auto', name: '簽名卡' },
+  { id: 'patch', name: '球衣碎片卡' },
 ]
 
 export interface CardData {
@@ -57,6 +58,10 @@ export interface CardData {
   logo: string | null
   /** 簽名卡's signature: black strokes on transparent (tinted when drawn); null = the sample's, '' = none */
   signature: string | null
+  /** 球衣碎片卡's swatch: a close-up of the jersey's fabric; null = woven in the team colours */
+  patch: string | null
+  /** 球衣碎片卡's serial number, e.g. 23 / 99; an empty `no` = none */
+  serial: { no: string; of: string }
   /**
    * each uploaded picture's original (downsized) and where it was placed in the crop window,
    * so 調整 can move it again later instead of re-cropping the already-cropped picture
@@ -66,7 +71,7 @@ export interface CardData {
   consent: boolean
 }
 
-export type PhotoSlot = 'photo' | 'portrait' | 'logo'
+export type PhotoSlot = 'photo' | 'portrait' | 'logo' | 'patch'
 
 export const STAT_COLUMNS: { key: keyof CardStats; label: string; hint: string }[] = [
   { key: 'season', label: 'SEASON', hint: '球季' },
@@ -108,6 +113,8 @@ export const SAMPLE: CardData = {
   portrait: null,
   logo: null,
   signature: null,
+  patch: null,
+  serial: { no: '23', of: '99' },
   consent: false,
 }
 
@@ -116,6 +123,9 @@ export const PHOTO_SLOT = { x: 30, y: 15, w: 440, h: 648 }
 export const PORTRAIT_SLOT = { x: 43, y: 39, w: 92, h: 130 }
 export const PHOTO_ASPECT = PHOTO_SLOT.w / PHOTO_SLOT.h
 export const PORTRAIT_ASPECT = PORTRAIT_SLOT.w / PORTRAIT_SLOT.h
+/** 球衣碎片卡's swatch window */
+export const PATCH_SLOT = { x: 292, y: 400, w: 144, h: 168 }
+export const PATCH_ASPECT = PATCH_SLOT.w / PATCH_SLOT.h
 
 /* ---------- storage (IndexedDB: photos are too big for localStorage) ---------- */
 
@@ -149,7 +159,7 @@ export async function loadCard(): Promise<CardData> {
       req.onsuccess = () => resolve(req.result as Partial<CardData> | undefined)
       req.onerror = () => reject(req.error)
     })
-    if (saved) return { ...SAMPLE, ...saved, stats: { ...SAMPLE.stats, ...saved.stats } }
+    if (saved) return { ...SAMPLE, ...saved, stats: { ...SAMPLE.stats, ...saved.stats }, serial: { ...SAMPLE.serial, ...saved.serial } }
   } catch {
     /* private mode or blocked storage: start from the sample */
   }
@@ -233,6 +243,7 @@ export interface CardAssets {
   /** the photo has see-through parts (a cut-out): on 簽名卡 the player may rise out of the frame */
   photoCutout: boolean
   signature: HTMLImageElement | null
+  patch: HTMLImageElement | null
   wordmark: HTMLImageElement | null
   credit: HTMLImageElement | null
 }
@@ -305,16 +316,17 @@ export async function loadAssets(card: CardData): Promise<CardAssets> {
   const portrait = pick(card.portrait, SAMPLE_PICS.portrait)
   const logo = pick(card.logo, SAMPLE_PICS.logo)
   const signature = pick(card.signature, SAMPLE_SIGNATURE_URL)
-  const [p, pt, l, sig, wordmark, credit] = await Promise.all([
+  const [p, pt, l, sig, patch, wordmark, credit] = await Promise.all([
     photo ? cached(photo) : null,
     portrait ? cached(portrait) : null,
     logo ? cached(logo) : null,
     signature ? cached(signature) : null,
+    card.patch ? cached(card.patch) : null,
     cached(svgUrl(wordmarkSvg, '#161616')),
     cached(svgUrl(dbjSvg, '#161616')),
   ])
   return {
-    photo: p, portrait: pt, logo: l, signature: sig, wordmark, credit,
+    photo: p, portrait: pt, logo: l, signature: sig, patch, wordmark, credit,
     samplePhoto: card.photo === null,
     photoCutout: !!p && seeThrough(p),
   }
@@ -333,7 +345,7 @@ export function loadCardFonts(card: CardData): Promise<unknown> {
   const name = displayName(card.name)
   const text = card.bio + card.team + card.stats.team + COPYRIGHT
   return Promise.all([
-    document.fonts.load(`400 30px ${DISPLAY}`, name || 'A'),
+    document.fonts.load(`400 30px ${DISPLAY}`, (name + card.team.toUpperCase()) || 'A'),
     document.fonts.load(`500 14px ${SANS}`, text),
     document.fonts.load(`700 14px ${SANS}`, text),
     document.fonts.load(`900 30px ${SANS}`, name || 'A'),
@@ -958,6 +970,324 @@ export function drawAutoFront(ctx: Ctx, card: CardData, a: CardAssets) {
   }
 }
 
+/* ---------- 球衣碎片卡: a jersey swatch set into the card ---------- */
+
+// 球衣碎片卡 layout (card units)
+const PATCH_PHOTO = { x: 88, y: 20, w: 390, h: 574 }
+const PATCH_BAND = { x: 22, y: 20, w: 56, h: 574 }
+const PATCH_SLAB = { x: 278, y: 386, w: 190, h: 196 }
+const PATCH_PLATE = { x: 22, y: 606, w: 456, h: 74 }
+
+/**
+ * Jersey mesh: the team colour with rows of tiny staggered holes, a trim stripe of 副色 / 第三色 down one
+ * side (as on a jersey's side panel), loose fibres and a soft sheen, filling the box.
+ */
+function drawFabric(ctx: Ctx, main: string, trim: string, piping: string, x: number, y: number, w: number, h: number) {
+  const r = seeded(30)
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x, y, w, h)
+  ctx.clip()
+  ctx.fillStyle = main
+  ctx.fillRect(x, y, w, h)
+  // the trim: a slightly slanted stripe near the right edge, a fine line of 第三色 on each side
+  ctx.save()
+  ctx.translate(x + w * 0.8, y + h / 2)
+  ctx.rotate(0.12)
+  ctx.fillStyle = piping
+  ctx.fillRect(-w * 0.1 - 3, -h, w * 0.2 + 6, h * 2)
+  ctx.fillStyle = trim
+  ctx.fillRect(-w * 0.1, -h, w * 0.2, h * 2)
+  ctx.restore()
+  // the mesh: each hole a dark dot with a lit lower rim
+  const step = 4.2
+  const dark = 'rgb(0 0 0 / .42)'
+  const lit = 'rgb(255 255 255 / .16)'
+  for (let row = 0, py = y + 1; py < y + h + step; row++, py += step * 0.88) {
+    for (let px = x + (row % 2 ? step / 2 : 0); px < x + w + step; px += step) {
+      ctx.fillStyle = lit
+      ctx.beginPath()
+      ctx.ellipse(px, py + 0.55, 1.15, 0.95, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = dark
+      ctx.beginPath()
+      ctx.ellipse(px, py, 1.05, 0.85, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  // fibres
+  ctx.lineWidth = 0.5
+  ctx.lineCap = 'round'
+  for (let i = 0; i < 260; i++) {
+    const fx = x + r() * w
+    const fy = y + r() * h
+    const ang = r() * Math.PI
+    const len = 1.5 + r() * 4
+    ctx.strokeStyle = r() < 0.5 ? `rgb(255 255 255 / ${0.06 + r() * 0.1})` : `rgb(0 0 0 / ${0.08 + r() * 0.12})`
+    ctx.beginPath()
+    ctx.moveTo(fx, fy)
+    ctx.lineTo(fx + Math.cos(ang) * len, fy + Math.sin(ang) * len)
+    ctx.stroke()
+  }
+  // a fold of light across it
+  const sheen = ctx.createLinearGradient(x, y, x + w, y + h)
+  sheen.addColorStop(0, 'rgb(255 255 255 / 0)')
+  sheen.addColorStop(0.42, 'rgb(255 255 255 / .12)')
+  sheen.addColorStop(0.55, 'rgb(255 255 255 / 0)')
+  sheen.addColorStop(1, 'rgb(0 0 0 / .18)')
+  ctx.fillStyle = sheen
+  ctx.fillRect(x, y, w, h)
+  ctx.restore()
+}
+
+/** The default swatch as a small picture, for the editor's tile. */
+export function fabricPreview(colors: CardData['colors']): string {
+  const c = document.createElement('canvas')
+  const k = 2
+  c.width = PATCH_SLOT.w * k
+  c.height = PATCH_SLOT.h * k
+  const ctx = c.getContext('2d')!
+  ctx.scale(k, k)
+  drawFabric(ctx, colors[0], colors[1], colors[2], 0, 0, PATCH_SLOT.w, PATCH_SLOT.h)
+  return c.toDataURL('image/png')
+}
+
+/** Long light streaks on the team colour, like a photo taken at speed. */
+function drawStreaks(ctx: Ctx, main: string, frame: string) {
+  const r = seeded(9)
+  const g = ctx.createLinearGradient(0, 0, CARD_W, CARD_H)
+  g.addColorStop(0, mix(main, '#000', 0.2))
+  g.addColorStop(0.5, mix(main, '#000', 0.45))
+  g.addColorStop(1, mix(main, '#000', 0.15))
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, CARD_W, CARD_H)
+  ctx.save()
+  ctx.translate(CARD_W / 2, CARD_H / 2)
+  ctx.rotate(-0.38)
+  for (let i = 0; i < 46; i++) {
+    const y = (r() - 0.5) * 1000
+    const x = (r() - 0.5) * 900
+    const len = 160 + r() * 460
+    const thick = 2 + r() ** 2 * 26
+    const tone = r() < 0.35 ? mix(frame, '#fff', 0.2, 0.55) : mix(main, '#fff', 0.15 + r() * 0.4, 0.5)
+    const s = ctx.createLinearGradient(x - len / 2, 0, x + len / 2, 0)
+    s.addColorStop(0, 'rgb(0 0 0 / 0)')
+    s.addColorStop(0.5, tone)
+    s.addColorStop(1, 'rgb(0 0 0 / 0)')
+    ctx.fillStyle = s
+    ctx.beginPath()
+    ctx.ellipse(x, y, len / 2, thick / 2, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+/** Gold-ish foil text: 副色 lit toward white in the middle, a dark edge so it reads on the photo. */
+function foilText(ctx: Ctx, text: string, frame: string, x: number, y: number, size: number) {
+  const top = ctx.textBaseline === 'middle' ? y - size * 0.4 : y - size * 0.75
+  const g = ctx.createLinearGradient(0, top, 0, top + size * 0.8)
+  g.addColorStop(0, mix(frame, '#fff', 0.15))
+  g.addColorStop(0.5, mix(frame, '#fff', 0.6))
+  g.addColorStop(1, mix(frame, '#000', 0.15))
+  ctx.save()
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 3
+  ctx.strokeStyle = 'rgb(0 0 0 / .55)'
+  ctx.strokeText(text, x, y)
+  ctx.fillStyle = g
+  ctx.fillText(text, x, y)
+  ctx.restore()
+}
+
+/**
+ * 球衣碎片卡: the action photo in a 副色 frame over team-colour speed streaks, the team's name running up
+ * the left in outlined letters, a swatch of the player's jersey set into a dark window with its serial
+ * number, and the name on a plate with the logo in a round badge.
+ */
+export function drawPatchFront(ctx: Ctx, card: CardData, a: CardAssets) {
+  const [main, frame, ink] = card.colors
+  drawStreaks(ctx, main, frame)
+
+  // the photo, in a 副色 frame with a fine light line inside
+  const P = PATCH_PHOTO
+  ctx.save()
+  ctx.shadowColor = 'rgb(0 0 0 / .45)'
+  ctx.shadowBlur = 16
+  ctx.shadowOffsetY = 6
+  roundRect(ctx, P.x - 5, P.y - 5, P.w + 10, P.h + 10, 12)
+  ctx.fillStyle = frame
+  ctx.fill()
+  ctx.restore()
+  ctx.save()
+  roundRect(ctx, P.x, P.y, P.w, P.h, 8)
+  ctx.fillStyle = '#161616'
+  ctx.fill()
+  ctx.clip()
+  const glow = ctx.createRadialGradient(P.x + P.w / 2, P.y + P.h * 0.35, 10, P.x + P.w / 2, P.y + P.h * 0.35, P.h * 0.7)
+  glow.addColorStop(0, mix(main, '#fff', 0.25, 0.7))
+  glow.addColorStop(1, 'rgb(0 0 0 / 0)')
+  ctx.fillStyle = glow
+  ctx.fillRect(P.x, P.y, P.w, P.h)
+  if (a.photo && a.samplePhoto) ctx.drawImage(a.photo, 52, 26, 450, 600)
+  else if (a.photo) drawImageIn(ctx, a.photo, P.x, P.y, P.w, P.h, 'cover')
+  else drawEmptyPhoto(ctx, P.x, P.y, P.w, P.h - 200, '上傳你的打球照')
+  ctx.restore()
+  roundRect(ctx, P.x + 4, P.y + 4, P.w - 8, P.h - 8, 6)
+  ctx.lineWidth = 1
+  ctx.strokeStyle = 'rgb(255 255 255 / .45)'
+  ctx.stroke()
+
+  // the team, running up a 主色 band in outlined letters
+  const B = PATCH_BAND
+  roundRect(ctx, B.x, B.y, B.w, B.h, 10)
+  const band = ctx.createLinearGradient(B.x, 0, B.x + B.w, 0)
+  band.addColorStop(0, mix(main, '#000', 0.3))
+  band.addColorStop(0.5, main)
+  band.addColorStop(1, mix(main, '#000', 0.3))
+  ctx.fillStyle = band
+  ctx.fill()
+  ctx.lineWidth = 2.5
+  ctx.strokeStyle = frame
+  ctx.stroke()
+  const team = card.team.trim().toUpperCase()
+  if (team) {
+    ctx.save()
+    ctx.translate(B.x + B.w / 2, B.y + B.h - 92)
+    ctx.rotate(-Math.PI / 2)
+    const size = fitSize(ctx, team, (s) => `400 ${s}px ${DISPLAY}`, 40, 12, B.h - 120, 0.04)
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.lineJoin = 'round'
+    ctx.fillStyle = mix(frame, main, 0.65, 0.5)
+    ctx.fillText(team, 0, size * 0.05)
+    ctx.lineWidth = 1.6
+    ctx.strokeStyle = frame
+    ctx.strokeText(team, 0, size * 0.05)
+    spacing(ctx, 0)
+    ctx.restore()
+  }
+
+  // the swatch: a dark slab, a 副色 window with a bevel, the fabric sunk inside it
+  const S = PATCH_SLAB
+  const W = PATCH_SLOT
+  ctx.save()
+  roundRect(ctx, S.x, S.y, S.w, S.h, 8)
+  const slab = ctx.createLinearGradient(0, S.y, 0, S.y + S.h)
+  slab.addColorStop(0, 'rgb(10 10 14 / .55)')
+  slab.addColorStop(1, 'rgb(10 10 14 / .82)')
+  ctx.fillStyle = slab
+  ctx.fill()
+  ctx.lineWidth = 1
+  ctx.strokeStyle = mix(frame, '#fff', 0.3, 0.7)
+  ctx.stroke()
+  ctx.restore()
+  roundRect(ctx, W.x - 4, W.y - 4, W.w + 8, W.h + 8, 12)
+  const bevel = ctx.createLinearGradient(W.x, W.y, W.x + W.w, W.y + W.h)
+  bevel.addColorStop(0, mix(frame, '#fff', 0.5))
+  bevel.addColorStop(0.5, frame)
+  bevel.addColorStop(1, mix(frame, '#000', 0.4))
+  ctx.fillStyle = bevel
+  ctx.fill()
+  ctx.save()
+  roundRect(ctx, W.x, W.y, W.w, W.h, 9)
+  ctx.clip()
+  if (a.patch) drawImageIn(ctx, a.patch, W.x, W.y, W.w, W.h, 'cover')
+  else drawFabric(ctx, main, frame, ink, W.x, W.y, W.w, W.h)
+  // sunk in: shade along the top and left edges
+  ctx.shadowColor = 'rgb(0 0 0 / .75)'
+  ctx.shadowBlur = 10
+  ctx.shadowOffsetX = 3
+  ctx.shadowOffsetY = 3
+  ctx.lineWidth = 8
+  ctx.strokeStyle = 'rgb(0 0 0 / .5)'
+  roundRect(ctx, W.x - 4, W.y - 4, W.w + 8, W.h + 8, 12)
+  ctx.stroke()
+  ctx.restore()
+
+  // GAME-WORN JERSEY, up the slab's right side
+  ctx.save()
+  ctx.translate(S.x + S.w - 13, W.y + W.h)
+  ctx.rotate(-Math.PI / 2)
+  ctx.fillStyle = 'rgb(255 255 255 / .85)'
+  ctx.font = `700 8.5px ${SANS}`
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  spacing(ctx, 1.4)
+  ctx.fillText('GAME-WORN JERSEY', 0, 0)
+  spacing(ctx, 0)
+  ctx.restore()
+
+  // the serial number, just above the slab
+  const no = card.serial.no.trim()
+  if (no) {
+    const of = card.serial.of.trim()
+    const text = of ? `${no}/${of}` : no
+    ctx.textAlign = 'right'
+    ctx.textBaseline = 'alphabetic'
+    const size = fitSize(ctx, text, (s) => `700 ${s}px ${NUM}`, 34, 16, S.w - 10)
+    ctx.font = `700 ${size}px ${NUM}`
+    foilText(ctx, text, frame, S.x + S.w - 4, S.y - 8, size)
+  }
+
+  // the name plate: 主色 with a 副色 rule along the top, the logo in a round badge, the number on the right
+  const L = PATCH_PLATE
+  ctx.save()
+  ctx.shadowColor = 'rgb(0 0 0 / .4)'
+  ctx.shadowBlur = 10
+  ctx.shadowOffsetY = 3
+  roundRect(ctx, L.x, L.y, L.w, L.h, 8)
+  const plate = ctx.createLinearGradient(0, L.y, 0, L.y + L.h)
+  plate.addColorStop(0, mix(main, '#fff', 0.12))
+  plate.addColorStop(1, mix(main, '#000', 0.2))
+  ctx.fillStyle = plate
+  ctx.fill()
+  ctx.restore()
+  ctx.save()
+  roundRect(ctx, L.x, L.y, L.w, L.h, 8)
+  ctx.clip()
+  ctx.fillStyle = frame
+  ctx.fillRect(L.x, L.y, L.w, 4)
+  ctx.restore()
+
+  const badge = { cx: L.x + 44, cy: L.y + L.h / 2 - 8, r: 42 }
+  let textL = L.x + 22
+  if (a.logo) {
+    ctx.beginPath()
+    ctx.arc(badge.cx, badge.cy, badge.r, 0, Math.PI * 2)
+    ctx.fillStyle = frame
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(badge.cx, badge.cy, badge.r - 4, 0, Math.PI * 2)
+    ctx.fillStyle = '#fff'
+    ctx.fill()
+    ctx.save()
+    ctx.clip()
+    const k = (badge.r - 10) * Math.SQRT2
+    drawImageIn(ctx, a.logo, badge.cx - k / 2, badge.cy - k / 2, k, k, 'contain')
+    ctx.restore()
+    textL = badge.cx + badge.r + 16
+  }
+
+  const num = card.number.trim()
+  let textR = L.x + L.w - 20
+  if (num) {
+    ctx.font = `400 30px ${DISPLAY}`
+    ctx.textAlign = 'right'
+    ctx.textBaseline = 'middle'
+    foilText(ctx, '#' + num, frame, textR, L.y + L.h / 2 + 3, 30)
+    textR -= ctx.measureText('#' + num).width + 16
+  }
+  const name = displayName(card.name)
+  if (name) {
+    const size = fitSize(ctx, name, (s) => `400 ${s}px ${DISPLAY}`, 30, 11, textR - textL, 0.06)
+    ctx.fillStyle = ink
+    ctx.textAlign = 'left'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(name, textL, L.y + L.h / 2 + 2 + size * 0.04)
+    spacing(ctx, 0)
+  }
+}
+
 /** One side drawn at `scale` × the card's units. */
 export function renderSide(canvas: HTMLCanvasElement, side: 'front' | 'back', card: CardData, a: CardAssets, scale: number) {
   const w = Math.round(CARD_W * scale)
@@ -969,6 +1299,7 @@ export function renderSide(canvas: HTMLCanvasElement, side: 'front' | 'back', ca
   ctx.imageSmoothingQuality = 'high'
   if (side === 'back') drawBack(ctx, card, a)
   else if (card.template === 'auto') drawAutoFront(ctx, card, a)
+  else if (card.template === 'patch') drawPatchFront(ctx, card, a)
   else drawFront(ctx, card, a)
 }
 

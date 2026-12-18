@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
@@ -8,8 +8,8 @@ import type { CropView } from '../components/AvatarCropper'
 import { IconBack, IconPlayerCard, IconSend } from '../components/Icons'
 import { ShareOutMenu } from '../components/ShareGame'
 import {
-  CARD_H, CARD_W, COLOR_PRESETS, PHOTO_ASPECT, PORTRAIT_ASPECT, SAMPLE, SAMPLE_PICS, MAX_CARDS, SAMPLE_SIGNATURE_URL, STAT_COLUMNS, TEMPLATES,
-  cardFile, cardFiles, cardPictures, clearCard, renderCardStory, loadAssets, loadCard, loadCardFonts, readLogo, readPicture, renderSide, saveCard,
+  CARD_H, CARD_W, COLOR_PRESETS, PATCH_ASPECT, PHOTO_ASPECT, PORTRAIT_ASPECT, SAMPLE, SAMPLE_PICS, MAX_CARDS, SAMPLE_SIGNATURE_URL, STAT_COLUMNS, TEMPLATES,
+  cardFile, cardFiles, cardPictures, clearCard, fabricPreview, renderCardStory, loadAssets, loadCard, loadCardFonts, readLogo, readPicture, renderSide, saveCard,
 } from '../lib/playerCard'
 import type { CardAssets, CardData, CardStats } from '../lib/playerCard'
 
@@ -22,7 +22,7 @@ import type { CardAssets, CardData, CardStats } from '../lib/playerCard'
  */
 
 type Side = 'front' | 'back'
-type Slot = 'photo' | 'portrait' | 'logo'
+type Slot = 'photo' | 'portrait' | 'logo' | 'patch'
 type Tab = 'template' | 'look' | 'info' | 'stats'
 
 /**
@@ -251,7 +251,7 @@ function useAssets(card: CardData): CardAssets | null {
     return () => { live = false }
     // only the pictures matter here
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [card.photo, card.portrait, card.logo, card.signature])
+  }, [card.photo, card.portrait, card.logo, card.signature, card.patch])
   const [, setFonts] = useState(0)
   useEffect(() => {
     let live = true
@@ -333,10 +333,13 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
   const [asking, setAsking] = useState<Slot | null>(null)
   const [tab, setTab] = useState<Tab>('template')
   const [signing, setSigning] = useState(false)
-  const inputs = { photo: useRef<HTMLInputElement>(null), portrait: useRef<HTMLInputElement>(null), logo: useRef<HTMLInputElement>(null) }
+  const inputs = { photo: useRef<HTMLInputElement>(null), portrait: useRef<HTMLInputElement>(null), logo: useRef<HTMLInputElement>(null), patch: useRef<HTMLInputElement>(null) }
 
   const set = <K extends keyof CardData>(k: K, v: CardData[K]) => setCard((c) => ({ ...c, [k]: v }))
   const setStat = (k: keyof CardStats, v: string) => setCard((c) => ({ ...c, stats: { ...c.stats, [k]: v } }))
+  const setSerial = (k: 'no' | 'of', v: string) => setCard((c) => ({ ...c, serial: { ...c.serial, [k]: v.replace(/[^0-9]/g, '') } }))
+  // the woven swatch in the card's colours, for the tile while no fabric photo is picked
+  const fabric = useMemo(() => (card.template === 'patch' ? fabricPreview(card.colors) : ''), [card.template, card.colors])
   const setColor = (i: number, v: string) => setCard((c) => ({ ...c, colors: c.colors.map((x, j) => (j === i ? v : x)) as CardData['colors'] }))
 
   useEffect(() => {
@@ -347,7 +350,7 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
 
   /** The first photo asks for consent; the file picker opens from that same tap. */
   const upload = (slot: Slot) => {
-    if (!card.consent && slot !== 'logo') return setAsking(slot)
+    if (!card.consent && slot !== 'logo' && slot !== 'patch') return setAsking(slot)
     inputs[slot].current?.click()
   }
   const agree = () => {
@@ -385,7 +388,8 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
     setCard((c) => {
       const crops = { ...c.crops }
       delete crops[slot]
-      return { ...c, [slot]: '', crops }
+      // no fabric photo: back to the swatch woven in the team colours
+      return { ...c, [slot]: slot === 'patch' ? null : '', crops }
     })
 
   const reset = async () => {
@@ -468,6 +472,24 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
                 <p className="hc-hint">用手指或滑鼠簽名，也可以上傳簽名照片；簽名會用主色印在卡片上。</p>
               </section>
             )}
+            {card.template === 'patch' && (
+              <section className="hc-sec">
+                <h3>球衣碎片</h3>
+                <div className="hc-patch">
+                  <PhotoTile label="球衣碎片" hint="球衣布料特寫照" value={card.patch} sample={fabric} sampleTag="隊色" onPick={() => upload('patch')} onAdjust={() => adjust('patch')} onRemove={() => remove('patch')} />
+                  <div className="hc-serial">
+                    <span>限量編號</span>
+                    <div>
+                      <input className="set-big set-handle" value={card.serial.no} maxLength={3} inputMode="numeric" onChange={(e) => setSerial('no', e.target.value)} placeholder="23" aria-label="編號" />
+                      <b aria-hidden>/</b>
+                      <input className="set-big set-handle" value={card.serial.of} maxLength={3} inputMode="numeric" onChange={(e) => setSerial('of', e.target.value)} placeholder="99" aria-label="限量張數" />
+                    </div>
+                    <small>例如 23 / 99；編號留空就不印。</small>
+                  </div>
+                </div>
+                <p className="hc-hint">拍一張你球衣布料的特寫放進卡片的碎片窗；沒有放照片時，會用你的隊色織出一塊球衣布。</p>
+              </section>
+            )}
             <section className="hc-sec">
               <h3>照片</h3>
               <div className="hc-photos">
@@ -475,7 +497,7 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
                 <PhotoTile label="背面大頭照" hint="上半身正面照" value={card.portrait} sample={SAMPLE_PICS.portrait} onPick={() => upload('portrait')} onAdjust={() => adjust('portrait')} onRemove={() => remove('portrait')} />
                 <PhotoTile label="球隊 Logo" hint="建議上傳去背 PNG" value={card.logo} sample={SAMPLE_PICS.logo} onPick={() => upload('logo')} onAdjust={() => adjust('logo')} onRemove={() => remove('logo')} contain />
               </div>
-              {(['photo', 'portrait', 'logo'] as const).map((s) => (
+              {(['photo', 'portrait', 'logo', 'patch'] as const).map((s) => (
                 <input key={s} ref={inputs[s]} type="file" accept="image/*" hidden onChange={onFile(s)} />
               ))}
               <p className="hc-hint">你所提供的照片不會上傳到 HOOPERALLY.。請只上傳你本人或已取得當事人同意的照片。</p>
@@ -618,14 +640,17 @@ const CROP: Record<Slot, { aspect: number; size: number; fit: boolean; keepAlpha
   photo: { aspect: PHOTO_ASPECT, size: 1100, fit: true, keepAlpha: true, startFit: false, title: '調整正面球員照' },
   portrait: { aspect: PORTRAIT_ASPECT, size: 360, fit: false, keepAlpha: false, startFit: false, title: '調整背面大頭照' },
   logo: { aspect: 1, size: 600, fit: true, keepAlpha: true, startFit: true, title: '調整球隊 Logo' },
+  patch: { aspect: PATCH_ASPECT, size: 480, fit: false, keepAlpha: false, startFit: false, title: '調整球衣碎片' },
 }
 
-function PhotoTile({ label, hint, value, sample, onPick, onAdjust, onRemove, contain }: {
+function PhotoTile({ label, hint, value, sample, sampleTag = '範例', onPick, onAdjust, onRemove, contain }: {
   label: string
   hint: string
   /** null: still the sample's picture; '': none */
   value: string | null
   sample: string
+  /** the tag on the tile while it shows `sample` */
+  sampleTag?: string
   onPick: () => void
   onAdjust: () => void
   onRemove: () => void
@@ -635,14 +660,14 @@ function PhotoTile({ label, hint, value, sample, onPick, onAdjust, onRemove, con
     <div className="hc-tile">
       <button type="button" className={'hc-tile-pic' + (contain ? ' contain' : '')} onClick={onPick} aria-label={`上傳${label}`}>
         {value !== '' ? <img src={value ?? sample} alt="" /> : <span aria-hidden>＋</span>}
-        {value === null && <em className="hc-tile-tag">範例</em>}
+        {value === null && <em className="hc-tile-tag">{sampleTag}</em>}
       </button>
       <b>{label}</b>
       <small>{hint}</small>
       <span className="hc-tile-acts">
         <button type="button" onClick={onPick}>{value !== '' ? '更換' : '上傳'}</button>
         {value && <button type="button" onClick={onAdjust}>調整</button>}
-        {value !== '' && <button type="button" onClick={onRemove}>移除</button>}
+        {value !== '' && !(value === null && sampleTag !== '範例') && <button type="button" onClick={onRemove}>移除</button>}
       </span>
     </div>
   )
