@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { defineConfig, loadEnv } from 'vite'
 import type { Plugin, ViteDevServer } from 'vite'
@@ -57,11 +58,34 @@ function apiRoutes(): Plugin {
   }
 }
 
+const ROOT = fileURLToPath(new URL('.', import.meta.url))
+
+/** tools/index.html and tools/<slug>/index.html, as build inputs */
+function toolPages(): Record<string, string> {
+  const dir = resolve(ROOT, 'tools')
+  if (!existsSync(dir)) return {}
+  const pages: Record<string, string> = { tools: resolve(dir, 'index.html') }
+  for (const d of readdirSync(dir, { withFileTypes: true })) {
+    const file = resolve(dir, d.name, 'index.html')
+    if (d.isDirectory() && existsSync(file)) pages['tools-' + d.name] = file
+  }
+  return pages
+}
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   // Make .env / .env.local visible to the API handlers in dev (Vercel injects them in production).
   Object.assign(process.env, { ...loadEnv(mode, process.cwd(), ''), ...process.env })
   return {
     plugins: [react(), apiRoutes()],
+    build: {
+      rollupOptions: {
+        // the app, plus the 場邊工具 landing pages that scripts/tool-pages.mjs writes to tools/
+        input: {
+          main: resolve(ROOT, 'index.html'),
+          ...toolPages(),
+        },
+      },
+    },
   }
 })

@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import { Link } from 'react-router-dom'
 import { DEFAULT_BUG, PANEL_PAD, bugSize, clockLeft, nextPeriod, paintPanel, pause, resetShot, shotLeft, toggleClock, type Bug, type Side } from '../lib/scorebug'
 import type { CardAssets, CardData } from '../lib/playerCard'
+import { Court } from './Clipboard'
 import courtImg from '../assets/court.webp'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import dbjSvg from '../assets/DBJ.svg'
 
 /*
- * The About page's moving previews of 分隊器, 紀錄台, 賽事錄影 and 球員卡生成器: each plays a short
+ * The moving previews of the 場邊工具 (About page and the /tools pages): 計分板, 戰術板, 分隊器, 紀錄台,
+ * 賽事錄影 and 球員卡生成器: each plays a short
  * made-up session of the tool, only while it is on screen, and stands still with reduced motion.
  */
 
@@ -49,6 +51,135 @@ function shuffled<T>(list: T[]): T[] {
     ;[out[i], out[j]] = [out[j], out[i]]
   }
   return out
+}
+
+/* ---------- 計分板 ---------- */
+
+/** Points a basket is worth in the demo: mostly twos, now and then a three or a free throw. */
+const DEMO_POINTS = [2, 2, 2, 3, 1]
+const CLOCK_START = 15 * 60
+/** the demo starts a new game once a team gets here, so the scores stay two digits */
+const GAME_TO = 60
+const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+
+/** 計分板 preview: once in view the clock runs and the two teams take turns scoring. */
+export function MiniScoreboard() {
+  const ref = useRef<HTMLAnchorElement>(null)
+  const [running, setRunning] = useState(false)
+  const [left, setLeft] = useState(CLOCK_START)
+  const [score, setScore] = useState({ away: 0, home: 0 })
+  const [bump, setBump] = useState({ away: 0, home: 0 })
+
+  // run only while on screen (and not at all with reduced motion)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let start = 0
+    const io = new IntersectionObserver(([e]) => {
+      clearTimeout(start)
+      if (e.isIntersecting) start = window.setTimeout(() => setRunning(true), 700) // a beat, then "press play"
+      else setRunning(false)
+    }, { threshold: 0.4 })
+    io.observe(el)
+    return () => {
+      clearTimeout(start)
+      io.disconnect()
+    }
+  }, [])
+
+  // the clock; at 0:00 the game starts over
+  useEffect(() => {
+    if (!running) return
+    const id = window.setInterval(() => {
+      setLeft((l) => {
+        if (l > 1) return l - 1
+        setScore({ away: 0, home: 0 })
+        return CLOCK_START
+      })
+    }, 1000)
+    return () => clearInterval(id)
+  }, [running])
+
+  // baskets, alternating sides
+  useEffect(() => {
+    if (!running) return
+    let team: 'away' | 'home' = Math.random() < 0.5 ? 'away' : 'home'
+    let id = 0
+    const next = () => {
+      id = window.setTimeout(() => {
+        const t = team
+        const pts = DEMO_POINTS[Math.floor(Math.random() * DEMO_POINTS.length)]
+        setScore((s) => (s.away >= GAME_TO || s.home >= GAME_TO ? { away: 0, home: 0 } : { ...s, [t]: s[t] + pts }))
+        setBump((b) => ({ ...b, [t]: b[t] + 1 }))
+        team = t === 'away' ? 'home' : 'away'
+        next()
+      }, 1600 + Math.random() * 1600)
+    }
+    next()
+    return () => clearTimeout(id)
+  }, [running])
+
+  return (
+    <Link ref={ref} to="/scoreboard" className="bento-art art-sb" aria-label="計分板">
+      <span className="msb-team away" aria-hidden>AWAY</span>
+      <span className="msb-pill" aria-hidden>
+        {(['away', 'home'] as const).map((t) => (
+          <span key={t} className="msb-score">
+            <b key={bump[t]} className={bump[t] ? 'bump' : undefined}>{score[t]}</b>
+          </span>
+        ))}
+        <span className="msb-clock">
+          <span className="msb-time">{clock(left)}</span>
+          <svg viewBox="0 0 56 56">
+            <circle cx="28" cy="28" r="28" fill="currentColor" />
+            {running ? (
+              <>
+                <rect x="19.5" y="17.5" width="6" height="21" rx="1.5" fill="#fff" />
+                <rect x="30.5" y="17.5" width="6" height="21" rx="1.5" fill="#fff" />
+              </>
+            ) : (
+              <path d="M22 17.5v21l17-10.5z" fill="#fff" />
+            )}
+          </svg>
+        </span>
+      </span>
+      <span className="msb-team home" aria-hidden>HOME</span>
+    </Link>
+  )
+}
+
+/* ---------- 戰術板 ---------- */
+
+/* the five T1 pieces on the 戰術板 preview, as % of the court */
+const PIECES = [
+  { n: 1, x: 25, y: 15 },
+  { n: 2, x: 9, y: 34 },
+  { n: 5, x: 21, y: 50 },
+  { n: 4, x: 12, y: 73 },
+  { n: 3, x: 22, y: 89 },
+]
+
+/** 戰術板 preview: the court of /clipboard, the T1 pieces dropping into place once it is in view. */
+export function MiniClipboard() {
+  const ref = useRef<HTMLAnchorElement>(null)
+  const on = useOnScreen(ref)
+  return (
+    <Link ref={ref} to="/clipboard" className={'bento-art art-cb' + (on ? ' live' : '')} aria-label="戰術板">
+      <span className="mcb-court" aria-hidden>
+        <Court wide />
+        <span className="mcb-logo">
+          HOOPER.
+          <br />
+          RALLY.
+        </span>
+        {PIECES.map((p, i) => (
+          <span key={p.n} className="mcb-piece" style={{ left: `${p.x}%`, top: `${p.y}%`, '--i': i } as CSSProperties}>
+            {p.n}
+          </span>
+        ))}
+      </span>
+    </Link>
+  )
 }
 
 /* ---------- 分隊器 ---------- */

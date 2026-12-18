@@ -1,10 +1,12 @@
 /**
- * Writes the search-engine landing pages for the 場邊工具 to public/tools/<slug>/index.html,
- * plus the overview at public/tools/index.html and public/sitemap.xml.
+ * Writes the search-engine landing pages for the 場邊工具 to tools/<slug>/index.html, plus the overview
+ * at tools/index.html (both built by Vite as extra pages, see vite.config.ts) and public/sitemap.xml.
  * The app itself uses hash URLs that Google can't see, so each tool gets a plain page here that
  * explains it and links into the app (/#/<route>).
- * The pages wear the app's own look: the HOOPER./RALLY. wordmark, the tools' icons in glass circles
- * (rendered from src/components/Icons.tsx through Vite), the HOOPERALLY. | DbJ footer and its copyright.
+ * Every word is plain HTML here; src/tools/main.tsx adds the moving parts: the About page's live preview
+ * of each tool (in place of its icon) and the overview's gallery. The pages wear the app's own look:
+ * the HOOPER./RALLY. wordmark, the tools' icons in glass circles (rendered from src/components/Icons.tsx
+ * through Vite), the HOOPERALLY. | DbJ footer and its copyright.
  * Run: node scripts/tool-pages.mjs
  */
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -22,6 +24,7 @@ const LASTMOD = new Date().toISOString().slice(0, 10)
 const TOOLS = [
   {
     slug: 'scoreboard',
+    tagline: '場邊一放，就是正式計分台。',
     open: true,
     route: '/scoreboard',
     name: '籃球計分板',
@@ -40,6 +43,7 @@ const TOOLS = [
   },
   {
     slug: 'tactics-board',
+    tagline: '暫停三十秒，戰術講清楚。',
     open: true,
     route: '/clipboard',
     name: '籃球戰術板',
@@ -58,6 +62,7 @@ const TOOLS = [
   },
   {
     slug: 'team-picker',
+    tagline: '不用猜拳，一鍵公平分隊。',
     open: true,
     route: '/teams',
     name: '隨機分隊器',
@@ -76,6 +81,7 @@ const TOOLS = [
   },
   {
     slug: 'stat-sheet',
+    tagline: '業餘比賽，也有完整 Box Score。',
     route: '/stats',
     name: '籃球數據紀錄台',
     short: '紀錄台',
@@ -93,6 +99,7 @@ const TOOLS = [
   },
   {
     slug: 'game-recorder',
+    tagline: '錄下來的，就是轉播畫面。',
     route: '/gamecam',
     name: '籃球賽事錄影',
     short: '賽事錄影',
@@ -109,6 +116,7 @@ const TOOLS = [
   },
   {
     slug: 'player-card',
+    tagline: '把自己，做成一張球員卡。',
     route: '/card',
     name: '籃球球員卡生成器',
     short: '球員卡生成器',
@@ -172,36 +180,45 @@ function head({ title, description, path }) {
     <meta property="og:locale" content="zh_TW" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="/fonts/dela/100-00.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/fonts/fonts.css" />
-    <link rel="stylesheet" href="/tools/tools.css" />`
+    <link rel="stylesheet" href="/fonts/fonts.css" />`
 }
 
-function header(current) {
-  return `
-    <header class="top">
-      <a class="top-mark wordmark" href="/" aria-label="HOOPERALLY. 球聚首頁">HOOPER.<br />RALLY.</a>
-      <nav class="top-nav" aria-label="網站">
-        ${current === 'index' ? '<span class="chip chip-on" aria-current="page">場邊工具</span>' : '<a class="chip" href="/tools/">場邊工具</a>'}
-        <a class="chip chip-solid" href="/">開啟 App</a>
-      </nav>
+const header = `
+    <header class="tl-top">
+      <a class="tl-mark wordmark" href="/" aria-label="HOOPERALLY. 球聚首頁">HOOPER.<br />RALLY.</a>
+      <a class="tl-chip" href="/">開啟 App</a>
     </header>`
-}
 
 const footer = `
-    <footer class="foot">
-      <div class="foot-marks">
-        <a href="/" aria-label="HOOPERALLY. 球聚"><img class="foot-wordmark" src="/tools/assets/hooperally.svg" alt="HOOPERALLY." width="150" height="11" /></a>
-        <span class="foot-divider" aria-hidden="true"></span>
-        <a href="${INSTAGRAM}" rel="noopener" aria-label="Designed by Joji Co., Ltd 的 Instagram"><img class="foot-credit" src="/tools/assets/dbj.svg" alt="Designed by Joji Co., Ltd presents" width="110" height="34" /></a>
+    <footer class="tl-foot">
+      <div class="tl-foot-marks">
+        <a href="/" aria-label="HOOPERALLY. 球聚"><img class="tl-foot-wordmark" src="/tools/assets/hooperally.svg" alt="HOOPERALLY." width="150" height="11" /></a>
+        <span class="tl-foot-divider" aria-hidden="true"></span>
+        <a href="${INSTAGRAM}" rel="noopener" aria-label="Designed by Joji Co., Ltd 的 Instagram"><img class="tl-foot-credit" src="/tools/assets/dbj.svg" alt="Designed by Joji Co., Ltd presents" width="110" height="34" /></a>
       </div>
-      <p class="foot-links"><a href="/privacy.html">隱私權政策</a><a href="/terms.html">服務條款</a><a href="${INSTAGRAM}" rel="noopener">Instagram</a></p>
-      <p class="foot-copy">${COPYRIGHT}</p>
+      <p class="tl-foot-links"><a href="/privacy.html">隱私權政策</a><a href="/terms.html">服務條款</a><a href="${INSTAGRAM}" rel="noopener">Instagram</a></p>
+      <p class="tl-foot-copy">${COPYRIGHT}</p>
     </footer>`
+
+const SCRIPT = '\n    <script type="module" src="/src/tools/main.tsx"></script>'
+
+const ARROW = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5.5 4H12v6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+const CHEVRON = '<svg width="8" height="13" viewBox="0 0 8 13" aria-hidden="true"><path d="m1.5 1.5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+
+/** the tagline, broken after its comma */
+const tagline = (t) => esc(t.tagline).replace('，', '，<br />')
 
 const access = (t) =>
   t.open
-    ? '<span class="tag tag-open">免登入</span><span class="tag">免安裝</span>'
-    : '<span class="tag">Google／LINE 登入</span><span class="tag">免安裝</span>'
+    ? '<span class="tl-tag tl-tag-open">免登入</span><span class="tl-tag">免安裝</span>'
+    : '<span class="tl-tag">Google／LINE 登入</span><span class="tl-tag">免安裝</span>'
+
+const lockup = (slug, tag = 'p') =>
+  `<${tag} class="tl-lockup"><span class="wordmark">${esc(LOOK[slug].en)}</span><span class="tl-lockup-sub">${esc(LOOK[slug].sub)}</span></${tag}>`
+
+/** where the live preview goes; until the script runs (and for search engines) the tool's icon */
+const stage = (slug) =>
+  `<div class="tl-stage art-kit" inert><div class="tl-demo tl-demo-${slug}" data-demo="${slug}"><span class="glass-circle tl-fallback">${icon(slug, 1.6)}</span></div></div>`
 
 function toolPage(t) {
   const l = LOOK[t.slug]
@@ -218,33 +235,31 @@ function toolPage(t) {
   return `${head({ title: `${t.title}｜HOOPERALLY. 球聚`, description: t.description, path: `/tools/${t.slug}/` })}
     <script type="application/ld+json">${JSON.stringify(crumbs)}</script>
   </head>
-  <body>${header('tool')}
-    <main class="wrap">
-      <nav class="crumbs" aria-label="目前位置"><a href="/">HOOPERALLY.</a><span aria-hidden="true">/</span><a href="/tools/">場邊工具</a><span aria-hidden="true">/</span><span>${esc(l.sub)}</span></nav>
-      <section class="hero">
-        <div class="hero-mark">
-          <span class="glass-circle glass-lg">${icon(t.slug, 1.7)}</span>
-          <p class="lockup"><span class="wordmark">${esc(l.en)}</span><span class="lockup-sub">${esc(l.sub)}</span></p>
+  <body class="tl">${header}
+    <main class="tl-wrap">
+      <nav class="tl-crumbs" aria-label="目前位置"><a href="/">HOOPERALLY.</a><span aria-hidden="true">/</span><a href="/tools/">場邊工具</a><span aria-hidden="true">/</span><span>${esc(l.sub)}</span></nav>
+      <section class="tl-hero">
+        <div class="tl-hero-copy">
+          ${lockup(t.slug)}
+          <h1 class="tl-hero-h1"><span class="tl-hero-name">${esc(t.name)}</span><span class="tl-display">${tagline(t)}</span></h1>
+          <p class="tl-lead">${esc(t.lead)}</p>
+          <div class="tl-tags">${access(t)}</div>
+          <a class="tl-cta" href="/#${t.route}">開啟${esc(l.sub)}${ARROW}</a>
+          <p class="tl-note">${t.open ? '手機、平板、電腦的瀏覽器都能開，資料只存在你的裝置上。' : '用 Google 或 LINE 帳號登入 HOOPERALLY. 球聚就能使用，手機、平板、電腦的瀏覽器都能開。'}</p>
         </div>
-        <div class="hero-text">
-          <h1>${esc(t.name)}</h1>
-          <p class="lead">${esc(t.lead)}</p>
-          <div class="tags">${access(t)}</div>
-          <a class="cta" href="/#${t.route}">開啟${esc(l.sub)}<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5.5 4H12v6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-          <p class="note">${t.open ? '手機、平板、電腦的瀏覽器都能開，資料只存在你的裝置上。' : '用 Google 或 LINE 帳號登入 HOOPERALLY. 球聚就能使用，手機、平板、電腦的瀏覽器都能開。'}</p>
-        </div>
+        ${stage(t.slug)}
       </section>
 
-      <h2 class="section-title">功能</h2>
-      <ol class="features">
-${t.features.map(([k, v], i) => `        <li><span class="num">${String(i + 1).padStart(2, '0')}</span><h3>${esc(k)}</h3><p>${esc(v)}</p></li>`).join('\n')}
+      <h2 class="tl-section">功能</h2>
+      <ol class="tl-features">
+${t.features.map(([k, v], i) => `        <li><span class="tl-num">${String(i + 1).padStart(2, '0')}</span><h3>${esc(k)}</h3><p>${esc(v)}</p></li>`).join('\n')}
       </ol>
 
-      <h2 class="section-title">其他場邊工具</h2>
-      <ul class="quick-actions">
-${others.map((o) => `        <li><a class="quick-action" href="/tools/${o.slug}/"><span class="glass-circle">${icon(o.slug)}</span><span class="quick-label">${esc(LOOK[o.slug].sub)}</span></a></li>`).join('\n')}
+      <h2 class="tl-section">其他場邊工具</h2>
+      <ul class="tl-others">
+${others.map((o) => `        <li><a class="tl-other" href="/tools/${o.slug}/"><span class="glass-circle">${icon(o.slug)}</span><span>${esc(LOOK[o.slug].sub)}</span></a></li>`).join('\n')}
       </ul>
-    </main>${footer}
+    </main>${footer}${SCRIPT}
   </body>
 </html>
 `
@@ -254,27 +269,45 @@ function indexPage() {
   const title = '籃球場邊工具｜計分板、戰術板、分隊器、數據紀錄台｜HOOPERALLY. 球聚'
   const description =
     '一支手機搞定整場籃球比賽：線上計分板、戰術板、隨機分隊器、數據紀錄台、比賽錄影計分條與球員卡生成器，打開瀏覽器就能用。'
+  const n = TOOLS.length
   return `${head({ title, description, path: '/tools/' })}
   </head>
-  <body>${header('index')}
-    <main class="wrap">
-      <section class="hero hero-index">
-        <p class="lockup"><span class="wordmark">SIDELINE TOOLS</span><span class="lockup-sub">場邊工具</span></p>
-        <h1>籃球場邊工具</h1>
-        <p class="lead">從賽前分隊、場上計分與講戰術，到賽後的數據與影片，一支手機搞定整晚比賽。</p>
-        <div class="tags"><span class="tag tag-open">計分版、戰術版、分隊器免登入</span><span class="tag">全部免安裝</span></div>
+  <body class="tl">${header}
+    <main>
+      <section class="tl-intro tl-wrap">
+        <p class="tl-lockup tl-lockup-start"><span class="wordmark">SIDELINE TOOLS</span><span class="tl-lockup-sub">場邊工具</span></p>
+        <h1 class="tl-display tl-display-xl">籃球場邊工具</h1>
+        <p class="tl-lead">從賽前分隊、場上計分與講戰術，到賽後的數據與影片，一支手機搞定整晚比賽。計分版、戰術版、分隊器免登入就能用。</p>
       </section>
-      <ul class="tool-cards">
-${TOOLS.map((t) => `        <li>
-          <a class="tool-card" href="/tools/${t.slug}/">
-            <span class="glass-circle">${icon(t.slug)}</span>
-            <span class="lockup"><span class="wordmark">${esc(LOOK[t.slug].en)}</span><span class="lockup-sub">${esc(LOOK[t.slug].sub)}</span></span>
-            <span class="tool-card-text"><strong>${esc(t.name)}</strong>${esc(t.lead)}</span>
-            <span class="tags">${access(t)}</span>
-          </a>
-        </li>`).join('\n')}
-      </ul>
-    </main>${footer}
+
+      <section class="tg" data-gallery aria-roledescription="carousel" aria-label="場邊工具">
+        <div class="tg-track" tabindex="0">
+${TOOLS.map((t, i) => `          <article class="tg-slide${i ? '' : ' is-active'}" aria-roledescription="slide" aria-label="${i + 1} / ${n}：${esc(LOOK[t.slug].sub)}">
+            <div class="tg-copy">
+              ${lockup(t.slug)}
+              <h2 class="tg-title">${tagline(t)}</h2>
+              <p class="tg-text">${esc(t.lead)}</p>
+              <div class="tl-tags">${access(t)}</div>
+              <div class="tg-links">
+                <a class="tl-cta tl-cta-sm" href="/#${t.route}">開啟${esc(LOOK[t.slug].sub)}${ARROW}</a>
+                <a class="tl-more" href="/tools/${t.slug}/">了解${esc(t.name)}${CHEVRON}</a>
+              </div>
+            </div>
+            ${stage(t.slug)}
+          </article>`).join('\n')}
+        </div>
+        <div class="tg-controls">
+          <div class="tg-dots" role="group" aria-label="選擇工具">
+${TOOLS.map((t, i) => `            <button type="button" class="tg-dot${i ? '' : ' is-active'}" aria-label="${esc(LOOK[t.slug].sub)}"><span class="tg-fill"></span></button>`).join('\n')}
+          </div>
+          <button type="button" class="tg-play" data-state="pause" aria-label="暫停自動播放">
+            <svg class="tg-i-play" width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1.8v14.4c0 .8.9 1.3 1.6.9l11.3-7.2c.6-.4.6-1.3 0-1.7L3.6.9C2.9.5 2 1 2 1.8Z" fill="currentColor"/></svg>
+            <svg class="tg-i-pause" width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><rect x="1" y="0" width="4.2" height="16" rx="1.4" fill="currentColor"/><rect x="8.8" y="0" width="4.2" height="16" rx="1.4" fill="currentColor"/></svg>
+            <svg class="tg-i-replay" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.2 9a5.8 5.8 0 1 0 1.9-4.3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M2.4 1.8v4.6h4.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </section>
+    </main>${footer}${SCRIPT}
   </body>
 </html>
 `
@@ -289,8 +322,8 @@ ${paths.map((p) => `  <url>\n    <loc>${SITE}${p}</loc>\n    <lastmod>${LASTMOD}
 `
 }
 
-function write(rel, text) {
-  const file = join(PUBLIC, rel)
+function write(rel, text, base = PUBLIC) {
+  const file = join(base, rel)
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, text)
   console.log('wrote', rel)
@@ -308,6 +341,6 @@ mkdirSync(join(PUBLIC, 'tools/assets'), { recursive: true })
 copyFileSync(join(ROOT, 'src/assets/HOOPERALLY..svg'), join(PUBLIC, 'tools/assets/hooperally.svg'))
 copyFileSync(join(ROOT, 'src/assets/DBJ.svg'), join(PUBLIC, 'tools/assets/dbj.svg'))
 copyFileSync(join(ROOT, 'src/assets/court.webp'), join(PUBLIC, 'tools/assets/court.webp'))
-write('tools/index.html', indexPage())
-for (const t of TOOLS) write(`tools/${t.slug}/index.html`, toolPage(t))
+write('tools/index.html', indexPage(), ROOT)
+for (const t of TOOLS) write(`tools/${t.slug}/index.html`, toolPage(t), ROOT)
 write('sitemap.xml', sitemap())
