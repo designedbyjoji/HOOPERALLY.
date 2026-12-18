@@ -117,7 +117,7 @@ export function MyProfile() {
         </div>
 
         <div className="me-menu">
-          <h2 className="me-menu-title">休息室</h2>
+          <h2 className="me-menu-title">Hooper 休息室</h2>
           <Link to="/me/courts" className="me-item">
             <span className="me-item-icon"><FigmaCourt width={58} /></span>
             收藏球場

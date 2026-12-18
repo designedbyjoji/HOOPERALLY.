@@ -81,10 +81,10 @@ export function Feedback() {
             <img className="hf-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />
           </div>
           <p className="fb-intro">
-            HOOPERALLY. 由 Designed by Joji 獨立設計與開發，你的每一則意見都會被看到。
+            HOOPERALLY. 由 Designed by Joji (DbJ.) 獨立設計與開發，你的每一則意見都會被看到。
             想要的功能、遇到的問題、哪裡不好用，都歡迎直接告訴我。
           </p>
-          <p className="fb-follow">關注 Designed by Joji Co., Ltd</p>
+          <p className="fb-follow">關注 Designed by Joji Co., Ltd.</p>
           <a className="fb-ig" href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <rect x="3" y="3" width="18" height="18" rx="5" />
@@ -98,8 +98,7 @@ export function Feedback() {
         <div className="fb-main">
         {sent && (
           <section className="set-card fb-sent" role="status">
-            <b>收到了，謝謝你！</b>
-            <span>需要更多細節時，我會在聊天室私訊你。還有想說的，可以繼續寫下一則。</span>
+            <b>已送出，謝謝你的回饋！</b>
           </section>
         )}
 
