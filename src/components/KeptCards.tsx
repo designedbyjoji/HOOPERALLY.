@@ -105,8 +105,8 @@ export function PlayerCards({ userId }: { userId: string }) {
 
   if (!cards?.length) return null
   return (
-    <section className="up-cards" aria-labelledby="up-cards-title">
-      <h2 id="up-cards-title" className="set-label">球員卡</h2>
+    <section className="up-panel up-cards" aria-labelledby="up-cards-title">
+      <h2 id="up-cards-title" className="up-panel-title">球員卡收藏</h2>
       <div className="up-cards-row">
         {cards.map((c) => (
           <button key={c.id} type="button" className="cs-card" onClick={() => setViewing(c)} aria-label={`${c.name || '未命名'}，查看球員卡`}>

@@ -9,7 +9,7 @@ import { useUnreadCount } from '../lib/unread'
 import { pushSupport } from '../lib/push'
 import { isAdmin } from '../lib/admin'
 import type { Gender, Intensity, Position, Shoe, User } from '../types'
-import { ShoeCard } from './ShoeCabinet'
+import defaultShoe from '../assets/shoe-default.png'
 import lineLogo from '../assets/LINE.svg'
 import { Avatar, Empty, PageHead, TopBar, useUI } from '../components/ui'
 import { DistrictMenu } from '../components/DistrictMenu'
@@ -17,7 +17,7 @@ import { ShareProfileButton } from '../components/ShareProfile'
 import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { PlayerCards } from '../components/KeptCards'
-import { FigmaCamera, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconCheck, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
+import { FigmaCamera, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 
 /* ---------- shared pieces ---------- */
 
@@ -544,6 +544,24 @@ export function Friends() {
 
 /* ---------- other player's profile ---------- */
 
+/** 好友: a filled circle with the check cut out. */
+const IconCheckCircle = () => (
+  <svg width={22} height={22} viewBox="0 0 24 24" aria-hidden>
+    <circle cx="12" cy="12" r="11" fill="currentColor" />
+    <path d="m7 12.3 3.3 3.3L17 9" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+/** 邀請打球: two players and a plus. */
+const IconUsersPlus = () => (
+  <svg width={30} height={22} viewBox="0 0 30 22" fill="currentColor" aria-hidden>
+    <circle cx="13" cy="6" r="5" />
+    <path d="M3.5 21c0-5 4.2-8.4 9.5-8.4s9.5 3.4 9.5 8.4z" />
+    <circle cx="22.5" cy="5.5" r="3.6" opacity=".9" />
+    <path d="M21 10.6c4.3.2 7.5 3 7.5 7.2H24c-.4-2.8-1.7-5.2-3.7-6.9z" opacity=".9" />
+    <path d="M5.5 5.5v7M2 9h7" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+  </svg>
+)
+
 /** Another player's 實戰球鞋櫃, fetched when their profile opens. Nothing shows until they've added a pair. */
 function PlayerShoes({ userId }: { userId: string }) {
   // Tagged with whose they are, so moving to another profile never shows the previous player's shoes.
@@ -562,12 +580,18 @@ function PlayerShoes({ userId }: { userId: string }) {
   }, [userId])
 
   if (!shoes?.length) return null
-  const [main, ...rest] = shoes
   return (
-    <section className="up-shoes" aria-labelledby="up-shoes-title">
-      <h2 id="up-shoes-title" className="set-label">實戰球鞋櫃</h2>
-      <ShoeCard s={main} big />
-      {rest.map((s) => <ShoeCard key={s.id} s={s} />)}
+    <section className="up-panel" aria-labelledby="up-shoes-title">
+      <h2 id="up-shoes-title" className="up-panel-title">實戰球鞋櫃</h2>
+      <div className="up-shoe-grid">
+        {shoes.map((s) => (
+          <article key={s.id} className="up-shoe">
+            <img className={s.photoUrl && !s.photoCut ? 'own' : 'cut'} src={s.photoUrl || defaultShoe} alt={s.photoUrl ? `${s.brand} ${s.model}` : ''} loading="lazy" />
+            <b>{s.model}</b>
+            <span>{s.brand}</span>
+          </article>
+        ))}
+      </div>
     </section>
   )
 }
@@ -618,10 +642,10 @@ export function UserProfile() {
   }
 
   const friendBtn = {
-    none: { label: '加入好友', icon: <IconUserPlus width={18} height={18} /> },
+    none: { label: '加入好友', icon: <IconUserPlus width={20} height={20} /> },
     outgoing: { label: '已送出邀請', icon: null },
     incoming: { label: '接受邀請', icon: null },
-    friends: { label: '好友', icon: <IconCheck width={18} height={18} /> },
+    friends: { label: '好友', icon: <IconCheckCircle /> },
   }[status]
 
   return (
@@ -635,19 +659,24 @@ export function UserProfile() {
       </header>
 
       <div className="page me-layout up-layout">
-        <PlayerCard user={user} own={false} />
-        <div className="up-side">
-        <div className="up-actions">
-          <button className={'up-btn' + (status === 'friends' || status === 'incoming' ? ' solid' : '')} onClick={onFriend} disabled={status === 'outgoing'}>
-            {friendBtn.icon} {friendBtn.label}
-          </button>
-          <button className="up-btn" onClick={onInvite}>
-            <IconUserPlus width={18} height={18} /> 邀請打球
-          </button>
-          <Link to={`/chat/${user.id}`} className="up-btn up-wide">傳訊息</Link>
+        <div className="me-side">
+          <PlayerCard user={user} own={false} />
+          {/* 好友 · 傳訊息 · 邀請打球 (the round one) */}
+          <div className="up-actions">
+            <button className={'up-btn' + (status === 'friends' || status === 'incoming' ? ' solid' : '')} onClick={onFriend} disabled={status === 'outgoing'}>
+              {friendBtn.icon} {friendBtn.label}
+            </button>
+            <Link to={`/chat/${user.id}`} className="up-btn">
+              <IconWalkie width={13} height={20} /> 傳訊息
+            </Link>
+            <button className="up-btn up-round" onClick={onInvite} aria-label="邀請打球" title="邀請打球">
+              <IconUsersPlus />
+            </button>
+          </div>
         </div>
-        <PlayerCards userId={user.id} />
-        <PlayerShoes userId={user.id} />
+        <div className="up-side">
+          <PlayerCards userId={user.id} />
+          <PlayerShoes userId={user.id} />
         </div>
       </div>
 
