@@ -261,7 +261,7 @@ export function PlayerFace({ p, size }: { p: Player; size: number }) {
 
 /** 球局名單: type names, import a game's Hooper, remove players. */
 function RosterSheet({ st, setSt, onClose }: { st: Saved; setSt: (f: (s: Saved) => Saved) => void; onClose: () => void }) {
-  const { db } = useStore()
+  const { db, me } = useStore() // signed out (分隊器 is open to guests): no 匯入球局名單
   const { toast, confirm } = useUI()
   const [name, setName] = useState('')
   const [importing, setImporting] = useState(false)
@@ -345,10 +345,12 @@ function RosterSheet({ st, setSt, onClose }: { st: Saved; setSt: (f: (s: Saved) 
               </button>
             </form>
 
-            <button type="button" className="ts-import" onClick={() => setImporting(true)}>
-              <IconImport />
-              匯入球局名單
-            </button>
+            {me && (
+              <button type="button" className="ts-import" onClick={() => setImporting(true)}>
+                <IconImport />
+                匯入球局名單
+              </button>
+            )}
 
             {st.roster.length > 0 ? (
               <ul className="ts-chips">

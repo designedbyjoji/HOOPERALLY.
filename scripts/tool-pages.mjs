@@ -16,6 +16,7 @@ const LASTMOD = new Date().toISOString().slice(0, 10)
 const TOOLS = [
   {
     slug: 'scoreboard',
+    open: true,
     route: '/scoreboard',
     name: '籃球計分板',
     short: '計分板',
@@ -33,6 +34,7 @@ const TOOLS = [
   },
   {
     slug: 'tactics-board',
+    open: true,
     route: '/clipboard',
     name: '籃球戰術板',
     short: '戰術板',
@@ -50,6 +52,7 @@ const TOOLS = [
   },
   {
     slug: 'team-picker',
+    open: true,
     route: '/teams',
     name: '隨機分隊器',
     short: '分隊器',
@@ -174,7 +177,7 @@ function toolPage(t) {
       <h1>${esc(t.name)}</h1>
       <p class="lead">${esc(t.lead)}</p>
       <p><a class="cta" href="/#${t.route}">開啟${esc(t.short)}</a></p>
-      <p class="note">使用 Google 或 LINE 帳號登入 HOOPERALLY. 球聚即可使用，手機、平板、電腦的瀏覽器都能開，不用另外安裝 App。</p>
+      <p class="note">${t.open ? '免登入、免安裝，' : '使用 Google 或 LINE 帳號登入 HOOPERALLY. 球聚即可使用，'}手機、平板、電腦的瀏覽器都能開${t.open ? '，資料只存在你的裝置上。' : '，不用另外安裝 App。'}</p>
       <h2>功能</h2>
       <dl class="features">
 ${t.features.map(([k, v]) => `        <div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('\n')}
@@ -203,7 +206,7 @@ function indexPage() {
       <ul class="cards">
 ${TOOLS.map((t) => `        <li><a href="/tools/${t.slug}/"><strong>${esc(t.name)}</strong><span>${esc(t.lead)}</span></a></li>`).join('\n')}
       </ul>
-      <p class="note">使用 Google 或 LINE 帳號登入 HOOPERALLY. 球聚即可使用，不用另外安裝 App。</p>
+      <p class="note">計分板、戰術板、分隊器免登入就能用；紀錄台、賽事錄影與球員卡生成器使用 Google 或 LINE 帳號登入 HOOPERALLY. 球聚即可使用。都不用另外安裝 App。</p>
     </main>${footer}
   </body>
 </html>

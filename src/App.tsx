@@ -30,6 +30,9 @@ import { Admin } from './pages/Admin'
 import { useTransitionLocation } from './lib/pageTransition'
 import { showsTabBar } from './lib/tabBar'
 
+/** 場邊工具 that work without an account (they keep everything on the device). */
+const OPEN_TOOLS = ['/scoreboard', '/clipboard', '/teams']
+
 function RequireAuth() {
   const { me } = useStore()
   const { pathname, search } = useLocation()
@@ -37,6 +40,7 @@ function RequireAuth() {
     // a shared game can be viewed without an account; joining asks to sign in
     const shared = matchPath('/game/:id', pathname)
     if (shared?.params.id) return <PublicGame id={shared.params.id} />
+    if (OPEN_TOOLS.includes(pathname)) return <Outlet />
     rememberReturn(pathname + search)
     return <Navigate to="/login" replace />
   }
