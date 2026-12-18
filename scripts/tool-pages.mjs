@@ -187,7 +187,7 @@ function head({ title, description, path }) {
     the HOOPERALLY. / SIDELINE TOOLS mark left, the button into the app right */
 /** HOOPERALLY. over SIDELINE TOOLS: the mark of these pages, top left (links to the overview) */
 const brand = (current) =>
-  `      <a class="tl-brand" href="/tools/"${current ? ' aria-current="page"' : ''}><img src="/tools/assets/sideline-tools.svg" alt="HOOPERALLY. SIDELINE TOOLS" width="257" height="57" /></a>`
+  `      <a class="tl-brand" href="/tools/"${current ? ' aria-current="page"' : ''}><img src="/tools/assets/sideline-tools.svg" alt="HOOPERALLY. SIDELINE TOOLS" width="${MARK.w}" height="${MARK.h}" /></a>`
 
 const header = (left) => `
     <header class="tl-top">
@@ -318,12 +318,49 @@ ${paths.map((p) => `  <url>\n    <loc>${SITE}${p}</loc>\n    <lastmod>${LASTMOD}
 `
 }
 
+/**
+ * Sets an SVG's viewBox (and height) to the box its shapes cover, read from its rects and its paths' absolute
+ * M / L / H / V / C points (a curve's control points count too, which can only make the box a little larger).
+ */
+function trimSvg(svg) {
+  const xs = []
+  const ys = []
+  for (const [, x, y, w, h] of svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)) {
+    xs.push(+x, +x + +w)
+    ys.push(+y, +y + +h)
+  }
+  for (const [, d] of svg.matchAll(/ d="([^"]+)"/g)) {
+    let cmd = ''
+    let pair = []
+    for (const t of d.match(/[A-Za-z]|-?\d*\.?\d+(?:e-?\d+)?/g)) {
+      if (/[A-Za-z]/.test(t)) {
+        if (/[a-z]/.test(t)) throw new Error('trimSvg: relative path commands are not supported')
+        cmd = t
+        pair = []
+      } else if (cmd === 'H') xs.push(+t)
+      else if (cmd === 'V') ys.push(+t)
+      else if ((pair = [...pair, +t]).length === 2) {
+        xs.push(pair[0])
+        ys.push(pair[1])
+        pair = []
+      }
+    }
+  }
+  const x = Math.floor(Math.min(...xs))
+  const y = Math.floor(Math.min(...ys))
+  const w = Math.ceil(Math.max(...xs)) - x
+  const h = Math.ceil(Math.max(...ys)) - y
+  return { w, h, svg: svg.replace(/width="[\d.]+" height="[\d.]+" viewBox="[^"]+"/, `width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}"`) }
+}
+
 function write(rel, text, base = PUBLIC) {
   const file = join(base, rel)
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, text)
   console.log('wrote', rel)
 }
+
+const MARK = trimSvg(readFileSync(join(ROOT, 'src/assets/Sideline Tools.svg'), 'utf8'))
 
 // Icons.tsx imports SVG files with ?raw, so load it the way the app does: through Vite.
 const vite = await createServer({ root: ROOT, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom' })
@@ -337,11 +374,8 @@ mkdirSync(join(PUBLIC, 'tools/assets'), { recursive: true })
 copyFileSync(join(ROOT, 'src/assets/HOOPERALLY..svg'), join(PUBLIC, 'tools/assets/hooperally.svg'))
 copyFileSync(join(ROOT, 'src/assets/DBJ.svg'), join(PUBLIC, 'tools/assets/dbj.svg'))
 copyFileSync(join(ROOT, 'src/assets/court.webp'), join(PUBLIC, 'tools/assets/court.webp'))
-// the HOOPERALLY. / SIDELINE TOOLS mark, its viewBox trimmed to the letters (the file has space above and below)
-writeFileSync(
-  join(PUBLIC, 'tools/assets/sideline-tools.svg'),
-  readFileSync(join(ROOT, 'src/assets/Sideline Tools.svg'), 'utf8').replace('height="91" viewBox="0 0 257 91"', 'height="57" viewBox="0 17 257 57"'),
-)
+// the HOOPERALLY. / SIDELINE TOOLS mark, its viewBox trimmed to what is drawn (the file has space above and below)
+writeFileSync(join(PUBLIC, 'tools/assets/sideline-tools.svg'), MARK.svg)
 write('tools/index.html', indexPage(), ROOT)
 for (const t of TOOLS) write(`tools/${t.slug}/index.html`, toolPage(t), ROOT)
 write('sitemap.xml', sitemap())
