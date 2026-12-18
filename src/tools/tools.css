@@ -5,8 +5,8 @@
 @media (min-width: 900px) { .tl { --pad: 48px; --peek: 64px; } }
 .tl h3, .tl ol, .tl ul { margin: 0; }
 .tl ol, .tl ul { list-style: none; padding: 0; }
-/* flush left with the header's HOOPERALLY.; only the gallery is centred */
-.tl-wrap { max-width: calc(1180px + 2 * var(--pad)); padding: 0 var(--pad); }
+/* the page's content runs edge to edge, inside the same side margins as the header */
+.tl-wrap { padding: 0 var(--pad); }
 
 /* ---------- header: the page's heading top left (no logo: it is in the footer), the app button top right ---------- */
 .tl-top {
@@ -200,6 +200,7 @@
   .tl-logo img { width: 160px; }
   .tl-switch-item { width: 92px; }
   .tl-switch-item .glass-circle { width: 64px; }
+  .tl-hero .tl-demo { width: min(100%, 540px); }
   .tl-switch ul { padding-left: calc(var(--pad) - 14px); }
   .tl-lockup .wordmark { font-size: 22px; }
   .tg-slide, .tl-hero {
