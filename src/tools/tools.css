@@ -1,7 +1,7 @@
 /* The /tools pages (scripts/tool-pages.mjs). Loaded after index.css, so the app's tokens, type, glass and the
    About previews' own styles all apply; everything here is prefixed tl- (page) or tg- (gallery). */
 
-.tl { --pad: 22px; --peek: 22px; font-size: 15px; line-height: 1.7; -webkit-font-smoothing: antialiased; }
+.tl { overflow-x: clip; /* 100vw counts a Windows scrollbar; never let the page itself scroll sideways */ --pad: 22px; --peek: 22px; font-size: 15px; line-height: 1.7; -webkit-font-smoothing: antialiased; }
 @media (min-width: 900px) { .tl { --pad: 48px; --peek: 64px; } }
 .tl h3, .tl ol, .tl ul { margin: 0; }
 .tl ol, .tl ul { list-style: none; padding: 0; }
@@ -159,16 +159,25 @@
 .tl-hero .tl-cta { margin-top: 4px; }
 
 .tl-section { font-size: 21px; font-weight: 700; letter-spacing: .03em; margin: 56px 0 22px; }
-.tl-features { display: grid; gap: 12px; }
+/* the features: one row of cards that scrolls sideways, starting at the page's left edge */
+.tl .tl-features {
+  display: flex; gap: 14px;
+  /* out to both screen edges (the page column stops short of the right one on wide screens) */
+  margin: 0 calc(var(--pad) + 100% - 100vw) 0 calc(-1 * var(--pad)); padding: 4px var(--pad) 22px;
+  overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-padding-inline: var(--pad); scrollbar-width: none;
+}
+.tl-features::-webkit-scrollbar { display: none; }
 .tl-features li {
-  display: grid; grid-template-columns: auto 1fr; gap: 4px 16px;
-  padding: 20px 20px 18px;
-  background: var(--surface); border-radius: 20px;
+  flex: none; width: min(78vw, 300px); scroll-snap-align: start;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 24px 22px 26px;
+  background: var(--surface); border-radius: 22px;
   box-shadow: 0 8px 18px rgb(0 0 0 / .3);
 }
-.tl-num { grid-row: span 2; font: 400 30px/1 var(--font-num); color: var(--accent); letter-spacing: .02em; padding-top: 2px; }
-.tl-features h3 { font-size: 16.5px; font-weight: 900; letter-spacing: .04em; }
-.tl-features p { font-size: 14px; color: rgb(255 255 255 / .78); }
+.tl-num { font: 400 34px/1 var(--font-num); color: var(--accent); letter-spacing: .02em; margin-bottom: 8px; }
+.tl-features h3 { font-size: 17px; font-weight: 900; letter-spacing: .04em; }
+.tl-features p { font-size: 14px; line-height: 1.75; color: rgb(255 255 255 / .78); }
 
 
 /* ---------- footer: HOOPERALLY. | DbJ, as on Home ---------- */
@@ -199,7 +208,7 @@
   }
   .tg-slide { height: clamp(440px, 58vh, 520px); }
   .tl-hero { min-height: 440px; }
-  .tl-features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .tl-features li { width: 320px; }
   .tl-foot-wordmark { width: 150px; }
   .tl-foot-credit { width: 110px; }
 }
