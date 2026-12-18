@@ -337,7 +337,6 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
 
   const set = <K extends keyof CardData>(k: K, v: CardData[K]) => setCard((c) => ({ ...c, [k]: v }))
   const setStat = (k: keyof CardStats, v: string) => setCard((c) => ({ ...c, stats: { ...c.stats, [k]: v } }))
-  const setSerial = (k: 'no' | 'of', v: string) => setCard((c) => ({ ...c, serial: { ...c.serial, [k]: v.replace(/[^0-9]/g, '') } }))
   // the woven swatch in the card's colours, for the tile while no fabric photo is picked
   const fabric = useMemo(() => (card.template === 'patch' ? fabricPreview(card.colors) : ''), [card.template, card.colors])
   const setColor = (i: number, v: string) => setCard((c) => ({ ...c, colors: c.colors.map((x, j) => (j === i ? v : x)) as CardData['colors'] }))
@@ -477,15 +476,6 @@ function Editor({ card, setCard, assets, onClose, inline = false }: {
                 <h3>球衣碎片</h3>
                 <div className="hc-patch">
                   <PhotoTile label="球衣碎片" hint="球衣布料特寫照" value={card.patch} sample={fabric} sampleTag="隊色" onPick={() => upload('patch')} onAdjust={() => adjust('patch')} onRemove={() => remove('patch')} />
-                  <div className="hc-serial">
-                    <span>限量編號</span>
-                    <div>
-                      <input className="set-big set-handle" value={card.serial.no} maxLength={3} inputMode="numeric" onChange={(e) => setSerial('no', e.target.value)} placeholder="23" aria-label="編號" />
-                      <b aria-hidden>/</b>
-                      <input className="set-big set-handle" value={card.serial.of} maxLength={3} inputMode="numeric" onChange={(e) => setSerial('of', e.target.value)} placeholder="99" aria-label="限量張數" />
-                    </div>
-                    <small>例如 23 / 99；編號留空就不印。</small>
-                  </div>
                 </div>
                 <p className="hc-hint">拍一張你球衣布料的特寫放進卡片的碎片窗；沒有放照片時，會用你的隊色織出一塊球衣布。</p>
               </section>

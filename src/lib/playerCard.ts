@@ -60,8 +60,6 @@ export interface CardData {
   signature: string | null
   /** 球衣碎片卡's swatch: a close-up of the jersey's fabric; null = woven in the team colours */
   patch: string | null
-  /** 球衣碎片卡's serial number, e.g. 23 / 99; an empty `no` = none */
-  serial: { no: string; of: string }
   /**
    * each uploaded picture's original (downsized) and where it was placed in the crop window,
    * so 調整 can move it again later instead of re-cropping the already-cropped picture
@@ -114,7 +112,6 @@ export const SAMPLE: CardData = {
   logo: null,
   signature: null,
   patch: null,
-  serial: { no: '23', of: '99' },
   consent: false,
 }
 
@@ -159,7 +156,7 @@ export async function loadCard(): Promise<CardData> {
       req.onsuccess = () => resolve(req.result as Partial<CardData> | undefined)
       req.onerror = () => reject(req.error)
     })
-    if (saved) return { ...SAMPLE, ...saved, stats: { ...SAMPLE.stats, ...saved.stats }, serial: { ...SAMPLE.serial, ...saved.serial } }
+    if (saved) return { ...SAMPLE, ...saved, stats: { ...SAMPLE.stats, ...saved.stats } }
   } catch {
     /* private mode or blocked storage: start from the sample */
   }
@@ -1101,8 +1098,7 @@ function foilText(ctx: Ctx, text: string, frame: string, x: number, y: number, s
 
 /**
  * 球衣碎片卡: the action photo in a 副色 frame over team-colour speed streaks, the team's name running up
- * the left in outlined letters, a swatch of the player's jersey set into a dark window with its serial
- * number, and the name on a plate with the logo in a round badge.
+ * the left in outlined letters, a swatch of the player's jersey set into a dark window, and the name on a plate with the logo in a round badge.
  */
 export function drawPatchFront(ctx: Ctx, card: CardData, a: CardAssets) {
   const [main, frame, ink] = card.colors
@@ -1216,18 +1212,6 @@ export function drawPatchFront(ctx: Ctx, card: CardData, a: CardAssets) {
   ctx.fillText('GAME-WORN JERSEY', 0, 0)
   spacing(ctx, 0)
   ctx.restore()
-
-  // the serial number, just above the slab
-  const no = card.serial.no.trim()
-  if (no) {
-    const of = card.serial.of.trim()
-    const text = of ? `${no}/${of}` : no
-    ctx.textAlign = 'right'
-    ctx.textBaseline = 'alphabetic'
-    const size = fitSize(ctx, text, (s) => `700 ${s}px ${NUM}`, 34, 16, S.w - 10)
-    ctx.font = `700 ${size}px ${NUM}`
-    foilText(ctx, text, frame, S.x + S.w - 4, S.y - 8, size)
-  }
 
   // the name plate: 主色 with a 副色 rule along the top, the logo in a round badge, the number on the right
   const L = PATCH_PLATE

@@ -4171,15 +4171,9 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .hc-template canvas { width: 100%; height: auto; aspect-ratio: 5 / 7; border-radius: 3px; box-shadow: 0 3px 8px rgb(0 0 0 / .45); }
 .hc-template b { font-size: 13px; }
 
-/* 球衣碎片卡: the swatch tile beside the serial number */
-.hc-patch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
+/* 球衣碎片卡: the swatch tile, the size of the photo tiles */
+.hc-patch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .hc-patch .hc-tile-pic { aspect-ratio: 144 / 168; }
-.hc-serial { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--muted); }
-.hc-serial > span { font-weight: 700; color: var(--text, #fff); }
-.hc-serial > div { display: flex; align-items: center; gap: 8px; }
-.hc-serial input { width: 0; flex: 1; text-align: center; }
-.hc-serial b { font-size: 20px; color: var(--muted); }
-.hc-serial small { font-size: 11.5px; line-height: 1.5; }
 
 /* 簽名 */
 .hc-sign { display: flex; flex-direction: column; align-items: center; gap: 6px; }
