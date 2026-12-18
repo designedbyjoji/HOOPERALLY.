@@ -8,16 +8,14 @@
 /* flush left with the header's HOOPERALLY.; only the gallery is centred */
 .tl-wrap { max-width: calc(1180px + 2 * var(--pad)); padding: 0 var(--pad); }
 
-/* ---------- header: the two-line HOOPER. / RALLY. of every app page ---------- */
+/* ---------- header: the page's heading top left (no logo: it is in the footer), the app button top right ---------- */
 .tl-top {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  /* a page of its own: no nav rail to leave room for, so the mark and the button sit at the edges */
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px 16px;
   padding: calc(env(safe-area-inset-top, 0px) + 26px) var(--pad) 14px;
 }
-/* the DbJ mark alone; the button on the right names HOOPERALLY. */
-.tl-mark { display: block; }
-.tl-mark img { display: block; height: auto; }
-.tl-mark-credit { width: 96px; }
+.tl-top > * { grid-column: 1 / -1; }
+.tl-top > :first-child { grid-column: 1; grid-row: 1; }
+.tl-top > .tl-chip { grid-column: 2; grid-row: 1; justify-self: end; }
 .tl-chip {
   display: inline-flex; align-items: center; height: 36px; padding: 0 16px;
   border-radius: 999px; background: #fff; color: var(--surface);
@@ -72,7 +70,6 @@
 .tl-fallback { width: 120px !important; }
 
 /* ---------- overview: intro + gallery ---------- */
-.tl-intro { display: flex; flex-direction: column; gap: 14px; padding-top: 34px; padding-bottom: 8px; }
 .tl-eyebrow { margin: 0; font-size: clamp(15px, 1.4vw, 18px); line-height: 1.4; }
 
 .tg { margin-top: 38px; container-type: inline-size; }
@@ -131,9 +128,10 @@
 .tg-dot:focus-visible, .tg-play:focus-visible, .tg-track:focus-visible .tg-slide.is-active { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 /* ---------- a tool's page ---------- */
-.tl-crumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 22px; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
+.tl-crumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; color: var(--muted); }
 .tl-crumbs a:hover { color: #fff; }
 .tl-hero {
+  margin-top: 10px;
   display: grid; gap: 34px; overflow: hidden;
   padding: 34px 24px 36px;
   border-radius: 30px; background: var(--surface);
@@ -178,7 +176,6 @@
 
 /* ---------- wide screens: copy left, preview right ---------- */
 @media (min-width: 900px) {
-  .tl-mark-credit { width: 120px; }
   .tl-lockup .wordmark { font-size: 22px; }
   .tg-slide, .tl-hero {
     grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); grid-template-rows: none;

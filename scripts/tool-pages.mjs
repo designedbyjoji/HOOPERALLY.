@@ -183,11 +183,11 @@ function head({ title, description, path }) {
     <link rel="stylesheet" href="/fonts/fonts.css" />`
 }
 
-const header = `
+/** the page's own heading (or the tool page's path) top left, the button into the app top right;
+    no logo here, the HOOPERALLY. | DbJ marks are in the footer */
+const header = (left) => `
     <header class="tl-top">
-      <a class="tl-mark" href="/" aria-label="HOOPERALLY. 球聚首頁">
-        <img class="tl-mark-credit" src="/tools/assets/dbj.svg" alt="" width="110" height="34" />
-      </a>
+${left}
       <a class="tl-chip" href="/">開啟 HOOPERALLY.</a>
     </header>`
 
@@ -232,9 +232,8 @@ function toolPage(t) {
   return `${head({ title: `${t.title}｜HOOPERALLY. 球聚`, description: t.description, path: `/tools/${t.slug}/` })}
     <script type="application/ld+json">${JSON.stringify(crumbs)}</script>
   </head>
-  <body class="tl">${header}
+  <body class="tl">${header(`      <nav class="tl-crumbs" aria-label="目前位置"><a href="/">HOOPERALLY.</a><span aria-hidden="true">/</span><a href="/tools/">場邊工具</a><span aria-hidden="true">/</span><span>${esc(l.sub)}</span></nav>`)}
     <main class="tl-wrap">
-      <nav class="tl-crumbs" aria-label="目前位置"><a href="/">HOOPERALLY.</a><span aria-hidden="true">/</span><a href="/tools/">場邊工具</a><span aria-hidden="true">/</span><span>${esc(l.sub)}</span></nav>
       <section class="tl-hero">
         <div class="tl-hero-copy">
           ${lockup(t.slug)}
@@ -267,13 +266,10 @@ function indexPage() {
   const n = TOOLS.length
   return `${head({ title, description, path: '/tools/' })}
   </head>
-  <body class="tl">${header}
+  <body class="tl">${header(`      <p class="tl-eyebrow wordmark">SIDELINE TOOLS</p>
+      <h1 class="tl-display">籃球場邊工具</h1>
+      <p class="tl-lead">從賽前分隊、場上計分與講戰術，到賽後的數據與影片，一支手機搞定整晚比賽。</p>`)}
     <main>
-      <section class="tl-intro tl-wrap">
-        <p class="tl-eyebrow wordmark">SIDELINE TOOLS</p>
-        <h1 class="tl-display">籃球場邊工具</h1>
-        <p class="tl-lead">從賽前分隊、場上計分與講戰術，到賽後的數據與影片，一支手機搞定整晚比賽。</p>
-      </section>
 
       <section class="tg" data-gallery aria-roledescription="carousel" aria-label="場邊工具">
         <div class="tg-track" tabindex="0">
