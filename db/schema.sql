@@ -198,6 +198,19 @@ create table if not exists card_reports (
   primary key (card_id, reporter_id)
 );
 
+-- 用戶回饋 (聯繫開發者, /me/feedback): what players tell the developer; read in 管理後台.
+-- kind: idea (功能建議) / bug (問題回報) / other. device: the browser's user agent, to reproduce bugs.
+create table if not exists feedback (
+  id         text primary key,
+  user_id    text not null references users (id) on delete cascade,
+  kind       text not null,
+  body       text not null,
+  device     text not null default '',
+  done       boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists feedback_user on feedback (user_id, created_at);
+
 -- Courts (Taipei). Update with: insert … on conflict (id) do update.
 insert into courts (id, name, address, lat, lng, indoor, hue) values
   ('c-daan', '大安運動中心', '台北市大安區辛亥路三段55號', 25.0207, 121.5456, true, 18),

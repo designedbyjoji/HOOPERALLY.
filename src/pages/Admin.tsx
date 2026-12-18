@@ -46,12 +46,29 @@ interface ReportedCard {
   reasons: Partial<Record<CardReportReason, number>>
 }
 
+/** 用戶回饋 from 聯繫開發者 (api/admin.ts) */
+interface FeedbackItem {
+  id: string
+  kind: 'idea' | 'bug' | 'other'
+  body: string
+  device: string
+  done: boolean
+  createdAt: string
+  userId: string
+  userName: string
+  handle: string
+  avatar: string | null
+}
+
 interface Stats {
   totals: Totals
   daily: { day: string; n: number }[]
   users: AdminUser[]
   reports?: ReportedCard[]
+  feedback?: FeedbackItem[]
 }
+
+const FEEDBACK_KIND: Record<FeedbackItem['kind'], string> = { idea: '功能建議', bug: '問題回報', other: '其他' }
 
 const DAYS = 30
 
@@ -119,6 +136,8 @@ export function Admin() {
           </div>
 
           <SignupChart daily={stats.daily} />
+
+          {stats.feedback && <UserFeedback items={stats.feedback} reload={load} />}
 
           {stats.reports && <CardReports reports={stats.reports} reload={load} />}
 
@@ -218,6 +237,62 @@ function CardReports({ reports, reload }: { reports: ReportedCard[]; reload: () 
             <button type="button" className="btn btn-primary" onClick={() => setViewing(null)}>關閉</button>
           </div>
         </CardViewer>
+      )}
+    </section>
+  )
+}
+
+/**
+ * 用戶回饋: what players sent from 聯繫開發者, open ones first. 回覆 opens a chat with the player;
+ * 已處理 moves it down (and can be undone).
+ */
+function UserFeedback({ items, reload }: { items: FeedbackItem[]; reload: () => void }) {
+  const { toast } = useUI()
+  const open = items.filter((f) => !f.done).length
+
+  const mark = async (f: FeedbackItem, done: boolean) => {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ type: done ? 'feedbackDone' : 'feedbackOpen', id: f.id }),
+    }).catch(() => null)
+    if (!res?.ok) return toast('操作失敗，請稍後再試')
+    reload()
+  }
+
+  return (
+    <section>
+      <h2 className="admin-title">用戶回饋 <small>{open ? `${open} 則未處理` : '沒有未處理'}・共 {items.length} 則</small></h2>
+      {items.length === 0 ? (
+        <p className="admin-muted">還沒有人送出回饋。</p>
+      ) : (
+        <div className="admin-users">
+          {items.map((f) => (
+            <div key={f.id} className={'admin-user admin-fb' + (f.done ? ' done' : '')}>
+              <Link to={`/user/${f.userId}`} aria-label={f.userName}>
+                {f.avatar ? <img src={f.avatar} alt="" className="admin-fb-avatar" /> : <i className="admin-fb-avatar">{f.userName.slice(0, 1)}</i>}
+              </Link>
+              <div className="admin-user-main">
+                <b><Link to={`/user/${f.userId}`}>{f.userName}</Link></b>
+                <span className="admin-fb-meta">
+                  <em className={'admin-fb-kind ' + f.kind}>{FEEDBACK_KIND[f.kind] ?? f.kind}</em>
+                  @{f.handle} · {joinedAt.format(new Date(f.createdAt))}
+                </span>
+                <p className="admin-fb-body">{f.body}</p>
+                {f.kind === 'bug' && f.device && <span className="admin-fb-device">{f.device}</span>}
+              </div>
+              <div className="admin-report-acts">
+                <Link to={`/chat/${f.userId}`} className="admin-fb-reply">回覆</Link>
+                {f.done ? (
+                  <button type="button" onClick={() => mark(f, false)}>未處理</button>
+                ) : (
+                  <button type="button" onClick={() => mark(f, true)}>已處理</button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
       )}
     </section>
   )

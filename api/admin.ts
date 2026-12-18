@@ -1,18 +1,13 @@
 /**
- * GET /api/admin — site numbers for the owner only (src/pages/Admin.tsx), and the 球員卡 that were 檢舉.
- * POST /api/admin { type: 'hideCard' | 'restoreCard' | 'dismissCard', id } — act on a reported card.
+ * GET /api/admin — site numbers for the owner only (src/pages/Admin.tsx), the 球員卡 that were 檢舉, and 用戶回饋.
+ * POST /api/admin { type: 'hideCard' | 'restoreCard' | 'dismissCard', id } — act on a reported card;
+ *                 { type: 'feedbackDone' | 'feedbackOpen', id } — mark a 用戶回饋 handled, or not.
  * Anyone else gets 404, as if the endpoint did not exist.
- * Admins: ADMIN_USER_IDS (comma-separated user ids) if set, else the owner's account.
+ * Admins: see api/_lib/admins.ts.
  */
 import { db } from './_lib/db.js'
 import { json, readSession } from './_lib/session.js'
-
-const DEFAULT_ADMINS = ['u-8a74f6d60b75', 'u-71af8fc6e03d']
-
-function admins(): string[] {
-  const env = process.env.ADMIN_USER_IDS?.split(',').map((s) => s.trim()).filter(Boolean)
-  return env?.length ? env : DEFAULT_ADMINS
-}
+import { admins } from './_lib/admins.js'
 
 export async function GET(request: Request): Promise<Response> {
   const me = await readSession(request)
@@ -20,7 +15,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const sql = db()
     // Days and "today" are counted in Taiwan time.
-    const [totals, daily, users, reports] = await sql.transaction([
+    const [totals, daily, users, reports, feedback] = await sql.transaction([
       sql`select
             (select count(*)::int from users) as users,
             (select count(*)::int from users where provider = 'google') as google,
@@ -55,8 +50,15 @@ export async function GET(request: Request): Promise<Response> {
           group by c.id, u.id
           order by c.hidden, count(r.*) desc, max(r.created_at) desc
           limit 200`,
+      // 用戶回饋 (聯繫開發者): open ones first, newest first
+      sql`select f.id, f.kind, f.body, f.device, f.done, f.created_at as "createdAt",
+                 u.id as "userId", u.display_name as "userName", u.handle, u.avatar_url as avatar
+          from feedback f
+          join users u on u.id = f.user_id
+          order by f.done, f.created_at desc
+          limit 300`,
     ])
-    return json({ totals: totals[0], daily, users, reports })
+    return json({ totals: totals[0], daily, users, reports, feedback })
   } catch (e) {
     console.error(e)
     return json({ error: '讀取統計失敗' }, { status: 500 })
@@ -90,6 +92,8 @@ export async function POST(request: Request): Promise<Response> {
       ])
     } else if (body.type === 'dismissCard') {
       await sql`delete from card_reports where card_id = ${id}`
+    } else if (body.type === 'feedbackDone' || body.type === 'feedbackOpen') {
+      await sql`update feedback set done = ${body.type === 'feedbackDone'} where id = ${id}`
     } else {
       return json({ ok: false, error: '不支援的操作' }, { status: 400 })
     }

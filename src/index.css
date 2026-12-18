@@ -4266,3 +4266,34 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .cs-new-pic svg { position: absolute; top: 7%; right: 8%; color: rgb(255 255 255 / .6); }
 .cs-new-label { font-size: 14px; font-weight: 700; letter-spacing: .08em; color: rgb(255 255 255 / .55); }
 @media (min-width: 1024px) { .cs-new-label { font-size: 16px; } }
+
+/* ---------- 聯繫開發者 (FEEDBACK, /me/feedback) ---------- */
+.fb-body { max-width: 640px; }
+@media (min-width: 1024px) { .fb-body { display: flex; flex-direction: column; } }
+.fb-intro { margin: 0; font-size: 15px; line-height: 1.8; letter-spacing: .02em; color: rgb(255 255 255 / .72); }
+.fb-card { gap: 28px; }
+.fb-kinds .set-choice { height: 54px; font-size: 16px; }
+.fb-field { gap: 0; }
+.fb-area { min-height: 168px; border-bottom-color: rgb(255 255 255 / .18); }
+.fb-count { align-self: flex-end; margin-top: -18px; font: 700 13px var(--font-num); letter-spacing: .02em; color: rgb(255 255 255 / .45); }
+.fb-count.over { color: #ff8a7a; }
+.fb-hint { align-self: stretch; margin-top: -14px; text-align: left; }
+.fb-sent { gap: 6px; padding: 18px 22px; border: 1px solid rgb(255 255 255 / .2); }
+.fb-sent b { font-size: 17px; font-weight: 900; letter-spacing: .06em; }
+.fb-sent span { font-size: 14px; line-height: 1.7; color: rgb(255 255 255 / .65); }
+.fb-mail { margin: 0; text-align: center; font-size: 14px; color: rgb(255 255 255 / .55); }
+.fb-mail a { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+
+/* 管理後台: 用戶回饋 */
+.admin-fb { align-items: flex-start; }
+.admin-fb.done { opacity: .55; }
+.admin-fb .admin-user-main { gap: 4px; }
+.admin-fb .admin-user-main a { color: inherit; text-decoration: none; }
+.admin-fb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.admin-fb-kind { padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-weight: 700; }
+.admin-fb-kind.bug { background: rgb(255 143 134 / .18); color: #ff8f86; }
+.admin-fb-kind.idea { background: rgb(242 174 61 / .18); color: #f2ae3d; }
+.admin-fb-body { margin: 2px 0 0; font-size: 14.5px; line-height: 1.65; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.admin-fb-device { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+.admin-fb-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; font-style: normal; font-weight: 700; background: var(--surface-2); color: var(--text); }
+.admin-fb-reply { padding: 5px 12px; border-radius: 999px; background: #fff; color: #161616; font-size: 12.5px; font-weight: 700; text-align: center; text-decoration: none; }

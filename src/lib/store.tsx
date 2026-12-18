@@ -123,6 +123,8 @@ interface Store {
   removeCard: (id: string) => Promise<Ok>
   /** 檢舉 another player's public card */
   reportCard: (id: string, reason: CardReportReason) => Promise<Ok>
+  /** 聯繫開發者: send a suggestion or bug report (read in 管理後台) */
+  sendFeedback: (kind: 'idea' | 'bug' | 'other', body: string) => Promise<Ok>
   /** Chat notifications on this device (see lib/push.ts). */
   pushOn: boolean
   enablePush: () => Promise<Ok>
@@ -386,6 +388,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setCardPublic: (id, isPublic) => act('setCardPublic', { id, isPublic }),
     removeCard: (id) => act('removeCard', { id }),
     reportCard: (id, reason) => act('reportCard', { id, reason }),
+    sendFeedback: (kind, body) => act('sendFeedback', { kind, body, device: navigator.userAgent }),
     pushOn,
     enablePush,
     disablePush,

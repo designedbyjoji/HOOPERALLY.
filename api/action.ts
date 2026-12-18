@@ -10,7 +10,8 @@ import { db, isUniqueViolation, newId, threadKeyOf } from './_lib/db.js'
 import { json, readSession } from './_lib/session.js'
 import { loadState } from './_lib/state.js'
 import { MusicLinkError, resolveMusicLink } from './_lib/music.js'
-import { pushIfAway } from './_lib/push.js'
+import { pushIfAway, pushTo } from './_lib/push.js'
+import { admins } from './_lib/admins.js'
 import { removePhoto, storePhoto } from './_lib/photos.js'
 
 class Fail extends Error {
@@ -142,6 +143,11 @@ const photoVersion = (photo: string | null) => (photo ? newId(/^data:image\/(png
 /** One side of a 球員卡收藏 card as the app renders it: a 1000 × 1400 JPEG (a few hundred KB). */
 const MAX_CARD_PICTURE = 2_000_000
 const CARD_REPORT_REASONS = ['portrait', 'inappropriate', 'impersonation', 'other'] as const
+/** 聯繫開發者: 功能建議 / 問題回報 / 其他. Keep in step with src/pages/Feedback.tsx. */
+const FEEDBACK_KINDS = ['idea', 'bug', 'other'] as const
+const FEEDBACK_LABEL: Record<(typeof FEEDBACK_KINDS)[number], string> = { idea: '功能建議', bug: '問題回報', other: '其他' }
+/** 用戶回饋 a player may send in 24 hours. */
+const MAX_FEEDBACK_PER_DAY = 10
 
 function cardPicture(a: Args, k: 'front' | 'back'): string {
   const v = a[k]
@@ -628,6 +634,28 @@ const actions: Record<string, Handler> = {
     await sql`
       insert into card_reports (card_id, reporter_id, reason) values (${id}, ${me}, ${reason})
       on conflict (card_id, reporter_id) do update set reason = excluded.reason, created_at = now()`
+  },
+
+  /** 聯繫開發者: a suggestion or bug report, kept for 管理後台; the admins get a push. */
+  async sendFeedback(me, a) {
+    const kind = oneOf(a, 'kind', FEEDBACK_KINDS)
+    const body = str(a, 'body', { max: 1000 })
+    if (!body) throw new Fail('請寫下你想說的話')
+    const device = typeof a.device === 'string' ? a.device.slice(0, 300) : ''
+    const sql = db()
+    const [recent] = (await sql`
+      select count(*)::int as n from feedback where user_id = ${me} and created_at > now() - interval '1 day'`) as { n: number }[]
+    if (recent.n >= MAX_FEEDBACK_PER_DAY) throw new Fail('今天已經送出很多則了，謝謝你！明天再來吧')
+    await sql`insert into feedback (id, user_id, kind, body, device) values (${newId('fb')}, ${me}, ${kind}, ${body}, ${device})`
+
+    // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
+    const [sender] = (await sql`select display_name from users where id = ${me}`) as { display_name: string }[]
+    const text = [...body].length > 120 ? [...body].slice(0, 120).join('') + '…' : body
+    await Promise.all(
+      admins().filter((id) => id !== me).map((id) =>
+        pushTo(id, { title: `用戶回饋・${FEEDBACK_LABEL[kind]}`, body: `${sender?.display_name ?? '有人'}：${text}`, url: '/#/admin', tag: 'feedback' }),
+      ),
+    )
   },
 }
 

@@ -113,6 +113,14 @@ export const IconBell = (p: P) => (
   </svg>
 )
 
+/** 聯繫開發者: a speech bubble with a pencil line. */
+export const IconFeedback = (p: P) => (
+  <svg width={38} height={36} viewBox="0 0 38 36" aria-hidden {...p}>
+    <path d="M7 3h24a5 5 0 0 1 5 5v14a5 5 0 0 1-5 5H17l-8 7v-7H7a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5Z" fill="currentColor" />
+    <path d="M10.5 12.5h17M10.5 18h11" stroke="var(--icon-cut, #1c1c1c)" strokeWidth="2.6" strokeLinecap="round" />
+  </svg>
+)
+
 export const IconWalkie = (p: P) => (
   <svg width={26} height={40} viewBox="0 0 26 40" aria-hidden {...p}>
     <path d="M6 2v10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />

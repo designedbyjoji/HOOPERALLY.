@@ -17,7 +17,7 @@ import { ShareProfileButton } from '../components/ShareProfile'
 import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { PlayerCards } from '../components/KeptCards'
-import { FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
+import { FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconFeedback, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 
 /* ---------- shared pieces ---------- */
 
@@ -135,6 +135,10 @@ export function MyProfile() {
             球員卡收藏
           </Link>
           <NotificationsItem />
+          <Link to="/me/feedback" className="me-item">
+            <span className="me-item-icon"><IconFeedback /></span>
+            聯繫開發者
+          </Link>
           {isAdmin(me.id) && (
             <Link to="/admin" className="me-item">
               <span className="me-item-icon"><FigmaGear width={36} height={36} /></span>
