@@ -62,8 +62,16 @@ export async function POST(request: Request): Promise<Response> {
   if (body.op === 'complete') {
     // LINE's return query, e.g. ?code=…&state=…&liffClientId=…&liffRedirectUri=…
     const payload = typeof body.payload === 'string' ? body.payload : ''
-    if (payload.length > 4096 || !/^\?[\w%.~+\-=&]*$/.test(payload) || !/[?&]code=/.test(payload)) {
-      return json({ error: '登入資料不完整，請回到 App 重新按一次 LINE 登入' }, { status: 400 })
+    // a query string only: it is put back into the app's address bar as is
+    if (payload.length > 4096 || !/^\?[^\s#<>"'`\\]*$/.test(payload)) {
+      return json({ error: '登入資料格式不正確，請回到 App 重新按一次 LINE 登入' }, { status: 400 })
+    }
+    const params = new URLSearchParams(payload)
+    if (!params.get('code')) {
+      // e.g. ?error=access_denied when LINE login was cancelled. Name the fields (not their values) to tell what came back.
+      const keys = [...new Set(params.keys())].join(', ') || '無'
+      const why = params.get('error') ? `LINE 回傳：${params.get('error')}` : `收到的欄位：${keys}`
+      return json({ error: `LINE 沒有完成登入（${why}），請回到 App 重新按一次 LINE 登入` }, { status: 400 })
     }
     const rows = await sql`
       update login_handoffs set payload = ${payload}
