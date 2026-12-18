@@ -14,9 +14,12 @@
   /* a page of its own: no nav rail to leave room for, so the mark and the button sit at the edges */
   padding: calc(env(safe-area-inset-top, 0px) + 26px) var(--pad) 14px;
 }
-/* one line: the HOOPERALLY. wordmark, not the app's two-line HOOPER. / RALLY. */
-.tl-mark { display: block; }
-.tl-mark img { display: block; width: 150px; height: auto; }
+/* HOOPERALLY. | DbJ, as in Home's footer (not the app's two-line HOOPER. / RALLY.) */
+.tl-mark { display: flex; align-items: center; gap: 10px; }
+.tl-mark img { display: block; height: auto; }
+.tl-mark-word { width: 120px; }
+.tl-mark-divider { align-self: stretch; width: 2px; min-height: 24px; background: #fff; }
+.tl-mark-credit { width: 82px; }
 .tl-chip {
   display: inline-flex; align-items: center; height: 36px; padding: 0 16px;
   border-radius: 999px; background: #fff; color: var(--surface);
@@ -174,7 +177,10 @@
 
 /* ---------- wide screens: copy left, preview right ---------- */
 @media (min-width: 900px) {
-  .tl-mark img { width: 190px; }
+  .tl-mark { gap: 14px; }
+  .tl-mark-word { width: 150px; }
+  .tl-mark-credit { width: 104px; }
+  .tl-mark-divider { min-height: 30px; }
   .tl-lockup .wordmark { font-size: 22px; }
   .tg-slide, .tl-hero {
     grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); grid-template-rows: none;

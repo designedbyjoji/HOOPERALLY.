@@ -185,7 +185,11 @@ function head({ title, description, path }) {
 
 const header = `
     <header class="tl-top">
-      <a class="tl-mark" href="/" aria-label="HOOPERALLY. 球聚首頁"><img src="/tools/assets/hooperally.svg" alt="HOOPERALLY." width="190" height="14" /></a>
+      <a class="tl-mark" href="/" aria-label="HOOPERALLY. 球聚首頁">
+        <img class="tl-mark-word" src="/tools/assets/hooperally.svg" alt="" width="150" height="11" />
+        <span class="tl-mark-divider" aria-hidden="true"></span>
+        <img class="tl-mark-credit" src="/tools/assets/dbj.svg" alt="" width="110" height="34" />
+      </a>
       <a class="tl-chip" href="/">開啟 App</a>
     </header>`
 
