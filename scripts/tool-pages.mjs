@@ -185,6 +185,10 @@ function head({ title, description, path }) {
 
 /** the page's own heading (or the tool page's path) top left, the button into the app top right;
     no logo here, the HOOPERALLY. | DbJ marks are in the footer */
+/** HOOPERALLY. over SIDELINE TOOLS: the mark of these pages, top left (links to the overview) */
+const brand = (current) =>
+  `      <a class="tl-brand" href="/tools/"${current ? ' aria-current="page"' : ''}><img src="/tools/assets/hooperally.svg" alt="HOOPERALLY." width="200" height="15" /><span>SIDELINE TOOLS</span></a>`
+
 const header = (left) => `
     <header class="tl-top">
 ${left}
@@ -231,7 +235,7 @@ function toolPage(t) {
   return `${head({ title: `${t.title}｜HOOPERALLY. 球聚`, description: t.description, path: `/tools/${t.slug}/` })}
     <script type="application/ld+json">${JSON.stringify(crumbs)}</script>
   </head>
-  <body class="tl">${header(`      <a class="tl-logo" href="/tools/" aria-label="HOOPERALLY. 場邊工具"><img src="/tools/assets/hooperally.svg" alt="HOOPERALLY." width="150" height="11" /></a>`)}
+  <body class="tl">${header(brand(false))}
     <main class="tl-wrap">
       <nav class="tl-switch" aria-label="切換場邊工具">
         <ul>
@@ -266,7 +270,7 @@ function indexPage() {
   const n = TOOLS.length
   return `${head({ title, description, path: '/tools/' })}
   </head>
-  <body class="tl">${header(`      <p class="tl-eyebrow wordmark">SIDELINE TOOLS</p>
+  <body class="tl">${header(`${brand(true)}
       <h1 class="tl-display">籃球場邊工具</h1>
       <p class="tl-lead">從賽前分隊、場上計分與講戰術，到賽後的數據與影片，一支手機搞定整晚比賽。</p>`)}
     <main>
