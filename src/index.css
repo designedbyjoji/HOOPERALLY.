@@ -4273,6 +4273,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .fb-dev { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .fb-marks .hf-wordmark { width: 150px; }
 .fb-marks .hf-credit { width: 104px; }
+.fb-follow { margin: 6px 0 -6px; font-size: 13.5px; font-weight: 700; letter-spacing: .06em; color: rgb(255 255 255 / .6); }
 .fb-ig {
   display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px;
   border: 1.5px solid rgb(255 255 255 / .6); color: #fff; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-decoration: none;
@@ -4316,6 +4317,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   .fb-marks .hf-divider { width: 2.5px; min-height: 44px; }
   .fb-marks .hf-credit { width: 160px; }
   .fb-intro { font-size: 18px; line-height: 1.9; }
+  .fb-follow { margin: 4px 0 -12px; font-size: 15px; }
   .fb-ig { padding: 10px 20px; font-size: 16px; }
   .fb-main { gap: 30px; }
   .fb-card { gap: 34px; padding: 34px 32px; }
