@@ -1,0 +1,35 @@
+/* The 場邊工具 landing pages (made by scripts/tool-pages.mjs). Colours follow src/index.css. */
+:root { color-scheme: dark; }
+body {
+  margin: 0; background: #641919; color: #f6f3ee;
+  font: 16px/1.75 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+a { color: inherit; }
+.top, main, .foot { max-width: 720px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+.top { display: flex; justify-content: space-between; align-items: center; padding-top: 20px; }
+.brand { font-weight: 800; letter-spacing: .04em; text-decoration: none; }
+.top-link { font-size: 14px; color: #f6f3eecc; }
+main { padding-top: 40px; padding-bottom: 48px; }
+.kicker { margin: 0; font-size: 13px; letter-spacing: .08em; color: #f2ae3d; }
+h1 { font-size: 34px; line-height: 1.25; margin: 6px 0 16px; }
+h2 { font-size: 20px; margin: 48px 0 12px; }
+.lead { font-size: 18px; margin: 0 0 28px; }
+.cta {
+  display: inline-block; padding: 14px 28px; border-radius: 999px;
+  background: #f2ae3d; color: #161616; font-weight: 700; text-decoration: none;
+}
+.cta:active { background: #dc9a2c; }
+.note { font-size: 14px; color: #f6f3eeb3; }
+.features { margin: 0; display: grid; gap: 12px; }
+.features div { background: #4f1212; border-radius: 12px; padding: 16px 18px; }
+.features dt { font-weight: 700; }
+.features dd { margin: 4px 0 0; color: #f6f3eed9; }
+.others { padding-left: 20px; }
+.others li { margin: 6px 0; }
+.cards { list-style: none; padding: 0; display: grid; gap: 12px; }
+.cards a { display: block; background: #4f1212; border-radius: 12px; padding: 16px 18px; text-decoration: none; }
+.cards a:active { background: #161616; }
+.cards strong { display: block; font-size: 18px; }
+.cards span { display: block; margin-top: 4px; color: #f6f3eed9; font-size: 15px; }
+.foot { padding-top: 24px; padding-bottom: 48px; border-top: 1px solid #ffffff1f; font-size: 14px; color: #f6f3eeb3; }
+.foot p { margin: 4px 0; }
