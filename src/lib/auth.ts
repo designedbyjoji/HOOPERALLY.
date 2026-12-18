@@ -228,7 +228,10 @@ export function cancelHandoff(): void {
   forgetHandoff()
 }
 
-/** Ask the server whether Safari has finished. 'done': this app now has a session. */
+/**
+ * Ask the server whether Safari has passed LINE's answer back. When it has, this reloads the app
+ * with LINE's return query, so LIFF (which holds the PKCE verifier here) finishes the login.
+ */
 export async function claimHandoff(id: string): Promise<'done' | 'pending'> {
   const r = await fetch('/api/auth/handoff', {
     method: 'POST',
@@ -236,9 +239,10 @@ export async function claimHandoff(id: string): Promise<'done' | 'pending'> {
     credentials: 'same-origin',
     body: JSON.stringify({ op: 'claim', id }),
   })
-  const d = (await r.json().catch(() => ({}))) as { ok?: boolean; pending?: boolean; error?: string }
-  if (r.ok && d.ok) {
+  const d = (await r.json().catch(() => ({}))) as { ok?: boolean; pending?: boolean; payload?: string; error?: string }
+  if (r.ok && d.ok && d.payload) {
     cancelHandoff()
+    location.replace(location.origin + location.pathname + d.payload)
     return 'done'
   }
   if (r.ok && d.pending) return 'pending'
@@ -246,16 +250,38 @@ export async function claimHandoff(id: string): Promise<'done' | 'pending'> {
   throw new Error(d.error || 'LINE 登入失敗，請稍後再試')
 }
 
-/** In Safari after a LINE login that started in the home-screen app: the handoff to confirm. */
-export function handoffToComplete(): string | null {
-  return sessionStorage.getItem(HANDOFF_DONE_KEY)
+/**
+ * Safari, opened by LINE for a login that started in the home-screen app (?handoff=… in the URL).
+ * Don't sign in here: keep LINE's return query for the app and clean the address bar. True if so.
+ * Call before anything else reads the URL (it decides whether to show HandoffPage).
+ */
+export function captureHandoffReturn(): boolean {
+  const q = new URLSearchParams(location.search)
+  const id = q.get('handoff')
+  if (!id || isIosHomeScreenApp()) return false
+  q.delete('handoff')
+  sessionStorage.setItem(HANDOFF_DONE_KEY, JSON.stringify({ id, payload: '?' + q.toString() }))
+  history.replaceState(null, '', location.pathname + '#/handoff')
+  return true
 }
-export async function completeHandoff(id: string): Promise<void> {
+
+/** In Safari: the handoff waiting for the person to confirm, if any. */
+export function handoffToComplete(): { id: string; payload: string } | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(HANDOFF_DONE_KEY) || 'null')
+  } catch {
+    return null
+  }
+}
+export function dropHandoffToComplete(): void {
+  sessionStorage.removeItem(HANDOFF_DONE_KEY)
+}
+export async function completeHandoff(h: { id: string; payload: string }): Promise<void> {
   const r = await fetch('/api/auth/handoff', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     credentials: 'same-origin',
-    body: JSON.stringify({ op: 'complete', id }),
+    body: JSON.stringify({ op: 'complete', id: h.id, payload: h.payload }),
   })
   const d = (await r.json().catch(() => ({}))) as { ok?: boolean; error?: string }
   if (!r.ok || !d.ok) throw new Error(d.error || '無法完成登入，請稍後再試')
@@ -309,10 +335,7 @@ async function lineSignIn(liff: Liff): Promise<boolean> {
 /** Finish a LINE login after the redirect back (or inside the LINE app). */
 export async function resumeLine(): Promise<boolean> {
   const liff = await loadLiff()
-  const handoff = new URLSearchParams(location.search).get('handoff')
   const id = await lineSignIn(liff)
-  // A login started in the home-screen app: Safari still has to pass it back (see HandoffPage).
-  if (id && handoff && !isIosHomeScreenApp()) sessionStorage.setItem(HANDOFF_DONE_KEY, handoff)
   // Drop ?code=…&state=… from the address bar.
   if (location.search) history.replaceState(null, '', location.pathname + location.hash)
   return id

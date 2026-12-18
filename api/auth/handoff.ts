@@ -1,16 +1,17 @@
 /**
- * POST /api/auth/handoff  { op: 'start' | 'complete' | 'claim', id? }
+ * POST /api/auth/handoff  { op: 'start' | 'complete' | 'claim', id?, payload? }
  *
  * LINE login from the iPhone home-screen app: after the LINE app approves, iOS opens the return
- * URL in Safari, whose cookies the home-screen app can't see. So:
+ * URL in Safari. Safari can't finish that login: LIFF's PKCE code verifier is in the app's storage.
  * - start    (home-screen app): a new handoff id, plus a secret kept in this app's own HttpOnly cookie.
  *            The id rides along in LINE's return URL; the secret never leaves the app.
- * - complete (Safari, signed in by then, after the user confirms): attach this user to the handoff.
- * - claim    (home-screen app, polling): with the id and its cookie secret, swap a completed
- *            handoff for a session of its own. Single use; everything expires after 10 minutes.
+ * - complete (Safari, after the user confirms): store LINE's return query (?code=…&state=…).
+ *            Useless on its own: the code can only be redeemed with the app's verifier.
+ * - claim    (home-screen app, polling): with the id and its cookie secret, take that query back
+ *            and reload with it, so LIFF finishes the login in the app. Single use; 10 minute expiry.
  */
 import { db } from '../_lib/db.js'
-import { createSession, json, readSession, sessionCookie } from '../_lib/session.js'
+import { json } from '../_lib/session.js'
 
 const COOKIE = 'hooperally_handoff'
 const TTL_MIN = 10
@@ -39,7 +40,7 @@ function readCookie(request: Request): string {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  let body: { op?: unknown; id?: unknown }
+  let body: { op?: unknown; id?: unknown; payload?: unknown }
   try {
     body = (await request.json()) as typeof body
   } catch {
@@ -59,11 +60,14 @@ export async function POST(request: Request): Promise<Response> {
   if (!id) return json({ error: '登入連結無效' }, { status: 400 })
 
   if (body.op === 'complete') {
-    const userId = await readSession(request)
-    if (!userId) return json({ error: '請先登入' }, { status: 401 })
+    // LINE's return query, e.g. ?code=…&state=…&liffClientId=…&liffRedirectUri=…
+    const payload = typeof body.payload === 'string' ? body.payload : ''
+    if (payload.length > 4096 || !/^\?[\w%.~+\-=&]*$/.test(payload) || !/[?&]code=/.test(payload)) {
+      return json({ error: '登入資料不完整，請回到 App 重新按一次 LINE 登入' }, { status: 400 })
+    }
     const rows = await sql`
-      update login_handoffs set user_id = ${userId}
-      where id = ${id} and user_id is null and created_at > now() - make_interval(mins => ${TTL_MIN})
+      update login_handoffs set payload = ${payload}
+      where id = ${id} and payload is null and created_at > now() - make_interval(mins => ${TTL_MIN})
       returning id`
     if (!rows.length) return json({ error: '這個登入連結已過期，請回到 App 重新按一次 LINE 登入' }, { status: 410 })
     return json({ ok: true })
@@ -74,18 +78,14 @@ export async function POST(request: Request): Promise<Response> {
     if (!secret) return json({ error: '登入已過期，請重新按一次 LINE 登入' }, { status: 410 })
     const hash = await sha256(secret)
     const [row] = await sql`
-      select user_id from login_handoffs
+      select payload from login_handoffs
       where id = ${id} and secret_hash = ${hash} and created_at > now() - make_interval(mins => ${TTL_MIN})`
     if (!row) return json({ error: '登入已過期，請重新按一次 LINE 登入' }, { status: 410 })
-    if (!row.user_id) return json({ pending: true })
-    // single use: only the request that deletes the row gets the session
-    const taken = await sql`delete from login_handoffs where id = ${id} and secret_hash = ${hash} returning user_id`
+    if (!row.payload) return json({ pending: true })
+    // single use: only the request that deletes the row gets the query
+    const taken = await sql`delete from login_handoffs where id = ${id} and secret_hash = ${hash} returning payload`
     if (!taken.length) return json({ error: '登入已過期，請重新按一次 LINE 登入' }, { status: 410 })
-    const token = await createSession(taken[0].user_id as string)
-    const headers = new Headers()
-    headers.append('set-cookie', sessionCookie(request, token))
-    headers.append('set-cookie', handoffCookie(request, '', 0))
-    return json({ ok: true }, { headers })
+    return json({ ok: true, payload: taken[0].payload }, { headers: { 'set-cookie': handoffCookie(request, '', 0) } })
   }
 
   return json({ error: '格式錯誤' }, { status: 400 })

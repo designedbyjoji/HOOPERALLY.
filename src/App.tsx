@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { rememberReturn, peekReturn, clearReturn } from './lib/returnTo'
 import { HashRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { StoreProvider, useStore } from './lib/store'
-import { handoffToComplete, resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
+import { captureHandoffReturn, resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
 import { AppNav, UIProvider } from './components/ui'
 import { MessageBanner } from './components/MessageBanner'
 import { HandoffPage, Login, Splash, Welcome } from './pages/Auth'
@@ -77,14 +77,15 @@ function Shell() {
 /** Finishes a LINE login when LINE redirects back here (or when opened inside the LINE app). */
 function useLineResume(): boolean {
   const { refresh } = useStore()
-  const [pending, setPending] = useState(shouldResumeLine)
+  // Safari opened by LINE for the home-screen app: pass LINE's answer back instead (HandoffPage).
+  const [pending, setPending] = useState(() => !captureHandoffReturn() && shouldResumeLine())
   useEffect(() => {
     if (!pending) return
     resumeLine()
       .then(async (signedIn) => {
         if (!signedIn) return
         const u = await refresh()
-        if (u) location.hash = handoffToComplete() ? '#/handoff' : u.profileComplete ? '#/' : '#/welcome'
+        if (u) location.hash = u.profileComplete ? '#/' : '#/welcome'
       })
       .catch((e: Error) => setAuthError(e.message || 'LINE 登入失敗，請稍後再試'))
       .finally(() => setPending(false))

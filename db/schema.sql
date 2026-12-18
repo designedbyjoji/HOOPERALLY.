@@ -212,12 +212,15 @@ insert into courts (id, name, address, lat, lng, indoor, hue) values
   ('c-dajia', '大佳河濱公園籃球場', '台北市中山區濱江街5號', 25.0756, 121.539, false, 140)
 on conflict (id) do nothing;
 
--- LINE login from the iPhone home-screen app: LINE sends the user back to Safari, not to the app.
--- The app opens a handoff, Safari attaches the signed-in user to it, the app claims it for its own session.
+-- LINE login from the iPhone home-screen app: LINE sends the user back to Safari, not to the app,
+-- and only the app holds LIFF's PKCE verifier. So the app opens a handoff, Safari stores LINE's return
+-- query (payload: ?code=…&state=…) on it, and the app claims that query and finishes the login itself.
 -- secret_hash: SHA-256 of a secret that only the app's own cookie holds; rows live 10 minutes.
 create table if not exists login_handoffs (
   id          text primary key,
   secret_hash text not null,
-  user_id     text references users (id) on delete cascade,
+  payload     text,
   created_at  timestamptz not null default now()
 );
+alter table login_handoffs add column if not exists payload text;
+alter table login_handoffs drop column if exists user_id;

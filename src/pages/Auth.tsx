@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
-import { cancelHandoff, claimHandoff, completeHandoff, externalBrowserUrl, googleConfigured, handoffCode, handoffToComplete, inAppBrowser, lineConfigured, pendingHandoff, prepareLine, renderGoogleButton, startLineLogin, takeAuthError } from '../lib/auth'
+import { cancelHandoff, claimHandoff, completeHandoff, dropHandoffToComplete, externalBrowserUrl, googleConfigured, handoffCode, handoffToComplete, inAppBrowser, lineConfigured, pendingHandoff, prepareLine, renderGoogleButton, startLineLogin, takeAuthError } from '../lib/auth'
 import { useUI } from '../components/ui'
 import { peekReturn } from '../lib/returnTo'
 import { BasicInfoSection, HomeAreaSection, IdentitySection, PlayerCard, useProfileForm } from './Profile'
@@ -93,10 +93,8 @@ export function Login() {
     const tick = async () => {
       if (stop || document.visibilityState !== 'visible') return
       try {
-        if ((await claimHandoff(waiting)) === 'done') {
-          stop = true
-          await done()
-        }
+        // 'done' reloads the app with LINE's answer, and LINE login finishes on that load
+        if ((await claimHandoff(waiting)) === 'done') stop = true
       } catch (e) {
         stop = true
         setWaiting(null)
@@ -315,36 +313,36 @@ export function Welcome() {
 }
 
 /**
- * Safari, after a LINE login that started in the iPhone home-screen app: confirm to pass the login
+ * Safari, opened by LINE for a login that started in the iPhone home-screen app: pass LINE's answer
  * back to the app. Confirming is deliberate: a login link made by someone else would otherwise
- * hand them this account, so the page shows the same code as the app and waits for a tap.
+ * hand them this LINE account, so the page shows the same code as the app and waits for a tap.
  */
 export function HandoffPage() {
-  const { me } = useStore()
   const nav = useNavigate()
   const { toast } = useUI()
-  const [id] = useState(handoffToComplete)
+  const [h] = useState(handoffToComplete)
   const [code, setCode] = useState('')
   const [state, setState] = useState<'ask' | 'sending' | 'done'>('ask')
   useEffect(() => {
-    if (id) handoffCode(id).then(setCode, () => {})
-  }, [id])
+    if (h) handoffCode(h.id).then(setCode, () => {})
+  }, [h])
 
-  if (!id || !me) return <Navigate to="/" replace />
+  if (!h) return <Navigate to="/" replace />
 
   const confirm = async () => {
     setState('sending')
     try {
-      await completeHandoff(id)
+      await completeHandoff(h)
+      dropHandoffToComplete()
       setState('done')
     } catch (e) {
       toast((e as Error).message)
       setState('ask')
     }
   }
-  const stay = () => {
-    sessionStorage.removeItem('hooperally.handoffToComplete')
-    nav(me.profileComplete ? '/' : '/welcome', { replace: true })
+  const notMe = () => {
+    dropHandoffToComplete()
+    nav('/', { replace: true })
   }
 
   return (
@@ -355,20 +353,20 @@ export function HandoffPage() {
           {state === 'done' ? (
             <>
               <h1 className="auth-heading">完成了！</h1>
-              <p className="auth-handoff-text">請回到主畫面的 HOOPERALLY App，會自動登入。這個 Safari 頁面可以關掉了。</p>
+              <p className="auth-handoff-text">請回到主畫面的 HOOPERALLY App，會自動用 LINE 登入。這個 Safari 頁面可以關掉了。</p>
             </>
           ) : (
             <>
               <h1 className="auth-heading">回到 App 完成登入</h1>
               <p className="auth-handoff-text">
-                {me.displayName}，你剛剛是從主畫面的 HOOPERALLY App 按下 LINE 登入的嗎？確認 App 上顯示的代碼和這裡一樣，再按確認。
+                你剛剛是從主畫面的 HOOPERALLY App 按下 LINE 登入的嗎？確認 App 上顯示的代碼和這裡一樣，再按確認。
               </p>
               {code && <p className="auth-handoff-code">代碼 <b>{code}</b></p>}
               <div className="auth-buttons">
                 <button className="btn btn-block btn-line" onClick={confirm} disabled={state === 'sending'}>
                   {state === 'sending' ? '處理中…' : '確認，在 App 登入'}
                 </button>
-                <button className="auth-handoff-cancel" onClick={stay}>不是，留在瀏覽器使用</button>
+                <button className="auth-handoff-cancel" onClick={notMe}>不是我，取消</button>
               </div>
             </>
           )}
