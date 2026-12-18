@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
+import { rememberReturn } from '../lib/returnTo'
 import { gamesOf, userOf } from '../lib/selectors'
 import { formatDotDate, gameStart, isPast, uid } from '../lib/utils'
 import { Avatar, useLightChrome, useUI } from '../components/ui'
@@ -261,7 +262,8 @@ export function PlayerFace({ p, size }: { p: Player; size: number }) {
 
 /** 球局名單: type names, import a game's Hooper, remove players. */
 function RosterSheet({ st, setSt, onClose }: { st: Saved; setSt: (f: (s: Saved) => Saved) => void; onClose: () => void }) {
-  const { db, me } = useStore() // signed out (分隊器 is open to guests): no 匯入球局名單
+  const { db, me } = useStore()
+  const nav = useNavigate()
   const { toast, confirm } = useUI()
   const [name, setName] = useState('')
   const [importing, setImporting] = useState(false)
@@ -305,6 +307,15 @@ function RosterSheet({ st, setSt, onClose }: { st: Saved; setSt: (f: (s: Saved) 
     if (await confirm({ title: '清空球局名單？', message: '名單和分隊結果都會清除。', confirmText: '清空', danger: true })) setSt((s) => ({ ...EMPTY, count: s.count }))
   }
 
+  /** 匯入球局名單 reads the user's own games; a guest (分隊器 is open to them) is asked to sign in, then comes back here */
+  const startImport = async () => {
+    if (me) return setImporting(true)
+    if (await confirm({ title: '登入後就能匯入球局名單', message: '登入 HOOPERALLY. 球聚後，可以直接把球局裡已加入的球友帶進名單，連大頭貼一起顯示。目前的名單會保留。', confirmText: '登入' })) {
+      rememberReturn('/teams')
+      nav('/login')
+    }
+  }
+
   const importGame = (g: Game) => {
     setImporting(false)
     const players = g.playerIds
@@ -345,12 +356,10 @@ function RosterSheet({ st, setSt, onClose }: { st: Saved; setSt: (f: (s: Saved) 
               </button>
             </form>
 
-            {me && (
-              <button type="button" className="ts-import" onClick={() => setImporting(true)}>
-                <IconImport />
-                匯入球局名單
-              </button>
-            )}
+            <button type="button" className="ts-import" onClick={startImport}>
+              <IconImport />
+              匯入球局名單
+            </button>
 
             {st.roster.length > 0 ? (
               <ul className="ts-chips">

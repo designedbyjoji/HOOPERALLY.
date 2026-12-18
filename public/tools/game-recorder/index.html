@@ -2,7 +2,7 @@
 <html lang="zh-Hant-TW">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -19,36 +19,66 @@
     <meta property="og:image" content="https://hooperally.com/og.png?v=6" />
     <meta property="og:locale" content="zh_TW" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preload" href="/fonts/dela/100-00.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/fonts/fonts.css" />
     <link rel="stylesheet" href="/tools/tools.css" />
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"HOOPERALLY. 球聚","item":"https://hooperally.com/"},{"@type":"ListItem","position":2,"name":"場邊工具","item":"https://hooperally.com/tools/"},{"@type":"ListItem","position":3,"name":"賽事錄影","item":"https://hooperally.com/tools/game-recorder/"}]}</script>
   </head>
   <body>
-    <header class="top"><a class="brand" href="/">HOOPERALLY.</a><a class="top-link" href="/tools/">場邊工具</a></header>
-    <main>
-      <p class="kicker">HOOPERALLY. 場邊工具</p>
-      <h1>籃球賽事錄影</h1>
-      <p class="lead">手機橫拿對著球場，畫面下方就有一條像轉播一樣的計分條。邊錄邊記分，錄完的影片直接帶比分，不必再後製。</p>
-      <p><a class="cta" href="/#/gamecam">開啟賽事錄影</a></p>
-      <p class="note">使用 Google 或 LINE 帳號登入 HOOPERALLY. 球聚即可使用，手機、平板、電腦的瀏覽器都能開，不用另外安裝 App。</p>
-      <h2>功能</h2>
-      <dl class="features">
-        <div><dt>計分條直接錄進影片</dt><dd>比分、節次、比賽時間、進攻計時和暫停次數都會出現在錄好的影片裡。</dd></div>
-        <div><dt>邊錄邊記分</dt><dd>點比分加一、長按扣一；點時間開始或暫停；點節次換下一節。</dd></div>
-        <div><dt>多種計分條樣式</dt><dd>可以切換不同的計分條樣式，並設定比賽名稱、賽制與要顯示的項目。</dd></div>
-        <div><dt>自訂賽制</dt><dd>單節時間、進攻秒數與進攻時間重跑方式都能自己設定。</dd></div>
-      </dl>
-      <h2>其他場邊工具</h2>
-      <ul class="others">
-        <li><a href="/tools/scoreboard/">籃球計分板</a></li>
-        <li><a href="/tools/tactics-board/">籃球戰術板</a></li>
-        <li><a href="/tools/team-picker/">隨機分隊器</a></li>
-        <li><a href="/tools/stat-sheet/">籃球數據紀錄台</a></li>
-        <li><a href="/tools/player-card/">籃球球員卡生成器</a></li>
+    <header class="top">
+      <a class="top-mark wordmark" href="/" aria-label="HOOPERALLY. 球聚首頁">HOOPER.<br />RALLY.</a>
+      <nav class="top-nav" aria-label="網站">
+        <a class="chip" href="/tools/">場邊工具</a>
+        <a class="chip chip-solid" href="/">開啟 App</a>
+      </nav>
+    </header>
+    <main class="wrap">
+      <nav class="crumbs" aria-label="目前位置"><a href="/">HOOPERALLY.</a><span aria-hidden="true">/</span><a href="/tools/">場邊工具</a><span aria-hidden="true">/</span><span>賽事錄影</span></nav>
+      <section class="hero">
+        <div class="hero-mark">
+          <span class="glass-circle glass-lg"><svg width="68" height="53" viewBox="0 0 46 36" aria-hidden="true"><circle cx="10" cy="8" r="7" fill="currentColor"></circle><circle cx="25" cy="8" r="7" fill="currentColor"></circle><circle cx="10" cy="8" r="2.6" fill="#161616"></circle><circle cx="25" cy="8" r="2.6" fill="#161616"></circle><rect x="1" y="14" width="32" height="21" rx="3" fill="currentColor"></rect><path d="M35 20.5 45 14.5v20l-10-6z" fill="currentColor"></path></svg></span>
+          <p class="lockup"><span class="wordmark">GAME CAM</span><span class="lockup-sub">賽事錄影</span></p>
+        </div>
+        <div class="hero-text">
+          <h1>籃球賽事錄影</h1>
+          <p class="lead">手機橫拿對著球場，畫面下方就有一條像轉播一樣的計分條。邊錄邊記分，錄完的影片直接帶比分，不必再後製。</p>
+          <div class="tags"><span class="tag">Google／LINE 登入</span><span class="tag">免安裝</span></div>
+          <a class="cta" href="/#/gamecam">開啟賽事錄影<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5.5 4H12v6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <p class="note">用 Google 或 LINE 帳號登入 HOOPERALLY. 球聚就能使用，手機、平板、電腦的瀏覽器都能開。</p>
+        </div>
+      </section>
+
+      <h2 class="section-title">功能</h2>
+      <ol class="features">
+        <li><span class="num">01</span><h3>計分條直接錄進影片</h3><p>比分、節次、比賽時間、進攻計時和暫停次數都會出現在錄好的影片裡。</p></li>
+        <li><span class="num">02</span><h3>邊錄邊記分</h3><p>點比分加一、長按扣一；點時間開始或暫停；點節次換下一節。</p></li>
+        <li><span class="num">03</span><h3>多種計分條樣式</h3><p>可以切換不同的計分條樣式，並設定比賽名稱、賽制與要顯示的項目。</p></li>
+        <li><span class="num">04</span><h3>自訂賽制</h3><p>單節時間、進攻秒數與進攻時間重跑方式都能自己設定。</p></li>
+      </ol>
+
+      <h2 class="section-title">其他場邊工具</h2>
+      <ul class="quick-actions">
+        <li><a class="quick-action" href="/tools/scoreboard/"><span class="glass-circle"><span class="svg-file " style="width:34px;height:29px" aria-hidden="true"><svg width="32" height="27" viewBox="0 0 32 27" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M21.446 19.8458H25.8715C26.2185 19.8458 26.5094 19.7299 26.7443 19.4983C26.9791 19.2666 27.0971 18.9796 27.0983 18.6374V11.6525C27.0983 11.3103 26.9803 11.0233 26.7443 10.7916C26.5082 10.56 26.2173 10.4435 25.8715 10.4424H21.446C21.0991 10.4424 20.8082 10.5588 20.5733 10.7916C20.3373 11.0233 20.2193 11.3103 20.2193 11.6525V18.6374C20.2193 18.9796 20.3373 19.2666 20.5733 19.4983C20.8082 19.7311 21.0991 19.8458 21.446 19.8458ZM21.7859 18.3021H25.5317V11.9878H21.7859V18.3021ZM6.12668 19.8458H10.9947C11.2213 19.8458 11.4084 19.773 11.5559 19.6275C11.7046 19.482 11.7789 19.298 11.7789 19.0757C11.7789 18.8522 11.7046 18.6676 11.5559 18.5221C11.4084 18.3754 11.2213 18.3021 10.9947 18.3021H6.46833V15.8155H10.4159C10.7581 15.8155 11.0709 15.6764 11.3541 15.3981C11.6373 15.1187 11.7789 14.8103 11.7789 14.4726V11.6525C11.7789 11.3103 11.6609 11.0233 11.4249 10.7916C11.1901 10.5588 10.8992 10.4424 10.5522 10.4424H5.68413C5.45873 10.4424 5.27167 10.5157 5.12298 10.6624C4.97546 10.8079 4.9017 10.9919 4.9017 11.2142C4.9017 11.4377 4.97546 11.6222 5.12298 11.7678C5.27167 11.9144 5.45873 11.9878 5.68413 11.9878H10.2123V14.4726H6.26299C5.92075 14.4726 5.60801 14.6123 5.32478 14.8917C5.04155 15.1711 4.89993 15.4796 4.89993 15.8172V18.6374C4.89993 18.9796 5.01794 19.2666 5.25397 19.4983C5.49 19.7299 5.7809 19.8446 6.12668 19.8458ZM2.85889 27C2.04459 27 1.36424 26.7305 0.817839 26.1915C0.271435 25.6525 -0.00117632 24.9814 3.81509e-06 24.1781V6.31433C3.81509e-06 5.5099 0.272616 4.83878 0.817839 4.30094C1.36306 3.76311 2.04341 3.49361 2.85889 3.49244H8.03319V0.87312C8.03319 0.625157 8.11817 0.41794 8.2881 0.251467C8.45804 0.0849946 8.6687 0.0011761 8.92007 1.19604e-05C9.17144 -0.00115218 9.3815 0.0826663 9.55026 0.251467C9.71902 0.420268 9.8034 0.627486 9.8034 0.87312V3.49244H22.1948V0.87312C22.1948 0.625157 22.2798 0.41794 22.4497 0.251467C22.6197 0.0849946 22.8303 0.0011761 23.0817 1.19604e-05C23.3331 -0.00115218 23.5431 0.0826663 23.7119 0.251467C23.8807 0.420268 23.965 0.627486 23.965 0.87312V3.49244H29.1393C29.9536 3.49244 30.634 3.76194 31.1804 4.30094C31.7268 4.83994 32 5.51049 32 6.31258V24.1781C32 24.9814 31.7268 25.6525 31.1804 26.1915C30.634 26.7305 29.9536 27 29.1393 27H2.85889ZM16.5603 12.9447C16.7078 12.7992 16.7815 12.6153 16.7815 12.3929C16.7815 12.1706 16.7078 11.986 16.5603 11.8394C16.4128 11.6927 16.2263 11.6193 16.0009 11.6193C15.7755 11.6193 15.5884 11.6921 15.4397 11.8376C15.291 11.9831 15.2167 12.1671 15.2167 12.3894C15.2167 12.6118 15.2904 12.7963 15.438 12.943C15.5855 13.0896 15.7719 13.163 15.9973 13.163C16.2228 13.163 16.4098 13.0902 16.5585 12.9447M16.5585 18.6548C16.7072 18.5082 16.7815 18.3236 16.7815 18.1013C16.7815 17.8789 16.7078 17.6944 16.5603 17.5477C16.4128 17.4011 16.2263 17.3277 16.0009 17.3277C15.7755 17.3277 15.5884 17.4005 15.4397 17.546C15.291 17.6915 15.2167 17.876 15.2167 18.0995C15.2167 18.3231 15.2904 18.5076 15.438 18.6531C15.5855 18.7986 15.7719 18.8714 15.9973 18.8714C16.2228 18.8714 16.4098 18.7986 16.5585 18.6531M16.5585 7.23633C16.7072 7.09081 16.7815 6.90688 16.7815 6.68453C16.7815 6.46218 16.7078 6.27708 16.5603 6.12923C16.4128 5.98138 16.2263 5.90804 16.0009 5.90921C15.7755 5.91037 15.5884 5.98313 15.4397 6.12748C15.291 6.27184 15.2167 6.45635 15.2167 6.68103C15.2167 6.90571 15.2904 7.09023 15.438 7.23458C15.5855 7.37894 15.7719 7.45228 15.9973 7.45461C16.2228 7.45694 16.4098 7.38418 16.5585 7.23633ZM16.5585 24.3632C16.7072 24.2177 16.7815 24.0332 16.7815 23.8097C16.7815 23.5861 16.7078 23.4016 16.5603 23.2561C16.4128 23.1106 16.2263 23.0373 16.0009 23.0361C15.7755 23.0349 15.5884 23.1077 15.4397 23.2544C15.291 23.401 15.2167 23.5856 15.2167 23.8079C15.2167 24.0303 15.2904 24.2148 15.438 24.3615C15.5855 24.5082 15.7719 24.5815 15.9973 24.5815C16.2228 24.5815 16.4098 24.5087 16.5585 24.3632Z" fill="currentColor"/>
+</svg>
+</span></span><span class="quick-label">計分版</span></a></li>
+        <li><a class="quick-action" href="/tools/tactics-board/"><span class="glass-circle"><span class="svg-file " style="width:32px;height:32px" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M7.52204 5.45054L10.9011 8.81489L8.81489 10.9011L5.45054 7.52204L2.08619 10.9011L0 8.81489L3.37904 5.45054L0 2.08619L2.08619 0L5.45054 3.37904L8.81489 0L10.9011 2.08619M30 21.1851L27.9138 19.0989L24.5495 22.478L21.1851 19.0989L19.0989 21.1851L22.478 24.5495L19.0989 27.9138L21.1851 30L24.5495 26.621L27.9138 30L30 27.9138L26.621 24.5495M27.3408 7.40451L22.6102 13.5309L20.2889 11.665L22.0078 9.46131C19.8154 9.90668 17.7702 10.8963 16.0603 12.3391C14.3505 13.7819 13.031 15.6316 12.2233 17.7179C13.502 18.6401 14.4092 19.9888 14.781 21.5209C15.1529 23.0529 14.965 24.6674 14.2513 26.0732C13.5376 27.4789 12.345 28.5833 10.8887 29.1872C9.43237 29.7911 7.8082 29.8546 6.30915 29.3664C4.8101 28.8782 3.53485 27.8704 2.71345 26.5248C1.89204 25.1791 1.57855 23.5842 1.82953 22.0278C2.0805 20.4713 2.87942 19.0558 4.08217 18.0366C5.28491 17.0173 6.81231 16.4614 8.38883 16.4691C8.77374 16.4707 9.15756 16.5101 9.53477 16.5867C10.5526 14.0607 12.1778 11.8247 14.2664 10.077C16.355 8.32925 18.8424 7.12367 21.5083 6.56709L19.4074 4.98041L21.2733 2.65916M12.0617 23.0803C12.0617 22.3539 11.8463 21.6438 11.4427 21.0398C11.0391 20.4358 10.4655 19.965 9.79438 19.687C9.12325 19.409 8.38476 19.3363 7.67229 19.478C6.95983 19.6197 6.30538 19.9695 5.79172 20.4832C5.27806 20.9969 4.92826 21.6513 4.78654 22.3638C4.64482 23.0762 4.71755 23.8147 4.99555 24.4859C5.27354 25.157 5.7443 25.7306 6.3483 26.1342C6.9523 26.5378 7.66241 26.7532 8.38883 26.7532C9.36294 26.7532 10.2971 26.3662 10.9859 25.6774C11.6747 24.9886 12.0617 24.0544 12.0617 23.0803Z" fill="currentColor"/>
+</svg>
+</span></span><span class="quick-label">戰術版</span></a></li>
+        <li><a class="quick-action" href="/tools/team-picker/"><span class="glass-circle"><svg width="36" height="33" viewBox="0 0 44 40" aria-hidden="true"><rect x="1" y="7" width="15" height="31" rx="3" fill="#2b6ae6"></rect><rect x="28" y="7" width="15" height="31" rx="3" fill="#d9413a"></rect><rect x="20.6" y="0" width="2.8" height="40" rx="1.4" fill="currentColor"></rect></svg></span><span class="quick-label">分隊器</span></a></li>
+        <li><a class="quick-action" href="/tools/stat-sheet/"><span class="glass-circle"><svg width="32" height="32" viewBox="0 0 40 40" aria-hidden="true"><rect x="1.5" y="1.5" width="37" height="37" rx="2" fill="none" stroke="currentColor" stroke-width="2.4"></rect><path d="M11 30V13M20 30V20M29 30V17" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path></svg></span><span class="quick-label">紀錄台</span></a></li>
+        <li><a class="quick-action" href="/tools/player-card/"><span class="glass-circle"><svg width="27" height="37" viewBox="0 0 34 46" aria-hidden="true"><rect x="1.5" y="1.5" width="31" height="43" rx="3" fill="none" stroke="currentColor" stroke-width="2.6"></rect><rect x="6" y="6" width="22" height="18" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"></rect><circle cx="17" cy="13" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M10.5 23.5c.8-4 3.4-6 6.5-6s5.7 2 6.5 6" fill="none" stroke="currentColor" stroke-width="1.8"></path><path d="M6 29h22M6 32.5h22M6 36h22M6 39.5h22" stroke="currentColor" stroke-width="1.4"></path></svg></span><span class="quick-label">球員卡生成器</span></a></li>
       </ul>
     </main>
     <footer class="foot">
-      <p><a href="/">HOOPERALLY. 球聚</a>：籃球揪團、找球局、找球友</p>
-      <p><a href="/privacy.html">隱私權政策</a> · <a href="/terms.html">服務條款</a> · <a href="https://www.instagram.com/jojicoltd/" rel="noopener">Designed by Joji Co., Ltd</a></p>
+      <div class="foot-marks">
+        <a href="/" aria-label="HOOPERALLY. 球聚"><img class="foot-wordmark" src="/tools/assets/hooperally.svg" alt="HOOPERALLY." width="150" height="11" /></a>
+        <span class="foot-divider" aria-hidden="true"></span>
+        <a href="https://www.instagram.com/jojicoltd/" rel="noopener" aria-label="Designed by Joji Co., Ltd 的 Instagram"><img class="foot-credit" src="/tools/assets/dbj.svg" alt="Designed by Joji Co., Ltd presents" width="110" height="34" /></a>
+      </div>
+      <p class="foot-links"><a href="/privacy.html">隱私權政策</a><a href="/terms.html">服務條款</a><a href="https://www.instagram.com/jojicoltd/" rel="noopener">Instagram</a></p>
+      <p class="foot-copy">© 2026 Designed by Joji Co., Ltd. All Rights Reserved.</p>
     </footer>
   </body>
 </html>

@@ -2,11 +2,17 @@
  * Writes the search-engine landing pages for the 場邊工具 to public/tools/<slug>/index.html,
  * plus the overview at public/tools/index.html and public/sitemap.xml.
  * The app itself uses hash URLs that Google can't see, so each tool gets a plain page here that
- * explains it and links into the app (/#/<route>). Run: node scripts/tool-pages.mjs
+ * explains it and links into the app (/#/<route>).
+ * The pages wear the app's own look: the HOOPER./RALLY. wordmark, the tools' icons in glass circles
+ * (rendered from src/components/Icons.tsx through Vite), the HOOPERALLY. | DbJ footer and its copyright.
+ * Run: node scripts/tool-pages.mjs
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
 
 const SITE = 'https://hooperally.com'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -120,7 +126,27 @@ const TOOLS = [
   },
 ]
 
+/** How each tool looks in the app: its header (wordmark + 中文) and its 主頁 icon at the size Home draws it. */
+const LOOK = {
+  scoreboard: { en: 'SCOREBOARD', sub: '計分版', icon: 'FigmaScoreboard', w: 34, h: 29 },
+  'tactics-board': { en: 'CLIPBOARD', sub: '戰術版', icon: 'FigmaTactics', w: 32, h: 32 },
+  'team-picker': { en: 'TEAM SPLIT', sub: '分隊器', icon: 'IconTeamSplit', w: 36, h: 33 },
+  'stat-sheet': { en: "SCORER'S TABLE", sub: '紀錄台', icon: 'IconStats', w: 32, h: 32 },
+  'game-recorder': { en: 'GAME CAM', sub: '賽事錄影', icon: 'IconVideoCam', w: 40, h: 31 },
+  'player-card': { en: 'HOOPER CARD', sub: '球員卡生成器', icon: 'IconPlayerCard', w: 27, h: 37 },
+}
+
+const COPYRIGHT = '© 2026 Designed by Joji Co., Ltd. All Rights Reserved.'
+const INSTAGRAM = 'https://www.instagram.com/jojicoltd/'
+
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/** the tool's icon as Home draws it, `scale` times bigger */
+let Icons
+function icon(slug, scale = 1) {
+  const l = LOOK[slug]
+  return renderToStaticMarkup(createElement(Icons[l.icon], { width: Math.round(l.w * scale), height: Math.round(l.h * scale) }))
+}
 
 function head({ title, description, path }) {
   const url = SITE + path
@@ -128,7 +154,7 @@ function head({ title, description, path }) {
 <html lang="zh-Hant-TW">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -145,19 +171,40 @@ function head({ title, description, path }) {
     <meta property="og:image" content="${SITE}/og.png?v=6" />
     <meta property="og:locale" content="zh_TW" />
     <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preload" href="/fonts/dela/100-00.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/fonts/fonts.css" />
     <link rel="stylesheet" href="/tools/tools.css" />`
 }
 
-const header = `
-    <header class="top"><a class="brand" href="/">HOOPERALLY.</a><a class="top-link" href="/tools/">場邊工具</a></header>`
+function header(current) {
+  return `
+    <header class="top">
+      <a class="top-mark wordmark" href="/" aria-label="HOOPERALLY. 球聚首頁">HOOPER.<br />RALLY.</a>
+      <nav class="top-nav" aria-label="網站">
+        ${current === 'index' ? '<span class="chip chip-on" aria-current="page">場邊工具</span>' : '<a class="chip" href="/tools/">場邊工具</a>'}
+        <a class="chip chip-solid" href="/">開啟 App</a>
+      </nav>
+    </header>`
+}
 
 const footer = `
     <footer class="foot">
-      <p><a href="/">HOOPERALLY. 球聚</a>：籃球揪團、找球局、找球友</p>
-      <p><a href="/privacy.html">隱私權政策</a> · <a href="/terms.html">服務條款</a> · <a href="https://www.instagram.com/jojicoltd/" rel="noopener">Designed by Joji Co., Ltd</a></p>
+      <div class="foot-marks">
+        <a href="/" aria-label="HOOPERALLY. 球聚"><img class="foot-wordmark" src="/tools/assets/hooperally.svg" alt="HOOPERALLY." width="150" height="11" /></a>
+        <span class="foot-divider" aria-hidden="true"></span>
+        <a href="${INSTAGRAM}" rel="noopener" aria-label="Designed by Joji Co., Ltd 的 Instagram"><img class="foot-credit" src="/tools/assets/dbj.svg" alt="Designed by Joji Co., Ltd presents" width="110" height="34" /></a>
+      </div>
+      <p class="foot-links"><a href="/privacy.html">隱私權政策</a><a href="/terms.html">服務條款</a><a href="${INSTAGRAM}" rel="noopener">Instagram</a></p>
+      <p class="foot-copy">${COPYRIGHT}</p>
     </footer>`
 
+const access = (t) =>
+  t.open
+    ? '<span class="tag tag-open">免登入</span><span class="tag">免安裝</span>'
+    : '<span class="tag">Google／LINE 登入</span><span class="tag">免安裝</span>'
+
 function toolPage(t) {
+  const l = LOOK[t.slug]
   const others = TOOLS.filter((o) => o !== t)
   const crumbs = {
     '@context': 'https://schema.org',
@@ -171,20 +218,31 @@ function toolPage(t) {
   return `${head({ title: `${t.title}｜HOOPERALLY. 球聚`, description: t.description, path: `/tools/${t.slug}/` })}
     <script type="application/ld+json">${JSON.stringify(crumbs)}</script>
   </head>
-  <body>${header}
-    <main>
-      <p class="kicker">HOOPERALLY. 場邊工具</p>
-      <h1>${esc(t.name)}</h1>
-      <p class="lead">${esc(t.lead)}</p>
-      <p><a class="cta" href="/#${t.route}">開啟${esc(t.short)}</a></p>
-      <p class="note">${t.open ? '免登入、免安裝，' : '使用 Google 或 LINE 帳號登入 HOOPERALLY. 球聚即可使用，'}手機、平板、電腦的瀏覽器都能開${t.open ? '，資料只存在你的裝置上。' : '，不用另外安裝 App。'}</p>
-      <h2>功能</h2>
-      <dl class="features">
-${t.features.map(([k, v]) => `        <div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('\n')}
-      </dl>
-      <h2>其他場邊工具</h2>
-      <ul class="others">
-${others.map((o) => `        <li><a href="/tools/${o.slug}/">${esc(o.name)}</a></li>`).join('\n')}
+  <body>${header('tool')}
+    <main class="wrap">
+      <nav class="crumbs" aria-label="目前位置"><a href="/">HOOPERALLY.</a><span aria-hidden="true">/</span><a href="/tools/">場邊工具</a><span aria-hidden="true">/</span><span>${esc(l.sub)}</span></nav>
+      <section class="hero">
+        <div class="hero-mark">
+          <span class="glass-circle glass-lg">${icon(t.slug, 1.7)}</span>
+          <p class="lockup"><span class="wordmark">${esc(l.en)}</span><span class="lockup-sub">${esc(l.sub)}</span></p>
+        </div>
+        <div class="hero-text">
+          <h1>${esc(t.name)}</h1>
+          <p class="lead">${esc(t.lead)}</p>
+          <div class="tags">${access(t)}</div>
+          <a class="cta" href="/#${t.route}">開啟${esc(l.sub)}<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M5.5 4H12v6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <p class="note">${t.open ? '手機、平板、電腦的瀏覽器都能開，資料只存在你的裝置上。' : '用 Google 或 LINE 帳號登入 HOOPERALLY. 球聚就能使用，手機、平板、電腦的瀏覽器都能開。'}</p>
+        </div>
+      </section>
+
+      <h2 class="section-title">功能</h2>
+      <ol class="features">
+${t.features.map(([k, v], i) => `        <li><span class="num">${String(i + 1).padStart(2, '0')}</span><h3>${esc(k)}</h3><p>${esc(v)}</p></li>`).join('\n')}
+      </ol>
+
+      <h2 class="section-title">其他場邊工具</h2>
+      <ul class="quick-actions">
+${others.map((o) => `        <li><a class="quick-action" href="/tools/${o.slug}/"><span class="glass-circle">${icon(o.slug)}</span><span class="quick-label">${esc(LOOK[o.slug].sub)}</span></a></li>`).join('\n')}
       </ul>
     </main>${footer}
   </body>
@@ -198,15 +256,24 @@ function indexPage() {
     '一支手機搞定整場籃球比賽：線上計分板、戰術板、隨機分隊器、數據紀錄台、比賽錄影計分條與球員卡生成器，打開瀏覽器就能用。'
   return `${head({ title, description, path: '/tools/' })}
   </head>
-  <body>${header}
-    <main>
-      <p class="kicker">HOOPERALLY. 球聚</p>
-      <h1>籃球場邊工具</h1>
-      <p class="lead">從賽前分隊、場上計分與講戰術，到賽後的數據與影片，一支手機搞定整晚比賽。</p>
-      <ul class="cards">
-${TOOLS.map((t) => `        <li><a href="/tools/${t.slug}/"><strong>${esc(t.name)}</strong><span>${esc(t.lead)}</span></a></li>`).join('\n')}
+  <body>${header('index')}
+    <main class="wrap">
+      <section class="hero hero-index">
+        <p class="lockup"><span class="wordmark">SIDELINE TOOLS</span><span class="lockup-sub">場邊工具</span></p>
+        <h1>籃球場邊工具</h1>
+        <p class="lead">從賽前分隊、場上計分與講戰術，到賽後的數據與影片，一支手機搞定整晚比賽。</p>
+        <div class="tags"><span class="tag tag-open">計分版、戰術版、分隊器免登入</span><span class="tag">全部免安裝</span></div>
+      </section>
+      <ul class="tool-cards">
+${TOOLS.map((t) => `        <li>
+          <a class="tool-card" href="/tools/${t.slug}/">
+            <span class="glass-circle">${icon(t.slug)}</span>
+            <span class="lockup"><span class="wordmark">${esc(LOOK[t.slug].en)}</span><span class="lockup-sub">${esc(LOOK[t.slug].sub)}</span></span>
+            <span class="tool-card-text"><strong>${esc(t.name)}</strong>${esc(t.lead)}</span>
+            <span class="tags">${access(t)}</span>
+          </a>
+        </li>`).join('\n')}
       </ul>
-      <p class="note">計分板、戰術板、分隊器免登入就能用；紀錄台、賽事錄影與球員卡生成器使用 Google 或 LINE 帳號登入 HOOPERALLY. 球聚即可使用。都不用另外安裝 App。</p>
     </main>${footer}
   </body>
 </html>
@@ -229,6 +296,18 @@ function write(rel, text) {
   console.log('wrote', rel)
 }
 
+// Icons.tsx imports SVG files with ?raw, so load it the way the app does: through Vite.
+const vite = await createServer({ root: ROOT, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+try {
+  Icons = await vite.ssrLoadModule('/src/components/Icons.tsx')
+} finally {
+  await vite.close()
+}
+
+mkdirSync(join(PUBLIC, 'tools/assets'), { recursive: true })
+copyFileSync(join(ROOT, 'src/assets/HOOPERALLY..svg'), join(PUBLIC, 'tools/assets/hooperally.svg'))
+copyFileSync(join(ROOT, 'src/assets/DBJ.svg'), join(PUBLIC, 'tools/assets/dbj.svg'))
+copyFileSync(join(ROOT, 'src/assets/court.webp'), join(PUBLIC, 'tools/assets/court.webp'))
 write('tools/index.html', indexPage())
 for (const t of TOOLS) write(`tools/${t.slug}/index.html`, toolPage(t))
 write('sitemap.xml', sitemap())
