@@ -997,6 +997,7 @@ button.stepper-dot:hover { box-shadow: 0 0 0 3px rgb(242 174 61 / .35); }
 .title-input::placeholder { color: rgb(255 255 255 / .42); }
 .title-input:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 .title-meta { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; font-weight: 700; color: rgb(255 255 255 / .5); }
+.title-meta .over { color: var(--accent); }
 
 .form-card {
   display: flex; flex-direction: column;

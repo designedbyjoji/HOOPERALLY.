@@ -132,6 +132,9 @@ export function GameForm() {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setF((s) => ({ ...s, [k]: v }))
+  // 注音 / 拼音 typing: the name may run past the limit while a word is still being composed;
+  // it is cut to the limit once the word is chosen, so the IME is never interrupted mid-word.
+  const composing = useRef(false)
 
   // Keep an unfinished new game when the user leaves and comes back (same tab).
   useEffect(() => {
@@ -147,11 +150,18 @@ export function GameForm() {
 
   const court = db.courts.find((c) => c.id === f.courtId)
   const titleMax = Math.max(TITLE_MAX, [...initial.title].length)
+  const clipTitle = (v: string) => {
+    const chars = [...v]
+    if (chars.length <= titleMax) return v
+    toast(`球局名稱最多 ${titleMax} 個字`)
+    return chars.slice(0, titleMax).join('')
+  }
 
   /** Checks one step; returns the problem to show, if any. */
   const check = (s: number): string | null => {
     if (s === 0) {
       if (!f.title.trim()) return '請為這場球局命名'
+      if ([...f.title].length > titleMax) return `球局名稱最多 ${titleMax} 個字`
       if (!f.date) return '請選擇日期'
       if (f.startTime === f.endTime) return '結束時間不能與開始時間相同'
       if (gameStart(f).getTime() < Date.now() - 60_000) return '開始時間已經過了，請重新選擇'
@@ -285,7 +295,14 @@ export function GameForm() {
               <input
                 className="title-input"
                 value={f.title}
-                onChange={(e) => set('title', [...e.target.value].slice(0, titleMax).join(''))}
+                onCompositionStart={() => {
+                  composing.current = true
+                }}
+                onCompositionEnd={(e) => {
+                  composing.current = false
+                  set('title', clipTitle(e.currentTarget.value))
+                }}
+                onChange={(e) => set('title', composing.current ? e.target.value : clipTitle(e.target.value))}
                 placeholder="新球局"
                 aria-label="球局名稱"
                 autoComplete="off"
@@ -294,7 +311,7 @@ export function GameForm() {
               />
               <div className="title-meta">
                 <span>命名這場球局</span>
-                <span>({[...f.title].length} / {titleMax})</span>
+                <span className={[...f.title].length > titleMax ? 'over' : undefined}>({[...f.title].length} / {titleMax})</span>
               </div>
             </div>
             <Card error={error} action={confirmBtn}>
