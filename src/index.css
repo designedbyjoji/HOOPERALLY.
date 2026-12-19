@@ -833,9 +833,16 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 .ticket-side button { pointer-events: auto; }
 /* a countdown sits level with the title and chip (the W / L buttons on 我的戰績 stay at the bottom) */
 .ticket-side:has(> .ticket-count, > .ticket-unit) { align-self: center; }
-.ticket-count { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
-.ticket-count .num { font-family: var(--font-num); font-size: 52px; font-weight: 400; line-height: .78; }
-.ticket-unit { font-size: 20px; font-weight: 900; letter-spacing: .14em; white-space: nowrap; }
+/* With a countdown, the title gets the full width and the countdown sits on the chip's row:
+   'title title' / 'tags side' / 'foot foot'. (My records' W / L buttons keep the old layout.) */
+.ticket:has(> .ticket-side > :is(.ticket-count, .ticket-unit)) { grid-template-areas: 'title title' 'tags side' 'foot foot'; row-gap: 14px; }
+.ticket:has(> .ticket-side > :is(.ticket-count, .ticket-unit)) .ticket-main { display: contents; }
+.ticket:has(> .ticket-side > :is(.ticket-count, .ticket-unit)) .ticket-title { grid-area: title; }
+.ticket:has(> .ticket-side > :is(.ticket-count, .ticket-unit)) .ticket-tags { grid-area: tags; align-self: center; }
+.ticket:has(> .ticket-side > :is(.ticket-count, .ticket-unit)) .ticket-foot { margin-top: 8px; }
+.ticket-count { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.ticket-count .num { font-family: var(--font-num); font-size: 36px; font-weight: 400; line-height: .78; }
+.ticket-unit { font-size: 17px; font-weight: 900; letter-spacing: .14em; white-space: nowrap; }
 .ticket-foot { grid-area: foot; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; font-weight: 500; color: #9b9b9b; letter-spacing: .02em; }
 .ticket-place { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font-size: 13px; }
 /* date and place stay on one line each; a long court name ends in … */
@@ -1348,8 +1355,8 @@ img.svg-file { height: auto; }
 .ticket-mini .ticket-title { font-size: 16px; }
 .ticket-mini .glass-chip { font-size: 11px; padding: 3px 10px; }
 .ticket-mini .ticket-count { gap: 4px; }
-.ticket-mini .ticket-count .num { font-size: 44px; }
-.ticket-mini .ticket-unit { font-size: 14px; letter-spacing: .1em; }
+.ticket-mini .ticket-count .num { font-size: 28px; }
+.ticket-mini .ticket-unit { font-size: 13px; letter-spacing: .1em; }
 .ticket-mini .ticket-foot { flex-direction: column; align-items: flex-start; gap: 4px; font-size: 10.5px; color: rgb(255 255 255 / .85); }
 .ticket-mini .ticket-place { font-size: 11px; }
 
@@ -1956,8 +1963,8 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .ticket-chat .ticket-main { gap: 10px; }
 .ticket-chat .ticket-title { font-size: 19px; }
 .ticket-chat .glass-chip { font-size: 11px; padding: 3px 10px; }
-.ticket-chat .ticket-count .num { font-size: 56px; }
-.ticket-chat .ticket-unit { font-size: 18px; }
+.ticket-chat .ticket-count .num { font-size: 32px; }
+.ticket-chat .ticket-unit { font-size: 15px; }
 .ticket-chat .ticket-foot { font-size: 11px; }
 .ticket-chat .ticket-place { font-size: 11px; }
 .cv-about { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 8px; font-size: 13px; color: rgb(255 255 255 / .6); }
