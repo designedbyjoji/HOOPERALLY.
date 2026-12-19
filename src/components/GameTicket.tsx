@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { courtOf } from '../lib/selectors'
+import { courtArea } from '../lib/courts'
 import { countdown, formatDotDate } from '../lib/utils'
 import type { Game } from '../types'
 import { IconPinSolid } from './Icons'
@@ -26,6 +27,8 @@ export function GameTicket({
 }) {
   const { db } = useStore()
   const court = courtOf(db, game)
+  // the district, or the court's name when the address doesn't start with one
+  const area = courtArea(court) === court.address ? court.name : courtArea(court)
   return (
     <article className={'ticket ' + className}>
       <div className="ticket-main">
@@ -43,7 +46,10 @@ export function GameTicket({
           {formatDotDate(game.date)}&emsp;{game.startTime} ~ {game.endTime}
         </span>
         <span className="ticket-place">
-          <IconPinSolid width={12} height={17} /> <span className="ticket-place-name">{court.name}</span>
+          <IconPinSolid width={12} height={17} />
+          {/* phones show the district (永和區, 新北市) to save room; wider screens the court's name */}
+          <span className="ticket-place-name tp-wide">{court.name}</span>
+          <span className="ticket-place-name tp-phone">{area}</span>
         </span>
       </div>
     </article>

@@ -2,7 +2,8 @@ import type { Court } from '../types'
 
 /** "台北市大安區辛亥路…" → "大安區, 臺北市" (the same form as the district picker). Falls back to the address. */
 export function courtArea(court: Court): string {
-  const m = court.address.match(/^(.{2}[市縣])(.{1,4}?[區鄉鎮市])/)
+  // Google Maps addresses may lead with a postcode and/or 臺灣: "241台灣新北市三重區…"
+  const m = court.address.replace(/^\s*\d{3,6}\s*/, '').replace(/^[臺台]灣/, '').match(/^(.{2}[市縣])(.{1,4}?[區鄉鎮市])/)
   return m ? `${m[2]}, ${m[1].replace(/^台/, '臺')}` : court.address
 }
 

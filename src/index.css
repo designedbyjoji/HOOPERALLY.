@@ -842,6 +842,11 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 .ticket-when { flex: none; white-space: nowrap; }
 .ticket-place > svg { flex: none; }
 .ticket-place-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-place-name.tp-wide { display: none; }
+@media (min-width: 768px) {
+  .ticket-place-name.tp-wide { display: inline; }
+  .ticket-place-name.tp-phone { display: none; }
+}
 .ticket-empty { grid-template-areas: 'main main'; }
 .ticket-empty .ticket-title { font-size: 19px; }
 .glass-chip { padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; letter-spacing: .14em; color: #fff; }
