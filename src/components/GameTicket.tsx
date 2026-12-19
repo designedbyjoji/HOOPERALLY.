@@ -53,7 +53,8 @@ export function GameTicket({
 /** "2 天後" / "3 小時後" / "進行中", for the right side of a ticket. */
 export function Countdown({ game }: { game: Game }) {
   const left = countdown(game)
-  if (left.kind === 'live') return <span className="ticket-unit">進行中</span>
+  // .ticket-live also gives the whole card its spinning colour stroke (index.css)
+  if (left.kind === 'live') return <span className="ticket-unit ticket-live">進行中</span>
   const unit = left.kind === 'days' ? '天後' : '小時後'
   return (
     <span className="ticket-count" aria-label={`${left.n} ${unit}`}>
