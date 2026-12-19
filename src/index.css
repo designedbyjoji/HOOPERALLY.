@@ -822,7 +822,7 @@ a.stat-tile:hover { border-color: #4a4a4a; }
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: live-spin 3s linear infinite;
+  animation: live-spin 6s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) { .ticket:has(.ticket-live)::before { animation: none; } }
 .ticket-link:focus-visible { outline: none; }
