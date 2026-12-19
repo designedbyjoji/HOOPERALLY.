@@ -831,9 +831,11 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 .ticket-title { margin: 0; font-size: 23px; font-weight: 900; line-height: 1.25; letter-spacing: .04em; overflow-wrap: anywhere; }
 .ticket-side { grid-area: side; align-self: end; position: relative; z-index: 1; pointer-events: none; }
 .ticket-side button { pointer-events: auto; }
+/* a countdown sits level with the title and chip (the W / L buttons on 我的戰績 stay at the bottom) */
+.ticket-side:has(> .ticket-count, > .ticket-unit) { align-self: center; }
 .ticket-count { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
-.ticket-count .num { font-family: var(--font-num); font-size: 80px; font-weight: 400; line-height: .78; }
-.ticket-unit { font-size: 24px; font-weight: 900; letter-spacing: .14em; white-space: nowrap; }
+.ticket-count .num { font-family: var(--font-num); font-size: 52px; font-weight: 400; line-height: .78; }
+.ticket-unit { font-size: 20px; font-weight: 900; letter-spacing: .14em; white-space: nowrap; }
 .ticket-foot { grid-area: foot; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; font-weight: 500; color: #9b9b9b; letter-spacing: .02em; }
 .ticket-place { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font-size: 13px; }
 /* date and place stay on one line each; a long court name ends in … */
