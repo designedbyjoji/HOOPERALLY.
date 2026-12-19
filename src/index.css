@@ -818,7 +818,7 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 @keyframes live-spin { to { --live-angle: 360deg; } }
 .ticket:has(.ticket-live)::before {
   content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;
-  background: conic-gradient(from var(--live-angle), #d9413a, #f2ae3d, #5fd27a, #168ae2, #a65be0, #d9413a);
+  background: conic-gradient(from var(--live-angle), #d9413a, #f2ae3d, #168ae2, #d9413a);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
