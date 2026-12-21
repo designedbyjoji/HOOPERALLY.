@@ -6,6 +6,8 @@
 	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>用來找出你附近的球場與球局。</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>用來找出你附近的球場與球局。HOOPERALLY. 只在你使用 App 時讀取位置。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>用來錄下比賽影片（賽事錄影），以及拍攝頭貼與球鞋照片。</string>
 	<key>NSMicrophoneUsageDescription</key>
