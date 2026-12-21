@@ -5,6 +5,7 @@ import { isAdmin } from '../lib/admin'
 import { PageHead, useUI } from '../components/ui'
 import { CardViewer, REPORT_REASONS } from '../components/KeptCards'
 import type { CardReportReason } from '../types'
+import { apiUrl } from '../lib/native'
 
 interface Totals {
   users: number
@@ -91,7 +92,7 @@ export function Admin() {
   const [error, setError] = useState('')
 
   const load = () => {
-    fetch('/api/admin', { credentials: 'same-origin' })
+    fetch(apiUrl('/api/admin'), { credentials: 'same-origin' })
       .then(async (res) => {
         if (!res.ok) throw new Error(res.status === 404 ? '沒有權限' : '讀取失敗，請稍後再試')
         setStats((await res.json()) as Stats)
@@ -176,7 +177,7 @@ function CardReports({ reports, reload }: { reports: ReportedCard[]; reload: () 
 
   const act = async (type: 'hideCard' | 'restoreCard' | 'dismissCard', c: ReportedCard) => {
     if (type === 'hideCard' && !(await confirm({ title: `下架「${c.name || '未命名'}」？`, message: '這張卡會從主人的 HOOPER 檔案移除，主人也無法再公開它。', confirmText: '下架', danger: true }))) return
-    const res = await fetch('/api/admin', {
+    const res = await fetch(apiUrl('/api/admin'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       credentials: 'same-origin',
@@ -251,7 +252,7 @@ function UserFeedback({ items, reload }: { items: FeedbackItem[]; reload: () => 
   const open = items.filter((f) => !f.done).length
 
   const mark = async (f: FeedbackItem, done: boolean) => {
-    const res = await fetch('/api/admin', {
+    const res = await fetch(apiUrl('/api/admin'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       credentials: 'same-origin',

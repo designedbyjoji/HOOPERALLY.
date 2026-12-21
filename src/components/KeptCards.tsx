@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { useUI } from './ui'
 import type { CardReportReason, KeptCard } from '../types'
+import { apiUrl } from '../lib/native'
 
 /** 檢舉 reasons, as the player picks them (the server keeps the key) */
 export const REPORT_REASONS: { id: CardReportReason; label: string; hint: string }[] = [
@@ -96,7 +97,7 @@ export function PlayerCards({ userId }: { userId: string }) {
 
   useEffect(() => {
     let live = true
-    fetch(`/api/cards?user=${encodeURIComponent(userId)}`, { credentials: 'same-origin' })
+    fetch(apiUrl(`/api/cards?user=${encodeURIComponent(userId)}`), { credentials: 'same-origin' })
       .then((r) => (r.ok ? (r.json() as Promise<{ cards: KeptCard[] }>) : { cards: [] }))
       .then((d) => live && setLoaded({ userId, cards: d.cards }))
       .catch(() => live && setLoaded({ userId, cards: [] }))

@@ -11,6 +11,7 @@ import { providerSignOut } from './auth'
 import { ALL_DISTRICTS } from './districts'
 import type { PlaceDetails } from './places'
 import { existingSubscription, isPushOn, subscribePush, unsubscribePush } from './push'
+import { apiUrl } from './native'
 
 const LOCATION_KEY = 'hooperally.location'
 
@@ -180,7 +181,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const n = ++seq.current
     lastRefresh.current = Date.now()
     const withModels = !modelsLoaded.current
-    const res = await fetch(withModels ? '/api/state?models=1' : '/api/state', { credentials: 'same-origin' })
+    const res = await fetch(apiUrl(withModels ? '/api/state?models=1' : '/api/state'), { credentials: 'same-origin' })
     if (res.status === 401) {
       apply(n, null)
       return null
@@ -243,7 +244,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const loadUser = useCallback(
     async (id: string): Promise<User | null> => {
-      const res = await fetch(`/api/users?id=${encodeURIComponent(id)}`, { credentials: 'same-origin' })
+      const res = await fetch(apiUrl(`/api/users?id=${encodeURIComponent(id)}`), { credentials: 'same-origin' })
       if (!res.ok) throw new Error('讀取球友失敗，請稍後再試')
       const { users } = (await res.json()) as { users: User[] }
       keepUsers(users)
@@ -254,7 +255,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const searchUsers = useCallback(
     async (q: string): Promise<User[]> => {
-      const res = await fetch(`/api/users?q=${encodeURIComponent(q.trim())}`, { credentials: 'same-origin' })
+      const res = await fetch(apiUrl(`/api/users?q=${encodeURIComponent(q.trim())}`), { credentials: 'same-origin' })
       if (!res.ok) throw new Error('搜尋失敗，請稍後再試')
       const { users } = (await res.json()) as { users: User[] }
       keepUsers(users)
@@ -273,7 +274,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async <T = undefined,>(type: string, args: Record<string, unknown> = {}): Promise<Ok<T>> => {
       const n = ++seq.current
       try {
-        const res = await fetch('/api/action', {
+        const res = await fetch(apiUrl('/api/action'), {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           credentials: 'same-origin',

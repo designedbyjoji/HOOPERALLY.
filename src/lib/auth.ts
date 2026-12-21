@@ -9,6 +9,7 @@
  * which also sets an HttpOnly session cookie. The browser only trusts what the server returns.
  */
 import type { AuthProvider } from '../types'
+import { apiUrl } from './native'
 
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() || ''
 export const LIFF_ID = (import.meta.env.VITE_LIFF_ID as string | undefined)?.trim() || ''
@@ -76,7 +77,7 @@ let googleErrorHandler: ((message: string) => void) | null = null
 /** Have the server verify the provider's tokens and start a session (sets the session cookie). */
 async function verifyWithServer(provider: AuthProvider, body: Record<string, string | undefined>): Promise<void> {
   const name = provider === 'google' ? 'Google' : 'LINE'
-  const res = await fetch(`/api/auth/${provider}`, {
+  const res = await fetch(apiUrl(`/api/auth/${provider}`), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     credentials: 'same-origin',
@@ -239,7 +240,7 @@ export async function startLineLogin(): Promise<boolean> {
 /* ---------------- sign out ---------------- */
 
 export async function providerSignOut(provider: AuthProvider): Promise<void> {
-  await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
+  await fetch(apiUrl('/api/auth/logout'), { method: 'POST', credentials: 'same-origin' }).catch(() => {})
   if (provider === 'google' && googleReady) {
     ;(await googleReady).disableAutoSelect()
   }

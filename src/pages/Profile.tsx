@@ -18,6 +18,7 @@ import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { PlayerCards } from '../components/KeptCards'
 import { FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconFeedback, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
+import { apiUrl } from '../lib/native'
 
 /* ---------- shared pieces ---------- */
 
@@ -564,7 +565,7 @@ function PlayerShoes({ userId }: { userId: string }) {
 
   useEffect(() => {
     let live = true
-    fetch(`/api/shoes?user=${encodeURIComponent(userId)}`, { credentials: 'same-origin' })
+    fetch(apiUrl(`/api/shoes?user=${encodeURIComponent(userId)}`), { credentials: 'same-origin' })
       .then((r) => (r.ok ? (r.json() as Promise<{ shoes: Shoe[] }>) : { shoes: [] }))
       .then((d) => live && setLoaded({ userId, shoes: d.shoes }))
       .catch(() => live && setLoaded({ userId, shoes: [] }))

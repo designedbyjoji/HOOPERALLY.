@@ -1,4 +1,5 @@
 import { inAppBrowser } from './auth'
+import { isNative } from './native'
 /**
  * Web Push on the client: registering public/sw.js, asking for permission and handing this browser's
  * subscription to the server (savePushSubscription / removePushSubscription in api/action.ts).
@@ -20,7 +21,9 @@ export type PushSupport =
 
 export const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
+// The iOS / Android app counts as installed: no "add to home screen" hints there.
 export const isStandalone = () =>
+  isNative ||
   window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
 
 export function pushSupport(): PushSupport {
@@ -32,7 +35,8 @@ export function pushSupport(): PushSupport {
 
 /** Register the service worker and follow its "open this chat" messages. Call once at start-up. */
 export function startServiceWorker(): void {
-  if (!('serviceWorker' in navigator)) return
+  // The app's WebView has no service workers; native push will come through Capacitor instead.
+  if (isNative || !('serviceWorker' in navigator)) return
   navigator.serviceWorker.register('/sw.js').catch(() => {})
   navigator.serviceWorker.addEventListener('message', (e: MessageEvent<{ type?: string; url?: string }>) => {
     if (e.data?.type !== 'open' || !e.data.url) return

@@ -3,6 +3,7 @@
  * is sent to /login; once they are in, they land on that game instead of the home page.
  * sessionStorage survives the LINE login redirect in the same tab.
  */
+import { shareOrigin } from './native'
 const KEY = 'hooperally.returnTo'
 
 export function rememberReturn(path: string) {
@@ -18,7 +19,7 @@ export function clearReturn() {
 }
 
 /** The full link to a game, as put in its QR code and shared links. */
-export const gameUrl = (id: string) => `${window.location.origin}/#/game/${id}`
+export const gameUrl = (id: string) => `${shareOrigin()}/#/game/${id}`
 
 /** The full link to a player's profile, as put in the player card's QR code and shared links. */
-export const profileUrl = (id: string) => `${window.location.origin}/#/user/${id}`
+export const profileUrl = (id: string) => `${shareOrigin()}/#/user/${id}`

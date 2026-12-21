@@ -7,6 +7,7 @@ import { GameInfoCard } from '../components/GameInfoCard'
 import type { CardHost } from '../components/GameInfoCard'
 import { Empty } from '../components/ui'
 import { IconBack } from '../components/Icons'
+import { apiUrl } from '../lib/native'
 
 type Loaded = { game: Game; court: Court; host: CardHost | null; joined: number }
 
@@ -22,7 +23,7 @@ export function PublicGame({ id }: { id: string }) {
 
   useEffect(() => {
     let live = true
-    fetch(`/api/game?id=${encodeURIComponent(id)}`)
+    fetch(apiUrl(`/api/game?id=${encodeURIComponent(id)}`))
       .then(async (res) => {
         const body = await res.json().catch(() => ({}))
         if (!live) return
