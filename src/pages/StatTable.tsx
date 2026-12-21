@@ -501,9 +501,14 @@ function Recorder({ st, setSt, box, now, setNow, toggleClock, onExport }: {
         </section>
         <p className="st-key" aria-hidden><kbd>空白鍵</kbd> 開始／暫停計時</p>
 
+        {/* wide screens: players on the left, prompt + tags + buttons on the right */}
+        <div className="st-rec-main">
+        <div className="st-rec-floors">
         {floor(0)}
         {isOne(st) ? opponent : floor(1)}
+        </div>
 
+        <div className="st-rec-acts">
         <div className={'st-prompt' + (follow ? ' follow' : '')} aria-live="polite">
           <span>{prompt}</span>
           {follow && <button type="button" onClick={() => setFollow(null)}>略過</button>}
@@ -544,10 +549,13 @@ function Recorder({ st, setSt, box, now, setNow, toggleClock, onExport }: {
             {describe(st, lastEv)}
           </p>
         )}
+        </div>
+        </div>
       </div>
 
-      <aside className="st-aside wide-only" aria-label="即時數據">
-        {tracked(st).map((s) => <BoxTable key={s} st={st} box={box} side={s} compact />)}
+      <aside className={'st-aside wide-only' + (isOne(st) ? ' solo' : '')} aria-label="即時數據">
+        {/* one team: there is room for every column */}
+        {tracked(st).map((s) => <BoxTable key={s} st={st} box={box} side={s} compact={!isOne(st)} />)}
       </aside>
 
       {subFor !== null && (
