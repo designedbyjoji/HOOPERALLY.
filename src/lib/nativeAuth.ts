@@ -6,9 +6,9 @@
  *   (ASWebAuthenticationSession on iOS, Custom Tabs on Android). The provider redirects to
  *   https://hooperally.com/api/auth/app-return, which bounces to hooperally://auth?code=…, where the
  *   sheet hands the result back to us. The server redeems the code with the client secret
- *   (api/auth/google.ts, api/auth/line.ts); our PKCE verifier proves the code is ours.
+ *   (api/_lib/auth/google.ts, api/_lib/auth/line.ts); our PKCE verifier proves the code is ours.
  * - Apple (iOS only): the native Sign in with Apple sheet; the server checks Apple's identity token
- *   (api/auth/apple.ts).
+ *   (api/_lib/auth/apple.ts).
  *
  * Every path ends with the server setting the session cookie, as on the website.
  */

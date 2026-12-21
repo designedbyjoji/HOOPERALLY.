@@ -9,10 +9,10 @@
  *   issuer, audience (= our channel ID) and expiry. It expires after about an hour, though.
  * - Access token (fallback, valid ~30 days): check it was issued to our channel, then read /v2/profile.
  */
-import { readCodeExchange, redeemCode } from '../_lib/oauth.js'
-import { createSession, json, sessionCookie } from '../_lib/session.js'
-import type { VerifiedIdentity } from '../_lib/session.js'
-import { upsertUser } from '../_lib/users.js'
+import { readCodeExchange, redeemCode } from '../oauth.js'
+import { createSession, json, sessionCookie } from '../session.js'
+import type { VerifiedIdentity } from '../session.js'
+import { upsertUser } from '../users.js'
 
 const LINE_API = 'https://api.line.me'
 

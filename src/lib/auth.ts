@@ -5,7 +5,7 @@
  * - LINE:   LIFF SDK. LINE's plain OAuth flow needs the channel secret for the token
  *           exchange, which must never ship to a browser; LIFF does that part for us.
  *
- * Tokens from both providers are verified server-side (api/auth/google.ts, api/auth/line.ts),
+ * Tokens from both providers are verified server-side (api/_lib/auth/google.ts, api/_lib/auth/line.ts),
  * which also sets an HttpOnly session cookie. The browser only trusts what the server returns.
  *
  * The iOS / Android app signs in differently (no GIS, no LIFF there): see nativeAuth.ts.

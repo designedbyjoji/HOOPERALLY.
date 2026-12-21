@@ -8,10 +8,10 @@
  * expiry), then starts a session.
  */
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { readCodeExchange, redeemCode } from '../_lib/oauth.js'
-import { createSession, json, sessionCookie } from '../_lib/session.js'
-import type { VerifiedIdentity } from '../_lib/session.js'
-import { upsertUser } from '../_lib/users.js'
+import { readCodeExchange, redeemCode } from '../oauth.js'
+import { createSession, json, sessionCookie } from '../session.js'
+import type { VerifiedIdentity } from '../session.js'
+import { upsertUser } from '../users.js'
 
 const GOOGLE_JWKS = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
 

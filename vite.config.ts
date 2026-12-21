@@ -1,12 +1,24 @@
 import react from '@vitejs/plugin-react'
 import { existsSync, readdirSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { defineConfig, loadEnv } from 'vite'
 import type { Plugin, ViteDevServer } from 'vite'
 
 type Handler = (request: Request) => Response | Promise<Response>
+
+/**
+ * The file Vercel would run for api/<path>.ts: that file, or else a dynamic route in the same folder
+ * (e.g. api/auth/[route].ts serves /api/auth/google).
+ */
+function apiFile(file: string): string | null {
+  if (existsSync(file)) return file
+  const dir = dirname(file)
+  if (!existsSync(dir)) return null
+  const dynamic = readdirSync(dir).find((f) => /^\[[^\]]+\]\.ts$/.test(f))
+  return dynamic ? resolve(dir, dynamic) : null
+}
 
 /**
  * Serves api/**.ts in `npm run dev` the way Vercel does in production
@@ -20,8 +32,9 @@ function apiRoutes(): Plugin {
       server.middlewares.use('/api', async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
         const url = new URL(req.url ?? '/', `http://${req.headers.host}`)
         const route = url.pathname.replace(/\/+$/, '')
-        const file = resolve(server.config.root, 'api' + route + '.ts')
-        if (!route || route.split('/').some((p) => p.startsWith('_') || p === '..') || !existsSync(file)) return next()
+        if (!route || route.split('/').some((p) => p.startsWith('_') || p === '..')) return next()
+        const file = apiFile(resolve(server.config.root, 'api' + route + '.ts'))
+        if (!file) return next()
 
         try {
           const mod = (await server.ssrLoadModule(file)) as Record<string, Handler | undefined>

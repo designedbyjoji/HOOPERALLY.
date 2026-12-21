@@ -7,9 +7,9 @@
  * app sends it along; it is used just to name a new account.
  */
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { createSession, json, sessionCookie } from '../_lib/session.js'
-import type { VerifiedIdentity } from '../_lib/session.js'
-import { upsertUser } from '../_lib/users.js'
+import { createSession, json, sessionCookie } from '../session.js'
+import type { VerifiedIdentity } from '../session.js'
+import { upsertUser } from '../users.js'
 
 const APPLE_JWKS = createRemoteJWKSet(new URL('https://appleid.apple.com/auth/keys'))
 

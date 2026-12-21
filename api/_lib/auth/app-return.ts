@@ -6,7 +6,7 @@
  * (ASWebAuthenticationSession / Custom Tabs) catches it and gives it back to the app.
  * The code alone is useless: redeeming it needs the PKCE verifier that never left the app.
  */
-import { APP_SCHEME } from '../_lib/oauth.js'
+import { APP_SCHEME } from '../oauth.js'
 
 export function GET(request: Request): Response {
   const { search } = new URL(request.url)

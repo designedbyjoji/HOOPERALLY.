@@ -1,5 +1,5 @@
 /** GET /api/auth/me — the signed-in user's id from the session cookie, or 401. */
-import { json, readSession } from '../_lib/session.js'
+import { json, readSession } from '../session.js'
 
 export async function GET(request: Request): Promise<Response> {
   const userId = await readSession(request)
