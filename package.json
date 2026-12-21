@@ -17,6 +17,7 @@
   "dependencies": {
     "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.2.0",
+    "@capacitor/geolocation": "^9.0.1",
     "@capacitor/ios": "^9.2.0",
     "@capgo/capacitor-social-login": "^9.0.3",
     "@line/liff": "^2.32.1",

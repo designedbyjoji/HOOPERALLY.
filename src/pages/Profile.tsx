@@ -18,7 +18,8 @@ import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { PlayerCards } from '../components/KeptCards'
 import { AppleLogo, FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconFeedback, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
-import { apiUrl } from '../lib/native'
+import { apiUrl, isNative } from '../lib/native'
+import { currentPosition } from '../lib/geo'
 
 /* ---------- shared pieces ---------- */
 
@@ -350,16 +351,14 @@ export function HomeAreaSection({ f, set, setGpsLoc }: { f: ProfileForm; set: Pr
   const { toast } = useUI()
   const [open, setOpen] = useState(false)
   const useGPS = () => {
-    if (!navigator.geolocation) return toast('此瀏覽器不支援定位')
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        const l = { label: '目前位置', lat: p.coords.latitude, lng: p.coords.longitude }
+    if (!isNative && !navigator.geolocation) return toast('此瀏覽器不支援定位')
+    currentPosition().then(
+      (l) => {
         setGpsLoc(l)
         set('loc', l.label)
         setOpen(false)
       },
       () => toast('無法取得定位，請改選地區'),
-      { timeout: 8000 },
     )
   }
   return (

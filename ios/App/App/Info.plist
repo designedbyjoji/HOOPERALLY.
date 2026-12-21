@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>用來找出你附近的球場與球局。</string>
+	<key>NSCameraUsageDescription</key>
+	<string>用來錄下比賽影片（賽事錄影），以及拍攝頭貼與球鞋照片。</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>賽事錄影時一併錄下現場聲音。</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>把比賽影片、球員卡與分享圖存到你的相簿。</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>

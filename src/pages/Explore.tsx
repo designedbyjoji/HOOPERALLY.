@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import type { UserLocation } from '../lib/store'
 import { currentPosition, mayAskForPosition } from '../lib/geo'
+import { isNative } from '../lib/native'
 import { DistrictMenu } from '../components/DistrictMenu'
 import { courtOf, userOf } from '../lib/selectors'
 import { distanceKm, formatDotDate, gameStart, INTENSITY_EN, INTENSITY_LABEL, isPast, MAX_PLAYERS } from '../lib/utils'
@@ -146,7 +147,10 @@ function LocationPicker({ here, onChange }: { here: UserLocation; onChange: (l: 
   const useGPS = () => {
     currentPosition().then(
       (l) => { onChange(l); setPick(false) },
-      () => toast(navigator.geolocation ? '無法取得定位，請到瀏覽器設定允許位置存取，或改選地區' : '此瀏覽器不支援定位'),
+      () => toast(
+        isNative ? '無法取得定位，請到手機「設定」允許 HOOPERALLY. 使用位置，或改選地區'
+          : navigator.geolocation ? '無法取得定位，請到瀏覽器設定允許位置存取，或改選地區' : '此瀏覽器不支援定位',
+      ),
     )
   }
 
