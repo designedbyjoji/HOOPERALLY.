@@ -2087,6 +2087,12 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), 3px 6px 12px rgb(0 0 0 / .45);
 }
 .me-logout:active { transform: translateY(1px); }
+/* 刪除帳號: findable, but quiet next to 登出 so nobody taps it by accident. */
+.me-delete {
+  align-self: center; padding: 6px 12px; background: none; color: var(--muted); font-size: 13px;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.me-delete:disabled { opacity: .6; }
 
 /* ---------- admin (管理後台, owner only) ---------- */
 

@@ -10,9 +10,11 @@
  *   GET  /api/auth/app-return  OAuth redirect for the app, bounces to hooperally://auth
  *   GET  /api/auth/me          signed-in user id
  *   POST /api/auth/logout      clear the session
+ *   POST /api/auth/delete      delete the account and everything in it
  */
 import * as appReturn from '../_lib/auth/app-return.js'
 import * as apple from '../_lib/auth/apple.js'
+import * as deleteAccount from '../_lib/auth/delete.js'
 import * as google from '../_lib/auth/google.js'
 import * as line from '../_lib/auth/line.js'
 import * as logout from '../_lib/auth/logout.js'
@@ -25,6 +27,7 @@ type Method = 'GET' | 'POST'
 const ROUTES: Record<string, Partial<Record<Method, Handler>>> = {
   'app-return': appReturn,
   apple,
+  delete: deleteAccount,
   google,
   line,
   logout,

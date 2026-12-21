@@ -1,0 +1,52 @@
+/**
+ * POST /api/auth/delete  { confirm: true }
+ *
+ * 刪除帳號: removes the signed-in player for good (required for App Store apps that let people sign up).
+ * Deleting the users row cascades to everything that points at it (db/schema.sql): their games
+ * (including finished ones, with every player's signup and result in them), chat messages both ways,
+ * friendships, shoes, cards, playlists, favourite courts, push subscriptions, results and feedback.
+ * Courts they added stay for everyone, without an owner. The photos they uploaded to Blob storage are
+ * deleted too. Then the session cookie is cleared.
+ */
+import { db } from '../db.js'
+import { removePhoto } from '../photos.js'
+import { json, readSession, sessionCookie } from '../session.js'
+
+export async function POST(request: Request): Promise<Response> {
+  const me = await readSession(request)
+  if (!me) return json({ ok: false, error: '尚未登入' }, { status: 401 })
+
+  let body: { confirm?: unknown }
+  try {
+    body = (await request.json()) as typeof body
+  } catch {
+    return json({ ok: false, error: '格式錯誤' }, { status: 400 })
+  }
+  // Only on purpose: the app asks twice and then sends this.
+  if (body.confirm !== true) return json({ ok: false, error: '缺少確認' }, { status: 400 })
+
+  const sql = db()
+  let photos: unknown[]
+  try {
+    // Collect the photo URLs first: the cascade takes the rows that hold them.
+    const [users, shoes, cards] = await sql.transaction([
+      sql`select avatar_url from users where id = ${me}`,
+      sql`select photo from shoes where user_id = ${me}`,
+      sql`select front, back from player_cards where user_id = ${me}`,
+      sql`delete from users where id = ${me}`,
+    ])
+    photos = [
+      ...users.map((u) => u.avatar_url),
+      ...shoes.map((s) => s.photo),
+      ...cards.flatMap((c) => [c.front, c.back]),
+    ]
+  } catch (e) {
+    console.error('deleteAccount failed', e)
+    return json({ ok: false, error: '刪除帳號時發生錯誤，請稍後再試' }, { status: 500 })
+  }
+
+  // Awaited: a serverless function may be frozen as soon as it responds. removePhoto never throws.
+  await Promise.all(photos.map(removePhoto))
+
+  return json({ ok: true }, { headers: { 'set-cookie': sessionCookie(request, '', 0) } })
+}

@@ -80,6 +80,8 @@ interface Store {
   /** Basketball profile filled in once, right after the first login. */
   completeProfile: (input: ProfileInput) => Promise<Ok>
   logout: () => Promise<void>
+  /** 刪除帳號: deletes the account and everything in it on the server, then signs out here. */
+  deleteAccount: () => Promise<Ok>
   isHandleTaken: (handle: string) => boolean
   /**
    * A player outside what /api/state sends (it carries only those who concern the signed-in user):
@@ -348,6 +350,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (provider) await providerSignOut(provider)
   }
 
+  const deleteAccount = async (): Promise<Ok> => {
+    const provider = me?.provider
+    let res: Response | null
+    try {
+      res = await fetch(apiUrl('/api/auth/delete'), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ confirm: true }),
+      })
+    } catch {
+      return { ok: false, error: '無法連線，請檢查網路後再試' }
+    }
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+    if (!res.ok || !data.ok) return { ok: false, error: data.error || '刪除帳號失敗，請稍後再試' }
+    // The server already dropped this device's push subscription with the account; stop it here too.
+    await unsubscribePush().catch(() => null)
+    setPushOn(false)
+    seq.current++
+    apply(seq.current, null)
+    if (provider) await providerSignOut(provider)
+    return { ok: true, value: undefined }
+  }
+
   const value: Store = {
     db,
     me,
@@ -358,6 +384,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     refresh,
     completeProfile: (input) => act('completeProfile', { ...input }),
     logout,
+    deleteAccount,
     isHandleTaken,
     loadUser,
     searchUsers,

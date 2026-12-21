@@ -82,17 +82,40 @@ export function PlayerCard({ user, location, linkable = false, own = linkable, d
 /* ---------- my profile ---------- */
 
 export function MyProfile() {
-  const { db, logout, location } = useStore()
+  const { db, logout, deleteAccount, location } = useStore()
   const me = useMe()
   const nav = useNavigate()
-  const { confirm } = useUI()
+  const { confirm, toast } = useUI()
   const unread = useUnreadCount(db, me.id)
+  const [deleting, setDeleting] = useState(false)
 
   const onLogout = async () => {
     if (await confirm({ title: '確定要登出？', confirmText: '登出', danger: true })) {
       await logout()
       nav('/login', { replace: true })
     }
+  }
+
+  /** 刪除帳號: asked twice, since nothing comes back. Everything the account made goes with it. */
+  const onDelete = async () => {
+    const sure = await confirm({
+      title: '刪除帳號？',
+      message:
+        '你的 HOOPER 檔案、照片、球鞋櫃、球員卡、歌單、好友與聊天訊息都會永久刪除。你開過的球局（包括已經打完的）也會一起刪除，參加過的球友將看不到這些球局與戰績。',
+      confirmText: '繼續',
+      danger: true,
+    })
+    if (!sure) return
+    const final = await confirm({ title: '確定永久刪除？', message: '刪除後無法復原，也無法找回任何資料。', confirmText: '永久刪除', danger: true })
+    if (!final) return
+    setDeleting(true)
+    const res = await deleteAccount()
+    if (!res.ok) {
+      setDeleting(false)
+      return toast(res.error)
+    }
+    toast('帳號已刪除')
+    nav('/login', { replace: true })
   }
 
   return (
@@ -147,6 +170,7 @@ export function MyProfile() {
             </Link>
           )}
           <button className="me-logout" onClick={onLogout}>登出</button>
+          <button className="me-delete" onClick={onDelete} disabled={deleting}>{deleting ? '刪除中…' : '刪除帳號'}</button>
         </div>
       </div>
     </div>
