@@ -5,7 +5,7 @@ import { useStore } from '../lib/store'
 import { externalBrowserUrl, googleConfigured, inAppBrowser, isIosHomeScreenApp, lineConfigured, prepareLine, renderGoogleButton, startLineLogin, takeAuthError } from '../lib/auth'
 import { useUI } from '../components/ui'
 import { peekReturn } from '../lib/returnTo'
-import { isNative, platform } from '../lib/native'
+import { hideLaunchScreen, isNative, platform } from '../lib/native'
 import { LoginCancelled, nativeLogin } from '../lib/nativeAuth'
 import { AppleLogo } from '../components/Icons'
 import { BasicInfoSection, HomeAreaSection, IdentitySection, PlayerCard, useProfileForm } from './Profile'
@@ -15,13 +15,19 @@ import dbjSvg from '../assets/DBJ.svg'
 
 /** Brand splash: shown for 3 seconds, tap anywhere to skip. */
 export function Splash({ onDone }: { onDone?: () => void }) {
+  const el = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!onDone) return
     const t = setTimeout(onDone, 3000)
     return () => clearTimeout(t)
   }, [onDone])
+  // in the app, swap the launch screen (the same picture) for this once its pictures are drawn
+  useEffect(() => {
+    const imgs = [...(el.current?.querySelectorAll('img') ?? [])]
+    Promise.all(imgs.map((i) => i.decode().catch(() => {}))).then(() => requestAnimationFrame(hideLaunchScreen))
+  }, [])
   return (
-    <button className="splash" onClick={onDone} aria-label="進入 HOOPERALLY">
+    <button ref={el} className="splash" onClick={onDone} aria-label="進入 HOOPERALLY">
       <div className="splash-hero">
         <img className="splash-wordmark" src={wordmarkSvg} alt="HOOPERALLY." />
         <img className="splash-court" src={courtImg} alt="" />

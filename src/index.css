@@ -140,6 +140,8 @@ body { background: var(--bg); }
   width: min(37%, 141px); height: auto;
 }
 @keyframes fade-in { from { opacity: 0; transform: translateY(6px); } }
+/* in the app the cover takes over from the launch screen, which already shows it: no fade */
+.native .splash { animation: none; }
 
 /* ---------- buttons ---------- */
 

@@ -7,6 +7,7 @@ import { resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
 import { AppNav, UIProvider } from './components/ui'
 import { MessageBanner } from './components/MessageBanner'
 import { Login, Splash, Welcome } from './pages/Auth'
+import { hideLaunchScreen } from './lib/native'
 import { Home } from './pages/Home'
 import { About } from './pages/About'
 import { Explore } from './pages/Explore'
@@ -102,6 +103,11 @@ function Root() {
   }, [])
   const resumingLine = useLineResume()
   const { loading, loadError } = useStore()
+  // in the app: the cover takes the launch screen down itself (Splash); any other first page does it here
+  const cover = resumingLine || loading || (splash && !loadError)
+  useEffect(() => {
+    if (!cover) requestAnimationFrame(hideLaunchScreen)
+  }, [cover])
 
   if (resumingLine || loading) return <Splash />
   if (loadError) {

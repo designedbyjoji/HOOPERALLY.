@@ -1,10 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The launch screen, laid out like the app's own cover (Splash in src/pages/Auth.tsx, .splash in src/index.css),
+  so it turns into the cover without a jump. The pictures come from scripts/app-splash.mjs.
+    wordmark  min((width - 48) × 76%, 300) wide        court  min((width - 48) × 65%, 260) wide, 64 below
+    the two centred in the screen less the bottom safe area and 96 (the cover's padding-bottom)
+    credit    min(width × 37%, 141) wide, 28 above the bottom safe area
+  The background is #5C201D, not the brand's #641919: iOS shows a launch screen's colours as Display P3,
+  so this is the value that comes out as #641919 on screen, the same red as the page underneath.
+-->
 <document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="17132" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="01J-lp-oVM">
-    <device id="retina4_7" orientation="portrait" appearance="light"/>
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
     <dependencies>
         <deployment identifier="iOS"/>
         <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="17105"/>
-        <capability name="System colors in document resources" minToolsVersion="11.0"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
         <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
     </dependencies>
     <scenes>
@@ -12,11 +21,43 @@
         <scene sceneID="EHf-IW-A2E">
             <objects>
                 <viewController id="01J-lp-oVM" sceneMemberID="viewController">
-                    <imageView key="view" userInteractionEnabled="NO" contentMode="scaleAspectFill" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="Splash" id="snD-IY-ifK">
-                        <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
-                        <autoresizingMask key="autoresizingMask"/>
-                        <color key="backgroundColor" systemColor="systemBackgroundColor"/>
-                    </imageView>
+                    <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
+                        <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <stackView opaque="NO" contentMode="scaleToFill" axis="vertical" alignment="center" spacing="64" translatesAutoresizingMaskIntoConstraints="NO" id="Hro-st-k01">
+                                <rect key="frame" x="65.5" y="251" width="262" height="203"/>
+                                <subviews>
+                                    <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" image="SplashWordmark" translatesAutoresizingMaskIntoConstraints="NO" id="Wmk-im-g01">
+                                        <rect key="frame" x="0.0" y="0.0" width="262" height="20"/>
+                                    </imageView>
+                                    <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" image="SplashCourt" translatesAutoresizingMaskIntoConstraints="NO" id="Crt-im-g01">
+                                        <rect key="frame" x="19" y="84" width="224" height="119"/>
+                                    </imageView>
+                                </subviews>
+                            </stackView>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" image="SplashCredit" translatesAutoresizingMaskIntoConstraints="NO" id="Crd-im-g01">
+                                <rect key="frame" x="126" y="731" width="141" height="59"/>
+                            </imageView>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="Sfa-lg-001"/>
+                        <color key="backgroundColor" red="0.3608" green="0.1255" blue="0.1137" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <constraints>
+                            <constraint firstItem="Wmk-im-g01" firstAttribute="width" secondItem="Ze5-6b-2t3" secondAttribute="width" multiplier="0.76" constant="-36.48" priority="999" id="Wmk-cw-001"/>
+                            <constraint firstItem="Wmk-im-g01" firstAttribute="width" relation="lessThanOrEqual" constant="300" id="Wmk-cw-002"/>
+                            <constraint firstItem="Wmk-im-g01" firstAttribute="height" secondItem="Wmk-im-g01" secondAttribute="width" multiplier="25:332" id="Wmk-cr-001"/>
+                            <constraint firstItem="Crt-im-g01" firstAttribute="width" secondItem="Ze5-6b-2t3" secondAttribute="width" multiplier="0.65" constant="-31.2" priority="999" id="Crt-cw-001"/>
+                            <constraint firstItem="Crt-im-g01" firstAttribute="width" relation="lessThanOrEqual" constant="260" id="Crt-cw-002"/>
+                            <constraint firstItem="Crt-im-g01" firstAttribute="height" secondItem="Crt-im-g01" secondAttribute="width" multiplier="447:840" id="Crt-cr-001"/>
+                            <constraint firstItem="Hro-st-k01" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="Hro-cx-001"/>
+                            <constraint firstItem="Hro-st-k01" firstAttribute="centerY" secondItem="Sfa-lg-001" secondAttribute="bottom" multiplier="0.5" constant="-48" id="Hro-cy-001"/>
+                            <constraint firstItem="Crd-im-g01" firstAttribute="width" secondItem="Ze5-6b-2t3" secondAttribute="width" multiplier="0.37" priority="999" id="Crd-cw-001"/>
+                            <constraint firstItem="Crd-im-g01" firstAttribute="width" relation="lessThanOrEqual" constant="141" id="Crd-cw-002"/>
+                            <constraint firstItem="Crd-im-g01" firstAttribute="height" secondItem="Crd-im-g01" secondAttribute="width" multiplier="61:145" id="Crd-cr-001"/>
+                            <constraint firstItem="Crd-im-g01" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="Crd-cx-001"/>
+                            <constraint firstItem="Sfa-lg-001" firstAttribute="bottom" secondItem="Crd-im-g01" secondAttribute="bottom" constant="28" id="Crd-bt-001"/>
+                        </constraints>
+                    </view>
                 </viewController>
                 <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
             </objects>
@@ -24,9 +65,8 @@
         </scene>
     </scenes>
     <resources>
-        <image name="Splash" width="1366" height="1366"/>
-        <systemColor name="systemBackgroundColor">
-            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
-        </systemColor>
+        <image name="SplashCourt" width="260" height="138"/>
+        <image name="SplashCredit" width="141" height="59"/>
+        <image name="SplashWordmark" width="300" height="23"/>
     </resources>
 </document>

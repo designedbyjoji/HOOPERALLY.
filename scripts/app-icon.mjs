@@ -1,6 +1,8 @@
 /**
  * Renders scripts/app-icon.html into the iOS and Android app icons:
  *   ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png       1024×1024, no transparency (App Store rule)
+ *   …/AppIcon.appiconset/AppIcon-dark.png, AppIcon-tinted.png                 for iOS's dark and tinted home screens.
+ *     The dark one is the same red icon: given none, iOS makes its own by turning the red black.
  *   android/app/src/main/res/mipmap-* /ic_launcher.png, ic_launcher_round.png  48–192px, phones before Android 8
  *   android/app/src/main/res/mipmap-* /ic_launcher_foreground.png              108–432px, adaptive icon (on #641919)
  * Needs Google Chrome installed; resizes with macOS sips. Usage: node scripts/app-icon.mjs
@@ -16,7 +18,7 @@ const run = promisify(execFile)
 const root = resolve(import.meta.dirname, '..')
 const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const res = join(root, 'android', 'app', 'src', 'main', 'res')
-const ios = join(root, 'ios', 'App', 'App', 'Assets.xcassets', 'AppIcon.appiconset', 'AppIcon-512@2x.png')
+const iosDir = join(root, 'ios', 'App', 'App', 'Assets.xcassets', 'AppIcon.appiconset')
 
 // launcher icon is 48dp, the adaptive layer 108dp
 const DENSITIES = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 }
@@ -45,16 +47,22 @@ server.listen(0, '127.0.0.1', async () => {
   const { port } = server.address()
   const tmp = mkdtempSync(join(tmpdir(), 'app-icon-'))
   try {
-    const full = join(tmp, 'full.png'), round = join(tmp, 'round.png'), fg = join(tmp, 'fg.png')
+    const full = join(tmp, 'full.png'), round = join(tmp, 'round.png'), fg = join(tmp, 'fg.png'), tinted = join(tmp, 'tinted.png')
     await shoot(port, '', full)
     await shoot(port, 'round', round)
     await shoot(port, 'fg', fg)
+    await shoot(port, 'tinted', tinted)
 
-    // iOS: the App Store refuses icons with an alpha channel, so pass it through JPEG once to drop it
-    const jpg = join(tmp, 'full.jpg')
-    await run('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '100', full, '--out', jpg])
-    await run('sips', ['-s', 'format', 'png', jpg, '--out', ios])
-    console.log(`Wrote ${ios}`)
+    // iOS: the App Store refuses icons with an alpha channel, so pass them through JPEG once to drop it
+    const opaque = async (from, name) => {
+      const jpg = join(tmp, `${name}.jpg`)
+      await run('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '100', from, '--out', jpg])
+      await run('sips', ['-s', 'format', 'png', jpg, '--out', join(iosDir, name)])
+    }
+    await opaque(full, 'AppIcon-512@2x.png')
+    await opaque(full, 'AppIcon-dark.png')
+    await opaque(tinted, 'AppIcon-tinted.png')
+    console.log(`Wrote ${iosDir}/AppIcon-*.png`)
 
     for (const [name, k] of Object.entries(DENSITIES)) {
       const dir = join(res, `mipmap-${name}`)

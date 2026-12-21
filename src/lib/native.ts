@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import { SplashScreen } from '@capacitor/splash-screen'
 
 /**
  * Running inside the iOS / Android app (Capacitor) rather than a browser.
@@ -22,3 +23,14 @@ export const apiUrl = (path: string) => (isNative ? SITE_ORIGIN + path : path)
 
 /** Origin for links people share (QR codes, share sheets). */
 export const shareOrigin = () => (isNative ? SITE_ORIGIN : window.location.origin)
+
+let launchHidden = false
+/**
+ * Take down the app's launch screen (kept up, see capacitor.config.ts) once the page is ready to show.
+ * The cover (Splash) calls it when its pictures are in: it looks the same, so the change can't be seen.
+ */
+export function hideLaunchScreen() {
+  if (!isNative || launchHidden) return
+  launchHidden = true
+  SplashScreen.hide({ fadeOutDuration: 200 }).catch(() => {})
+}

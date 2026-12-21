@@ -14,6 +14,14 @@ const config: CapacitorConfig = {
     CapacitorCookies: { enabled: true },
     // Sign in with Apple only. Google and LINE use the plugin's openAuthSession (system login sheet),
     // which needs no provider SDK, so the Google / Facebook / Twitter SDKs stay out of the app.
+    // The launch screen (LaunchScreen.storyboard / drawable splash.png) stays up until the app's own cover,
+    // which looks the same, is ready (hideLaunchScreen in src/lib/native.ts), so there's no blank in between.
+    SplashScreen: {
+      launchAutoHide: false,
+      backgroundColor: '#641919',
+      androidScaleType: 'CENTER_CROP',
+      showSpinner: false,
+    },
     SocialLogin: {
       providers: { apple: true, google: false, facebook: false, twitter: false },
     },

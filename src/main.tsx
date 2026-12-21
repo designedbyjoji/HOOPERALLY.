@@ -4,7 +4,7 @@ import './index.css'
 import App from './App'
 import { startServiceWorker } from './lib/push'
 import { watchInstallPrompt } from './lib/install'
-import { isNative } from './lib/native'
+import { hideLaunchScreen, isNative } from './lib/native'
 
 startServiceWorker()
 // <html class="native"> in the iOS / Android app, for what should feel like an app there (see index.css)
@@ -16,3 +16,7 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+// The cover (or Root, for any other first page) takes the launch screen down once it's drawn;
+// whatever happens, it goes after 3 seconds.
+if (isNative) setTimeout(hideLaunchScreen, 3000)

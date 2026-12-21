@@ -1,0 +1,45 @@
+<!doctype html>
+<!--
+  Source of Android's launch pictures (android/app/src/main/res/drawable*/splash.png), drawn at each
+  screen size by scripts/app-splash.mjs. Laid out exactly like the app's own cover (Splash in
+  src/pages/Auth.tsx, .splash in src/index.css), so the launch picture turns into the cover without a jump.
+  iOS draws the same layout in ios/App/App/Base.lproj/LaunchScreen.storyboard.
+-->
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      * { margin: 0; box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; overflow: hidden; background: #641919; }
+      /* the screen, w × h dp from the query, scaled up by s to fill the window (Chrome won't open one narrower than 500px) */
+      .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+      /* = .splash and its parts in src/index.css (no safe area on a launch picture) */
+      .splash {
+        position: relative;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        width: 100%; min-height: 100%;
+        padding: 0 24px 96px;
+      }
+      .splash-hero { display: flex; flex-direction: column; align-items: center; gap: 64px; width: 100%; }
+      .splash-wordmark { width: min(76%, 300px); height: auto; }
+      .splash-court { width: min(65%, 260px); height: auto; }
+      .splash-credit { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(37%, 141px); height: auto; }
+    </style>
+  </head>
+  <body>
+    <div class="stage"><div class="splash">
+      <div class="splash-hero">
+        <img class="splash-wordmark" src="/assets/HOOPERALLY..svg" alt="" />
+        <img class="splash-court" src="/assets/court.webp" alt="" />
+      </div>
+      <img class="splash-credit" src="/assets/DBJ.svg" alt="" />
+    </div></div>
+    <script>
+      const q = new URLSearchParams(location.search)
+      const stage = document.querySelector('.stage')
+      stage.style.width = q.get('w') + 'px'
+      stage.style.height = q.get('h') + 'px'
+      stage.style.transform = `scale(${q.get('s')})`
+    </script>
+  </body>
+</html>
