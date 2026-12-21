@@ -144,7 +144,7 @@ const LOOK = {
   'player-card': { en: 'HOOPER CARD', sub: '球員卡生成器', icon: 'IconPlayerCard', w: 27, h: 37 },
 }
 
-const COPYRIGHT = '© 2026 Designed by Joji Co., Ltd. All Rights Reserved.'
+const COPYRIGHT = '© 2026 Designed by Joji. All Rights Reserved.'
 const INSTAGRAM = 'https://www.instagram.com/jojicoltd/'
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -200,7 +200,7 @@ const footer = `
       <div class="tl-foot-marks">
         <a href="/" aria-label="HOOPERALLY. 球聚"><img class="tl-foot-wordmark" src="/tools/assets/hooperally.svg" alt="HOOPERALLY." width="150" height="11" /></a>
         <span class="tl-foot-divider" aria-hidden="true"></span>
-        <a href="${INSTAGRAM}" rel="noopener" aria-label="Designed by Joji Co., Ltd 的 Instagram"><img class="tl-foot-credit" src="/tools/assets/dbj.svg" alt="Designed by Joji Co., Ltd presents" width="110" height="34" /></a>
+        <a href="${INSTAGRAM}" rel="noopener" aria-label="Designed by Joji 的 Instagram"><img class="tl-foot-credit" src="/tools/assets/dbj.svg" alt="Designed by Joji presents" width="82" height="34" /></a>
       </div>
       <p class="tl-foot-links"><a href="/privacy.html">隱私權政策</a><a href="/terms.html">服務條款</a><a href="${INSTAGRAM}" rel="noopener">Instagram</a></p>
       <p class="tl-foot-copy">${COPYRIGHT}</p>

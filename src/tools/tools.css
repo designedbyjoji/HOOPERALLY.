@@ -192,7 +192,7 @@
 .tl-foot-marks a { display: block; }
 .tl-foot-wordmark { display: block; width: 130px; height: auto; }
 .tl-foot-divider { align-self: stretch; width: 2px; min-height: 28px; background: #fff; }
-.tl-foot-credit { display: block; width: 96px; height: auto; }
+.tl-foot-credit { display: block; width: 71px; height: auto; }
 .tl-foot-links { display: flex; gap: 18px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; color: rgb(255 255 255 / .7); }
 .tl-foot-links a:hover { color: #fff; }
 .tl-foot-copy { font-size: 11.5px; font-weight: 600; letter-spacing: .03em; }
@@ -213,7 +213,7 @@
   .tl-hero { min-height: 440px; }
   .tl-features li { width: 320px; }
   .tl-foot-wordmark { width: 150px; }
-  .tl-foot-credit { width: 110px; }
+  .tl-foot-credit { width: 82px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tg-dot, .tg-copy, .tl-cta, .tl-chip, .tg-play, .tl-switch-item .glass-circle, .tl-switch-label { transition: none; }

@@ -5,6 +5,7 @@ import pinSvg from '../assets/icons/pin.svg?raw'
 import type { Gender, User } from '../types'
 import { INTENSITY_EN } from './utils'
 import { profileUrl } from './returnTo'
+import { DBJ_ASPECT, DBJ_STORY_H } from './brand'
 
 /**
  * 分享檔案 → 限時動態: the HOOPER PROFILE card drawn as a 1080 × 1920 Instagram story, on the dark red
@@ -322,7 +323,7 @@ export async function renderProfileStory(user: User, stats: ProfileStats, locati
   ctx.fillText('HOOPERALLY.', 830, 1703)
   ctx.textAlign = 'left'
   ctx.fillRect(850, 1667, 5, 50)
-  ctx.drawImage(dbj, 873, 1669, 150, 150 * (66 / 213))
+  ctx.drawImage(dbj, 873, 1669, DBJ_STORY_H * DBJ_ASPECT, DBJ_STORY_H)
   // 宣傳: the site's address under YOU. UP NEXT. (as on the player card story)
   ctx.font = `700 26px ${SANS}`
   spacing(ctx, 0)

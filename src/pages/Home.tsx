@@ -129,9 +129,9 @@ export function Home() {
         <div className="hf-marks">
           <img className="hf-wordmark" src={wordmarkSvg} alt="HOOPERALLY." />
           <span className="hf-divider" aria-hidden />
-          <img className="hf-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />
+          <img className="hf-credit" src={dbjSvg} alt="Designed by Joji presents" />
         </div>
-        <p className="hf-copy">© 2026 Designed by Joji Co., Ltd. All Rights Reserved.</p>
+        <p className="hf-copy">© 2026 Designed by Joji. All Rights Reserved.</p>
       </footer>
     </div>
   )

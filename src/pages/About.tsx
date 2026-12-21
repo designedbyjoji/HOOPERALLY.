@@ -302,7 +302,7 @@ export function About() {
             <img src={wordmarkSvg} alt="HOOPERALLY." />
           </h1>
           <img className="ab-hero-court" src={courtImg} alt="" />
-          <img className="ab-hero-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />
+          <img className="ab-hero-credit" src={dbjSvg} alt="Designed by Joji presents" />
           <p className="ab-hint" aria-hidden>
             SCROLL
             <span />
@@ -400,9 +400,9 @@ export function About() {
           <div className="hf-marks">
             <img className="hf-wordmark" src={wordmarkSvg} alt="HOOPERALLY." />
             <span className="hf-divider" aria-hidden />
-            <img className="hf-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />
+            <img className="hf-credit" src={dbjSvg} alt="Designed by Joji presents" />
           </div>
-          <p className="hf-copy">© 2026 Designed by Joji Co., Ltd. All Rights Reserved.</p>
+          <p className="hf-copy">© 2026 Designed by Joji. All Rights Reserved.</p>
         </footer>
       </div>
     </div>

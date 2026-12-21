@@ -26,7 +26,7 @@ export function Splash({ onDone }: { onDone?: () => void }) {
         <img className="splash-wordmark" src={wordmarkSvg} alt="HOOPERALLY." />
         <img className="splash-court" src={courtImg} alt="" />
       </div>
-      <img className="splash-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />
+      <img className="splash-credit" src={dbjSvg} alt="Designed by Joji presents" />
     </button>
   )
 }
@@ -217,7 +217,7 @@ export function Login() {
             登入即表示同意我們取得您的 {[showLine && 'LINE', 'Google', showApple && 'Apple'].filter(Boolean).join(' / ')} 帳號名稱與大頭貼，用於顯示在球局與個人檔案。登入即代表您同意 HOOPERALLY. <a href="/terms.html">服務條款</a>與<a href="/privacy.html">隱私權政策</a>。
           </p>
         </div>
-        <img className="auth-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />
+        <img className="auth-credit" src={dbjSvg} alt="Designed by Joji presents" />
       </main>
     </div>
   )
@@ -272,7 +272,7 @@ export function Welcome() {
         </div>
         <div className="wel-sign">
           <img className="wel-wordmark" src={wordmarkSvg} alt="HOOPERALLY." />
-          <img className="wel-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />
+          <img className="wel-credit" src={dbjSvg} alt="Designed by Joji presents" />
         </div>
       </aside>
 

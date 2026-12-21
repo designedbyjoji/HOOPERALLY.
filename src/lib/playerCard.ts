@@ -5,6 +5,7 @@ import dbjSvg from '../assets/DBJ.svg?raw'
 import courtBlack from '../assets/court-black.jpg'
 import QRCode from 'qrcode'
 import type { CropView } from '../components/AvatarCropper'
+import { DBJ_ASPECT, DBJ_STORY_H } from './brand'
 
 /**
  * 球員卡生成器 (HOOPER CARD): the card's data, where it is kept, and how both sides are drawn.
@@ -334,7 +335,7 @@ export async function loadAssets(card: CardData): Promise<CardAssets> {
 const SANS = `'Chiron Hei HK', 'PingFang TC', 'Noto Sans TC', sans-serif`
 const DISPLAY = `'Dela Gothic One', ${SANS}`
 const NUM = `'Helvetica Neue', Helvetica, Roboto, Arial, ${SANS}`
-const COPYRIGHT = '© 2026 Designed by Joji Co., Ltd. All Rights Reserved.'
+const COPYRIGHT = '© 2026 Designed by Joji. All Rights Reserved.'
 
 /** The fonts are split by unicode range: load exactly the characters this card draws. */
 export function loadCardFonts(card: CardData): Promise<unknown> {
@@ -680,7 +681,7 @@ export function drawBack(ctx: Ctx, card: CardData, a: CardAssets) {
   if (a.wordmark) ctx.drawImage(a.wordmark, 113, 616.5, 140, 140 * (25 / 332))
   ctx.fillStyle = '#161616'
   ctx.fillRect(266.5, 604, 2, 34)
-  if (a.credit) ctx.drawImage(a.credit, 281, 605, 106, 106 * (66 / 213))
+  if (a.credit) ctx.drawImage(a.credit, 281, 605, 32.8 * DBJ_ASPECT, 32.8)
   ctx.font = `500 12.8px ${SANS}`
   ctx.textAlign = 'center'
   ctx.fillText(COPYRIGHT, CARD_W / 2, 671)
@@ -1396,7 +1397,7 @@ export async function renderCardStory(card: CardData, a: CardAssets, side: 'fron
   spacing(ctx, 0)
   if (a.wordmark) ctx.drawImage(a.wordmark, 632, 1668, 198, 198 * (25 / 332))
   ctx.fillRect(850, 1650, 5, 50)
-  if (a.credit) ctx.drawImage(a.credit, 873, 1652, 150, 150 * (66 / 213))
+  if (a.credit) ctx.drawImage(a.credit, 873, 1652, DBJ_STORY_H * DBJ_ASPECT, DBJ_STORY_H)
   ctx.font = `700 26px ${SANS}`
   ctx.fillText(SITE_LABEL, 68, 1788)
   if (qr) {

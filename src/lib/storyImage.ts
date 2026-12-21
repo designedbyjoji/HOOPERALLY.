@@ -6,6 +6,7 @@ import dbjSvg from '../assets/DBJ.svg?raw'
 import type { Court, Game } from '../types'
 import { formatDotDate, INTENSITY_EN, INTENSITY_LABEL, MAX_PLAYERS } from './utils'
 import { gameUrl } from './returnTo'
+import { DBJ_ASPECT, DBJ_STORY_H } from './brand'
 
 /**
  * 發限動: the game info card drawn as a 1080 × 1920 Instagram story, with the QR code (the game's link)
@@ -285,7 +286,7 @@ export async function renderStory(game: Game, court: Court): Promise<Blob> {
   ctx.fillText('HOOPERALLY.', 830, 1703) // ends just before the bar
   ctx.textAlign = 'left'
   ctx.fillRect(850, 1667, 5, 50)
-  ctx.drawImage(dbj, 873, 1669, 150, 150 * (66 / 213))
+  ctx.drawImage(dbj, 873, 1669, DBJ_STORY_H * DBJ_ASPECT, DBJ_STORY_H)
   // 宣傳: the site's address under YOU. UP NEXT. (as on the player card story)
   ctx.font = `700 26px ${SANS}`
   spacing(ctx, 0)

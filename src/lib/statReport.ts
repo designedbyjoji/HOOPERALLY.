@@ -6,6 +6,7 @@ import {
   COLORS, COLS, FOUL_OUT, compareRows, compute, eff, elapsedAt, isOne, isOver, fga, fgm, leftAt, pct, periodLabel, reb, startOf,
 } from './statTable'
 import type { Box, Line, P, Saved, Side } from './statTable'
+import { DBJ_ASPECT } from './brand'
 
 /**
  * 紀錄台's 比賽數據 PDF: A4 landscape.
@@ -28,7 +29,7 @@ const INK = '#161616'
 const MUTED = '#77736e'
 const RULE = '#e4e1dc'
 const ZEBRA = '#f6f5f2'
-export const COPYRIGHT = '© 2026 Designed by Joji Co., Ltd. All Rights Reserved.'
+export const COPYRIGHT = '© 2026 Designed by Joji. All Rights Reserved.'
 
 type Ctx = CanvasRenderingContext2D
 interface Assets { light: HTMLImageElement | null; dark: HTMLImageElement | null; credit: HTMLImageElement | null }
@@ -96,7 +97,7 @@ function frame(ctx: Ctx, a: Assets, st: Saved, subtitle: string, page: number, p
   const dx = M + 9 * (332 / 25) + 10
   ctx.fillStyle = '#c9c5bf'
   ctx.fillRect(dx, fy + 9, 0.75, 13)
-  if (a.credit) ctx.drawImage(a.credit, dx + 10, fy + 5, 21 * (213 / 66), 21)
+  if (a.credit) ctx.drawImage(a.credit, dx + 10, fy + 5, 21 * DBJ_ASPECT, 21)
   text(ctx, `${COPYRIGHT}   ${page} / ${pages}`, W - M, fy + 19, `500 7.5px ${SANS}`, MUTED, 'right')
 }
 

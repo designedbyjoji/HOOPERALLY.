@@ -7,6 +7,7 @@
  * Its parts can be turned off one by one (`show`); the rest close up around what is left.
  */
 import { formatClock, tenths } from './gameClock'
+import { DBJ_ASPECT } from './brand'
 
 export type Side = 'away' | 'home'
 export type Periods = 1 | 2 | 4
@@ -340,8 +341,8 @@ function drawBrand(ctx: CanvasRenderingContext2D, { wordmark, credit }: Brand) {
   ctx.fillStyle = '#fff'
   ctx.fillRect(1363 * k, cy - 21 * k, 2 * k, 42 * k)
   if (credit.complete && credit.naturalWidth) {
-    const cw = 130 * k
-    const ch = (cw * 66) / 213
+    const ch = 40.3 * k
+    const cw = ch * DBJ_ASPECT
     ctx.drawImage(credit, 1383 * k, cy - ch / 2, cw, ch)
   }
   ctx.restore()
