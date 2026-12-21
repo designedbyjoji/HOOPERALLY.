@@ -1,0 +1,31 @@
+<!doctype html>
+<!--
+  Source of the iOS / Android app icons: the website's icon (public/icon-512.png) drawn square, at 1024px.
+  Re-render them with: node scripts/app-icon.mjs
+    ?        full icon on the red, edge to edge (iOS rounds the corners itself; Android's legacy icon)
+    ?round   the same in a circle (Android's legacy round icon)
+    ?fg      the picture alone on transparent, smaller, for Android's adaptive icon: the phone puts it on
+             the red and crops it to its own shape, so it has to stay inside the middle 66 of 108dp
+-->
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      * { margin: 0; box-sizing: border-box; }
+      html, body { width: 1024px; height: 1024px; overflow: hidden; background: transparent; }
+      .icon { position: absolute; inset: 0; background: #641919; }
+      .round .icon { border-radius: 50%; }
+      .fg .icon { background: none; transform: scale(.72); }
+      /* positions measured off public/icon-512.png */
+      .wordmark { position: absolute; left: 16.4%; top: 30.9%; width: 67.2%; }
+      .court { position: absolute; left: 18.75%; top: 53.7%; width: 61.3%; }
+    </style>
+  </head>
+  <body>
+    <div class="icon">
+      <img class="wordmark" src="/assets/HOOPERALLY..svg" alt="" />
+      <img class="court" src="/assets/court.svg" alt="" />
+    </div>
+    <script>document.body.className = location.search.slice(1)</script>
+  </body>
+</html>
