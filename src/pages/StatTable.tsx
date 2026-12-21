@@ -565,11 +565,6 @@ function Recorder({ st, setSt, box, now, setNow, toggleClock, onExport }: {
         </div>
       </div>
 
-      <aside className={'st-aside wide-only' + (isOne(st) ? ' solo' : '')} aria-label="即時數據">
-        {/* one team: there is room for every column */}
-        {tracked(st).map((s) => <BoxTable key={s} st={st} box={box} side={s} compact={!isOne(st)} />)}
-      </aside>
-
       {subFor !== null && (
         <SubSheet st={st} box={box} side={subFor} onCancel={() => setSubFor(null)} onDone={(next, added) => subDone(subFor, next, added)} />
       )}
@@ -682,17 +677,16 @@ function SubSheet({ st, box, side, onCancel, onDone }: {
 
 /* ---------- 數據 ---------- */
 
-const COMPACT = ['時間', '得分', '籃板', '助攻', '抄截', '阻攻', '失誤', '犯規', '+/-', 'EFF']
 
-function BoxTable({ st, box, side, compact = false }: { st: Saved; box: Box; side: Side; compact?: boolean }) {
+function BoxTable({ st, box, side }: { st: Saved; box: Box; side: Side }) {
   const team = st.teams[side]
   const on = new Set(box.on[side])
   const starters = new Set(team.starters)
-  const cols = compact ? COLS.filter((c) => COMPACT.includes(c.h)) : COLS
+  const cols = COLS
   const rows = team.players.filter((p) => box.lines[side].has(p.id))
   const t = box.teams[side].line
   return (
-    <section className={'st-box' + (compact ? ' compact' : '')} style={{ '--team': COLORS[side] } as CSSProperties}>
+    <section className="st-box" style={{ '--team': COLORS[side] } as CSSProperties}>
       <header className="st-box-head">
         <h2 className="ellipsis">{team.name}</h2>
         <span className="st-box-score">{box.teams[side].score}</span>
@@ -728,16 +722,14 @@ function BoxTable({ st, box, side, compact = false }: { st: Saved; box: Box; sid
               <th scope="row" className="st-th-name">全隊</th>
               {cols.map((c) => <td key={c.h}>{c.h === '時間' ? '' : c.v(t)}</td>)}
             </tr>
-            {!compact && (
-              <tr className="st-pct">
-                <th scope="row" className="st-th-name">命中率</th>
-                {cols.map((c) => (
-                  <td key={c.h}>
-                    {c.h === '投籃' ? pct(fgm(t), fga(t)) : c.h === '兩分' ? pct(t.m2, t.a2) : c.h === '三分' ? pct(t.m3, t.a3) : c.h === '罰球' ? pct(t.fm, t.fa) : ''}
-                  </td>
-                ))}
-              </tr>
-            )}
+            <tr className="st-pct">
+              <th scope="row" className="st-th-name">命中率</th>
+              {cols.map((c) => (
+                <td key={c.h}>
+                  {c.h === '投籃' ? pct(fgm(t), fga(t)) : c.h === '兩分' ? pct(t.m2, t.a2) : c.h === '三分' ? pct(t.m3, t.a3) : c.h === '罰球' ? pct(t.fm, t.fa) : ''}
+                </td>
+              ))}
+            </tr>
           </tfoot>
         </table>
       </div>
