@@ -47,6 +47,11 @@ export interface Saved {
   startedAt?: number
   /** 終場 was confirmed (possibly with time still on the clock) */
   final?: boolean
+  /**
+   * 'one': only the first team's players are recorded; the opponent (teams[1]) is just a name,
+   * its score (+1／+2／+3 with no player), team fouls and timeouts. Missing means 'both'.
+   */
+  mode?: 'both' | 'one'
 }
 
 export const KEY = 'hooperally.stattable'
@@ -55,6 +60,9 @@ export const FOUL_OUT = 5
 /** from the 5th team foul in a period, every foul gives free throws (加罰) */
 export const PENALTY = 5
 export const COLORS = ['#168ae2', '#bb3232'] as const
+export const isOne = (st: Pick<Saved, 'mode'>) => st.mode === 'one'
+/** the teams whose players are recorded */
+export const tracked = (st: Pick<Saved, 'mode'>): Side[] => (isOne(st) ? [0] : [0, 1])
 export const blankTeam = (name: string): TeamS => ({ name, players: [], starters: [] })
 export const DEFAULT: Saved = {
   phase: 'setup',
@@ -156,9 +164,11 @@ export interface Box {
 }
 
 export function compute(st: Saved, now: number): Box {
-  const lines = st.teams.map((t) => new Map(t.players.map((p) => [p.id, blankLine()]))) as Box['lines']
-  const on = st.teams.map((t) => [...t.starters]) as Box['on']
-  const starters = st.teams.map((t) => new Set(t.starters))
+  // one-team mode: the opponent's roster (left over from a two-team setup) is ignored
+  const roster = (i: number) => (i === 1 && isOne(st) ? blankTeam('') : st.teams[i])
+  const lines = [0, 1].map((i) => new Map(roster(i).players.map((p) => [p.id, blankLine()]))) as Box['lines']
+  const on = [0, 1].map((i) => [...roster(i).starters]) as Box['on']
+  const starters = [0, 1].map((i) => new Set(roster(i).starters))
   const teams = [0, 1].map(() => ({ line: blankLine(), score: 0, byPeriod: [] as number[], fb: 0, pt: 0, sc: 0, bench: 0, maxLead: 0 })) as Box['teams']
   const trend: TrendPt[] = [{ t: 0, a: 0, b: 0, period: 1, clock: plen(st, 1) }]
   let leadChanges = 0
@@ -192,8 +202,9 @@ export function compute(st: Saved, now: number): Box {
       lastT = Math.max(lastT, startOf(st, ev.period + 1))
       continue
     }
-    const l = lineOf(side, ev.pid)
-    if (!l) continue
+    // no player: the opponent's points or fouls in one-team mode — they count for the team only
+    const l = lineOf(side, ev.pid) ?? blankLine()
+    if (!ev.pid && !POINTS[ev.k]) continue
     switch (ev.k) {
       case '2m': l.m2++; l.a2++; break
       case '2x': l.a2++; break
@@ -222,7 +233,7 @@ export function compute(st: Saved, now: number): Box {
       if (ev.tags?.includes('pt') && ev.k === '2m') tt.pt += pts
       if (ev.tags?.includes('sc')) tt.sc += pts
     }
-    if (!starters[side].has(ev.pid!)) tt.bench += pts
+    if (ev.pid && !starters[side].has(ev.pid)) tt.bench += pts
     const a = teams[0].score
     const b = teams[1].score
     trend.push({ t: Math.max(lastT, ev.t), a, b, period: ev.period, clock: ev.clock })
@@ -269,6 +280,7 @@ export function describe(st: Saved, e: Ev): string {
     return `${team.name} ${e.in ? `${p(e.in)} 上場` : `${p(e.out)} 下場`}`
   }
   const tags = e.tags?.length ? `（${e.tags.map((g) => TAG[g]).join('、')}）` : ''
+  if (!e.pid) return `${team.name} ${KIND[e.k]}` // the opponent in one-team mode
   return `${team.name} ${p(e.pid)} ${KIND[e.k]}${tags}`
 }
 
@@ -293,7 +305,8 @@ export const COLS: { h: string; title: string; v: (l: Line) => string | number }
   { h: 'TS%', title: '真實命中率', v: (l) => { const v = ts(l); return v === null ? '—' : `${Math.round(v * 100)}%` } },
 ]
 
-export interface CompareRow { label: string; v: [number, number]; text?: [string, string] }
+/** `team`: a team-level number, known for the opponent in one-team mode too */
+export interface CompareRow { label: string; v: [number, number]; text?: [string, string]; team?: boolean }
 
 /** 團隊數據: both teams side by side */
 export function compareRows(st: Saved, box: Box): CompareRow[] {
@@ -314,9 +327,9 @@ export function compareRows(st: Saved, box: Box): CompareRow[] {
     { label: '禁區得分', v: [a.pt, b.pt] },
     { label: '二次進攻得分', v: [a.sc, b.sc] },
     { label: '板凳得分', v: [a.bench, b.bench] },
-    { label: '最大領先', v: [a.maxLead, b.maxLead] },
-    { label: `團隊犯規（${periodLabel(st, foulBlock(st, st.period))}）`, v: [fouls(0), fouls(1)] },
-    { label: '暫停（全場）', v: [tos(0), tos(1)] },
+    { label: '最大領先', v: [a.maxLead, b.maxLead], team: true },
+    { label: `團隊犯規（${periodLabel(st, foulBlock(st, st.period))}）`, v: [fouls(0), fouls(1)], team: true },
+    { label: '暫停（全場）', v: [tos(0), tos(1)], team: true },
   ]
 }
 

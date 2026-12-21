@@ -3,7 +3,7 @@ import dbjSvg from '../assets/DBJ.svg?raw'
 import { formatClock } from './gameClock'
 import { canvasesToPdf } from './pdf'
 import {
-  COLORS, COLS, FOUL_OUT, compareRows, compute, eff, elapsedAt, isOver, fga, fgm, leftAt, pct, periodLabel, reb, startOf,
+  COLORS, COLS, FOUL_OUT, compareRows, compute, eff, elapsedAt, isOne, isOver, fga, fgm, leftAt, pct, periodLabel, reb, startOf,
 } from './statTable'
 import type { Box, Line, P, Saved, Side } from './statTable'
 
@@ -315,6 +315,28 @@ function teamCompare(ctx: Ctx, st: Saved, box: Box, x: number, y: number, w: num
   sectionTitle(ctx, '團隊數據', x, y)
   y += 10
   const rows = compareRows(st, box)
+  if (isOne(st)) {
+    // one-team mode: our numbers as a list; 最大領先、團隊犯規、暫停 also give the opponent's
+    ctx.fillStyle = COLORS[0]
+    ctx.fillRect(x, y + 5, 8, 8)
+    text(ctx, st.teams[0].name, x + 12, y + 12.5, `400 9px ${DISPLAY}`, INK, 'left', w - 20)
+    y += 20
+    const rh = (H - FOOT - 8 - y) / rows.length
+    rows.forEach((r, i) => {
+      const ry = y + i * rh
+      if (i % 2 === 1) rrect(ctx, x, ry - 1, w, rh, 0, ZEBRA)
+      const base = ry + rh / 2 + 3
+      text(ctx, r.label, x + 8, base, `600 8.5px ${SANS}`, MUTED)
+      const value = String(r.text?.[0] ?? r.v[0])
+      text(ctx, value, x + w - 8, base, `800 10px ${NUM}`, INK, 'right')
+      if (r.team) {
+        ctx.font = `800 10px ${NUM}`
+        const vw = ctx.measureText(value).width
+        text(ctx, `${st.teams[1].name} ${r.v[1]}　`, x + w - 8 - vw, base, `600 8px ${SANS}`, MUTED, 'right')
+      }
+    })
+    return
+  }
   for (const s of [0, 1] as Side[]) {
     const right = s === 1
     const tx = right ? x + w : x
@@ -424,7 +446,8 @@ export async function buildReport(st: Saved, now: number): Promise<File> {
   const avail = H - FOOT - HEAD - 18 - 22 // room under the header, above the note line
   const rowsOf = (s: Side) => st.teams[s].players.filter((p) => box.lines[s].has(p.id)).length
   const both = boxHeight(rowsOf(0), 17) + 14 + boxHeight(rowsOf(1), 17) <= avail
-  const groups: Side[][] = both ? [[0, 1]] : [[0], [1]]
+  // one-team mode: only our box score (the opponent has no players)
+  const groups: Side[][] = isOne(st) ? [[0]] : both ? [[0, 1]] : [[0], [1]]
   const total = 1 + groups.length
   const subtitle = `${st.teams[0].name} vs ${st.teams[1].name}`
   const pages: HTMLCanvasElement[] = []

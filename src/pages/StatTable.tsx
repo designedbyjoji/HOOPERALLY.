@@ -10,7 +10,7 @@ import { IconBack, IconPlus } from '../components/Icons'
 import { GamePicker, IconImport, PlayerFace } from './TeamSplit'
 import type { Game } from '../types'
 import {
-  COLORS, COLS, FOUL_OUT, KEY, KIND, OT_MIN, PENALTY, POINTS, TAG, compareRows, compute, describe, isOver, elapsedAt, fga, fgm, foulBlock, leftAt, load, mins, pct, periodLabel, playerTag, plen, secondChance, startOf, toBlock, toLimit,
+  COLORS, COLS, FOUL_OUT, KEY, KIND, OT_MIN, PENALTY, POINTS, TAG, compareRows, compute, describe, isOne, isOver, tracked, elapsedAt, fga, fgm, foulBlock, leftAt, load, mins, pct, periodLabel, playerTag, plen, secondChance, startOf, toBlock, toLimit,
 } from '../lib/statTable'
 import type { Box, Ev, Kind, P, Saved, Side, Tag, TeamS } from '../lib/statTable'
 
@@ -170,7 +170,7 @@ export function StatTable() {
           )}
           {tab === 1 && (
             <div className="st-pane">
-              {([0, 1] as Side[]).map((s) => <BoxTable key={s} st={st} box={box} side={s} />)}
+              {tracked(st).map((s) => <BoxTable key={s} st={st} box={box} side={s} />)}
               <p className="st-legend">
                 EFF 效率值 = 得分＋籃板＋助攻＋抄截＋阻攻－投籃未進－罰球未進－失誤
                 <br />
@@ -248,7 +248,7 @@ function Recorder({ st, setSt, box, now, setNow, toggleClock, onExport }: {
     setTags([])
     if (made) setFollow({ kind: 'ast', side, exclude: pid })
     else if (k === '2x' || k === '3x' || k === 'fx') setFollow({ kind: 'reb', side })
-    else if (k === 'stl') setFollow({ kind: 'tov', side: (1 - side) as Side })
+    else if (k === 'stl' && !isOne(st)) setFollow({ kind: 'tov', side: (1 - side) as Side })
     else setFollow(null)
     if (k === 'pf') {
       const fouls = (box.lines[side].get(pid)?.pf ?? 0) + 1
@@ -442,6 +442,30 @@ function Recorder({ st, setSt, box, now, setNow, toggleClock, onExport }: {
     </button>
   )
 
+  /** one-team mode: the opponent is only a score, team fouls and timeouts */
+  const oppScore = (k: Kind) => {
+    push({ k, team: 1 })
+    navigator.vibrate?.(k === 'pf' ? 10 : 18)
+    setFollow(null)
+    setSel(null)
+    setPending(null)
+    setTags([])
+  }
+  const opponent = (
+    <section className="st-opp" style={{ '--team': COLORS[1] } as CSSProperties} aria-label={`${st.teams[1].name} 得分與犯規`}>
+      <div className="st-floor-head">
+        <h2 className="ellipsis">{st.teams[1].name}</h2>
+        <span className="st-opp-note">對手只記比分與犯規</span>
+      </div>
+      <div className="st-opp-btns">
+        <button type="button" onClick={() => oppScore('fm')} aria-label={`${st.teams[1].name} 得 1 分`}>+1</button>
+        <button type="button" onClick={() => oppScore('2m')} aria-label={`${st.teams[1].name} 得 2 分`}>+2</button>
+        <button type="button" onClick={() => oppScore('3m')} aria-label={`${st.teams[1].name} 得 3 分`}>+3</button>
+        <button type="button" className="foul" onClick={() => oppScore('pf')}>犯規</button>
+      </div>
+    </section>
+  )
+
   const prompt = follow
     ? follow.kind === 'ast' ? '誰助攻？' : follow.kind === 'tov' ? '誰失誤？' : '誰搶到籃板？'
     : pending ? `${KIND[pending]}：點選球員` : selP ? `${playerTag(selP)}：選擇動作` : '先點選場上球員，再點動作'
@@ -478,7 +502,7 @@ function Recorder({ st, setSt, box, now, setNow, toggleClock, onExport }: {
         <p className="st-key" aria-hidden><kbd>空白鍵</kbd> 開始／暫停計時</p>
 
         {floor(0)}
-        {floor(1)}
+        {isOne(st) ? opponent : floor(1)}
 
         <div className={'st-prompt' + (follow ? ' follow' : '')} aria-live="polite">
           <span>{prompt}</span>
@@ -523,7 +547,7 @@ function Recorder({ st, setSt, box, now, setNow, toggleClock, onExport }: {
       </div>
 
       <aside className="st-aside wide-only" aria-label="即時數據">
-        {([0, 1] as Side[]).map((s) => <BoxTable key={s} st={st} box={box} side={s} compact />)}
+        {tracked(st).map((s) => <BoxTable key={s} st={st} box={box} side={s} compact />)}
       </aside>
 
       {subFor !== null && (
@@ -833,6 +857,28 @@ function LeadChart({ st, box, now }: { st: Saved; box: Box; now: number }) {
 
 function TeamCompare({ st, box }: { st: Saved; box: Box }) {
   const rows = compareRows(st, box)
+  if (isOne(st)) {
+    // only our team's numbers; the team-level ones (領先、犯規、暫停) also show the opponent's
+    return (
+      <section className="st-card">
+        <h2 className="st-card-title">團隊數據</h2>
+        <div className="st-vs-head">
+          <b style={{ '--team': COLORS[0] } as CSSProperties}><i className="st-swatch" />{st.teams[0].name}</b>
+        </div>
+        <dl className="st-compare st-solo">
+          {rows.map((r) => (
+            <div key={r.label} className="st-solo-row">
+              <dt>{r.label}</dt>
+              <dd>
+                {r.text?.[0] ?? r.v[0]}
+                {r.team && <small>{st.teams[1].name} {r.v[1]}</small>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    )
+  }
   return (
     <section className="st-card">
       <h2 className="st-card-title">團隊數據</h2>
@@ -925,16 +971,19 @@ function Setup({ st, setSt }: { st: Saved; setSt: (f: (s: Saved) => Saved) => vo
 
   const importSplit = async () => {
     if (!split) return
-    if (st.teams.some((t) => t.players.length) && !(await confirm({ title: '用分隊器結果取代名單？', message: '兩隊目前的名單會被 TEAM A、TEAM B 取代。', confirmText: '取代' }))) return
+    const one = isOne(st)
+    const sides = tracked(st)
+    if (sides.some((i) => st.teams[i].players.length) && !(await confirm({ title: '用分隊器結果取代名單？', message: one ? '目前的名單會被分隊器的 TEAM A 取代。' : '兩隊目前的名單會被 TEAM A、TEAM B 取代。', confirmText: '取代' }))) return
     const byId = new Map(split.roster.map((p) => [p.id, p]))
     setSt((s) => {
       const teams = [0, 1].map((i) => {
+        if (!sides.includes(i as Side)) return s.teams[i] // one-team mode: the opponent stays a name
         const players = (split.teams[i] ?? []).map((id) => byId.get(id)).filter((p) => !!p).map((p) => ({ id: uid(), name: p.name, num: '', userId: p.userId }))
         return { name: `TEAM ${String.fromCharCode(65 + i)}`, players, starters: players.slice(0, s.size).map((p) => p.id) }
       }) as Saved['teams']
       return { ...s, teams }
     })
-    toast('已匯入分隊器的 TEAM A、TEAM B')
+    toast(one ? '已匯入分隊器的 TEAM A' : '已匯入分隊器的 TEAM A、TEAM B')
   }
 
   const importGame = (g: Game) => {
@@ -951,7 +1000,7 @@ function Setup({ st, setSt }: { st: Saved; setSt: (f: (s: Saved) => Saved) => vo
   }
 
   const start = () => {
-    for (const s of [0, 1] as Side[]) {
+    for (const s of tracked(st)) {
       if (!st.teams[s].players.length) return toast(`${st.teams[s].name} 還沒有球員`)
     }
     setSt((s) => {
@@ -966,10 +1015,32 @@ function Setup({ st, setSt }: { st: Saved; setSt: (f: (s: Saved) => Saved) => vo
   }
 
   const rules = (patch: Partial<Saved>) => setSt((s) => ({ ...s, ...patch }))
+  const one = isOne(st)
+  /** the opponent's default name follows the mode: TEAM B ↔ 對手 */
+  const setMode = (mode: 'both' | 'one') =>
+    setSt((s) => {
+      const name = s.teams[1].name
+      const rename = mode === 'one' ? (name === 'TEAM B' ? '對手' : name) : name === '對手' ? 'TEAM B' : name
+      return { ...s, mode, teams: [s.teams[0], { ...s.teams[1], name: rename }] }
+    })
 
   return (
     <div className="st-setup">
-      <p className="st-intro">設定兩隊名單與先發，開始後就能即時記錄每位球員的數據。</p>
+      <section className="st-mode" aria-label="要記錄哪些隊伍">
+        <h2>要記錄哪些隊伍？</h2>
+        <div className="st-mode-opts" role="radiogroup">
+          <button type="button" role="radio" aria-checked={!one} className={!one ? 'on' : ''} onClick={() => setMode('both')}>
+            <b>兩隊都記</b>
+            <small>兩隊每位球員的數據</small>
+          </button>
+          <button type="button" role="radio" aria-checked={one} className={one ? 'on' : ''} onClick={() => setMode('one')}>
+            <b>只記一隊</b>
+            <small>只記自己這隊的球員，對手只記比分與犯規</small>
+          </button>
+        </div>
+      </section>
+
+      <p className="st-intro">{one ? '設定自己這隊的名單與先發，再填上對手隊名。' : '設定兩隊名單與先發，開始後就能即時記錄每位球員的數據。'}</p>
 
       {split && (
         <button type="button" className="ts-roster-pill st-split-pill" onClick={importSplit}>
@@ -978,9 +1049,12 @@ function Setup({ st, setSt }: { st: Saved; setSt: (f: (s: Saved) => Saved) => vo
       )}
 
       <div className="st-setup-teams">
-        {([0, 1] as Side[]).map((s) => (
-          <TeamEditor key={s} st={st} side={s} setTeam={(f) => setTeam(s, f)} onImport={() => setImportFor(s)} />
-        ))}
+        <TeamEditor st={st} side={0} setTeam={(f) => setTeam(0, f)} onImport={() => setImportFor(0)} />
+        {one ? (
+          <OpponentEditor name={st.teams[1].name} setName={(name) => setTeam(1, (t) => ({ ...t, name }))} />
+        ) : (
+          <TeamEditor st={st} side={1} setTeam={(f) => setTeam(1, f)} onImport={() => setImportFor(1)} />
+        )}
       </div>
 
       <section className="st-rules" aria-label="比賽設定">
@@ -1025,6 +1099,25 @@ function Setup({ st, setSt }: { st: Saved; setSt: (f: (s: Saved) => Saved) => vo
         </div>
       )}
     </div>
+  )
+}
+
+/** one-team mode: the opponent is only a name */
+function OpponentEditor({ name, setName }: { name: string; setName: (n: string) => void }) {
+  return (
+    <section className="ts-team st-team" style={{ '--team': COLORS[1] } as CSSProperties}>
+      <div className="ts-team-head st-team-head">
+        <input
+          className="st-team-name"
+          value={name}
+          onChange={(e) => setName(e.target.value.slice(0, 16))}
+          onBlur={() => !name.trim() && setName('對手')}
+          aria-label="對手隊名"
+        />
+        <span className="st-opp-tag">對手</span>
+      </div>
+      <p className="st-opp-body">對手不用輸入球員。比賽中只記對手的得分（+1／+2／+3）、團隊犯規和暫停，比分、各節比分、比分走勢和正負值都會照算。</p>
+    </section>
   )
 }
 
