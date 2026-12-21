@@ -9,9 +9,12 @@
 import { APP_SCHEME } from '../oauth.js'
 
 export function GET(request: Request): Response {
-  const { search } = new URL(request.url)
+  const params = new URL(request.url).searchParams
+  // Vercel adds the dynamic segment of api/auth/[route].ts to the query; it's not the provider's.
+  params.delete('route')
+  const query = params.size ? `?${params}` : ''
   return new Response(null, {
     status: 302,
-    headers: { location: `${APP_SCHEME}://auth${search}`, 'cache-control': 'no-store' },
+    headers: { location: `${APP_SCHEME}://auth${query}`, 'cache-control': 'no-store' },
   })
 }
