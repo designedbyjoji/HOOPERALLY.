@@ -19,7 +19,8 @@ import { createServer } from 'vite'
 const SITE = 'https://hooperally.com'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const PUBLIC = join(ROOT, 'public')
-const LASTMOD = new Date().toISOString().slice(0, 10)
+// Taiwan's date (sv-SE formats as YYYY-MM-DD); toISOString() is UTC, a day behind before 8 am here.
+const LASTMOD = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' })
 
 const TOOLS = [
   {
@@ -176,7 +177,7 @@ function head({ title, description, path }) {
     <meta property="og:url" content="${url}" />
     <meta property="og:title" content="${esc(title)}" />
     <meta property="og:description" content="${esc(description)}" />
-    <meta property="og:image" content="${SITE}/og.png?v=6" />
+    <meta property="og:image" content="${SITE}/og.png?v=7" />
     <meta property="og:locale" content="zh_TW" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preload" href="/fonts/dela/100-00.woff2" as="font" type="font/woff2" crossorigin />
