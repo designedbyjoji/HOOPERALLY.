@@ -21,6 +21,9 @@ create table if not exists users (
   unique (provider, provider_id)
 );
 create unique index if not exists users_handle_lower on users (lower(handle));
+-- Sign in with Apple (iOS app).
+alter table users drop constraint if exists users_provider_check;
+alter table users add constraint users_provider_check check (provider in ('google', 'line', 'apple'));
 
 create table if not exists courts (
   id      text primary key,

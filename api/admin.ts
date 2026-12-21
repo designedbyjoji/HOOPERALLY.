@@ -20,6 +20,7 @@ export async function GET(request: Request): Promise<Response> {
             (select count(*)::int from users) as users,
             (select count(*)::int from users where provider = 'google') as google,
             (select count(*)::int from users where provider = 'line') as line,
+            (select count(*)::int from users where provider = 'apple') as apple,
             (select count(*)::int from users where profile_complete) as complete,
             (select count(*)::int from users where (created_at at time zone 'Asia/Taipei')::date = (now() at time zone 'Asia/Taipei')::date) as today,
             (select count(*)::int from users where created_at > now() - interval '7 days') as week,

@@ -9,7 +9,7 @@ const MAX_AGE = 60 * 60 * 24 * 30 // 30 days
 
 /** A login identity after the provider's token has been verified. */
 export interface VerifiedIdentity {
-  provider: 'google' | 'line'
+  provider: 'google' | 'line' | 'apple'
   subject: string
   name: string
   email?: string

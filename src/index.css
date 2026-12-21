@@ -326,11 +326,14 @@ body { background: var(--bg); }
 .auth-buttons { display: flex; flex-direction: column; gap: 14px; }
 .auth-inapp { display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.6; color: #f6f3eeb3; }
 .auth-inapp p { margin: 0; }
-.btn-line, .btn-google { height: 44px; border-radius: 999px; font-size: 16px; font-weight: 700; gap: 10px; }
+.btn-line, .btn-google, .btn-apple { height: 44px; border-radius: 999px; font-size: 16px; font-weight: 700; gap: 10px; }
 .btn-line { background: #06c755; color: #fff; }
 .btn-line:hover:not(:disabled) { background: #05b34c; }
 .btn-google { background: #fff; color: #1f1f1f; }
 .btn-google:hover { background: #f1f1f1; }
+/* Apple's Sign in with Apple button: black, white logo and text. */
+.btn-apple { background: #000; color: #fff; }
+.btn-apple:hover:not(:disabled) { background: #1a1a1a; }
 .google-slot { min-height: 44px; display: flex; justify-content: center; color-scheme: light; }
 .google-wrap { position: relative; }
 /* our own button shows; Google's sits invisibly on top. The overlay is our element, so Google can't restyle it. */
@@ -371,7 +374,7 @@ body { background: var(--bg); }
   .auth-panel-body { gap: 28px; }
   .auth-heading { font-size: 36px; margin-bottom: 64px; }
   .auth-buttons { gap: 18px; }
-  .btn-line, .btn-google { font-size: 17px; }
+  .btn-line, .btn-google, .btn-apple { font-size: 17px; }
   .auth-legal { margin-top: 36px; }
   .auth-credit { margin-top: 0; }
 }

@@ -10,6 +10,7 @@ import { apiUrl } from '../lib/native'
 interface Totals {
   users: number
   google: number
+  apple: number
   line: number
   complete: number
   today: number
@@ -25,7 +26,7 @@ interface AdminUser {
   id: string
   name: string
   handle: string
-  provider: 'google' | 'line'
+  provider: 'google' | 'line' | 'apple'
   avatar: string | null
   complete: boolean
   createdAt: string
@@ -128,6 +129,8 @@ export function Admin() {
           <div className="admin-tiles">
             <Tile label="Google 登入" value={stats.totals.google} />
             <Tile label="LINE 登入" value={stats.totals.line} />
+            {/* Only from the iOS app; hidden until someone uses it, so the grid stays even. */}
+            {stats.totals.apple > 0 && <Tile label="Apple 登入" value={stats.totals.apple} />}
             <Tile label="完成檔案" value={stats.totals.complete} />
             <Tile label="球局" value={stats.totals.games} />
             <Tile label="報名人次" value={stats.totals.joins} />
@@ -151,7 +154,7 @@ export function Admin() {
                   <div className="admin-user-main">
                     <b>{u.name}</b>
                     <span>
-                      @{u.handle} · {u.provider === 'line' ? 'LINE' : 'Google'}
+                      @{u.handle} · {u.provider === 'line' ? 'LINE' : u.provider === 'apple' ? 'Apple' : 'Google'}
                       {!u.complete && ' · 未完成檔案'}
                     </span>
                   </div>

@@ -8,6 +8,12 @@ import { Capacitor } from '@capacitor/core'
  */
 export const isNative = Capacitor.isNativePlatform()
 
+/** 'ios', 'android' or 'web'. */
+export const platform = Capacitor.getPlatform()
+
+/** The app's URL scheme, for login callbacks (Info.plist, AndroidManifest.xml, api/_lib/oauth.ts). */
+export const APP_SCHEME = 'hooperally'
+
 /** The public website: used for the API in the app and for every link that leaves the device. */
 export const SITE_ORIGIN = 'https://hooperally.com'
 

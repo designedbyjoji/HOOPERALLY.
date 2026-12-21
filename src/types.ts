@@ -3,7 +3,7 @@ export type Intensity = 'high' | 'mid' | 'low'
 export type Gender = 'male' | 'female' | 'other'
 export type Result = 'win' | 'loss'
 
-export type AuthProvider = 'line' | 'google'
+export type AuthProvider = 'line' | 'google' | 'apple'
 
 export interface User {
   id: string

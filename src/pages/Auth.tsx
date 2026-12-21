@@ -5,6 +5,9 @@ import { useStore } from '../lib/store'
 import { externalBrowserUrl, googleConfigured, inAppBrowser, isIosHomeScreenApp, lineConfigured, prepareLine, renderGoogleButton, startLineLogin, takeAuthError } from '../lib/auth'
 import { useUI } from '../components/ui'
 import { peekReturn } from '../lib/returnTo'
+import { isNative, platform } from '../lib/native'
+import { LoginCancelled, nativeLogin } from '../lib/nativeAuth'
+import { AppleLogo } from '../components/Icons'
 import { BasicInfoSection, HomeAreaSection, IdentitySection, PlayerCard, useProfileForm } from './Profile'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import courtImg from '../assets/court.webp'
@@ -53,6 +56,8 @@ export function Login() {
   const nav = useNavigate()
   const googleEl = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
+  /** Which app login sheet is open (iOS / Android app only). */
+  const [nativeBusy, setNativeBusy] = useState<'google' | 'line' | 'apple' | null>(null)
 
   /** The server has set the session cookie; load the account and go on. */
   const done = async () => {
@@ -71,8 +76,10 @@ export function Login() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // iPhone home-screen app: no LINE login (see isIosHomeScreenApp)
-  const [showLine] = useState(() => !isIosHomeScreenApp())
+  // iPhone home-screen app: no LINE login (see isIosHomeScreenApp). The real app has it again.
+  const [showLine] = useState(() => isNative || !isIosHomeScreenApp())
+  // Apple requires Sign in with Apple next to other logins in iOS apps.
+  const showApple = isNative && platform === 'ios'
 
   // Load LIFF now, so tapping the LINE button can go straight to LINE (and open the LINE app).
   useEffect(() => {
@@ -80,10 +87,10 @@ export function Login() {
   }, [showLine])
 
   /** Google refuses to sign in inside other apps' built-in browsers, so send people to a real one. */
-  const inApp = inAppBrowser()
+  const inApp = isNative ? null : inAppBrowser()
 
   useEffect(() => {
-    if (inApp || !googleConfigured || !googleEl.current) return
+    if (isNative || inApp || !googleConfigured || !googleEl.current) return
     renderGoogleButton(googleEl.current, done, toast).catch(() => toast('Google 登入載入失敗，請檢查網路'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -91,7 +98,23 @@ export function Login() {
   const notConfigured = (name: string, envName: string) =>
     toast(`尚未設定 ${name} 登入：請在 .env.local 設定 ${envName}（見 README）`)
 
+  /** The app: open the phone's own login sheet for that provider. */
+  const onNative = async (provider: 'google' | 'line' | 'apple') => {
+    if (provider === 'line' && !lineConfigured) return notConfigured('LINE', 'VITE_LIFF_ID')
+    if (provider === 'google' && !googleConfigured) return notConfigured('Google', 'VITE_GOOGLE_CLIENT_ID')
+    setNativeBusy(provider)
+    try {
+      await nativeLogin(provider)
+      await done()
+    } catch (e) {
+      if (!(e instanceof LoginCancelled)) toast((e as Error).message || '登入失敗，請稍後再試')
+    } finally {
+      setNativeBusy(null)
+    }
+  }
+
   const onLine = async () => {
+    if (isNative) return onNative('line')
     if (!lineConfigured) return notConfigured('LINE', 'VITE_LIFF_ID')
     setBusy(true)
     try {
@@ -148,11 +171,15 @@ export function Login() {
 
           <div className="auth-buttons">
             {showLine && (
-              <button className="btn btn-block btn-line" onClick={onLine} disabled={busy}>
-                <LineIcon /> {busy ? '前往 LINE…' : '使用 LINE 登入'}
+              <button className="btn btn-block btn-line" onClick={onLine} disabled={busy || !!nativeBusy}>
+                <LineIcon /> {busy || nativeBusy === 'line' ? '前往 LINE…' : '使用 LINE 登入'}
               </button>
             )}
-            {inApp ? (
+            {isNative ? (
+              <button className="btn btn-block btn-google" onClick={() => onNative('google')} disabled={!!nativeBusy}>
+                <GoogleIcon /> {nativeBusy === 'google' ? '前往 Google…' : '使用 Google 帳號登入'}
+              </button>
+            ) : inApp ? (
               <div className="auth-inapp">
                 <p>Google 登入無法在{inApp === 'line' ? ' LINE ' : ' App '}內建瀏覽器使用。</p>
                 {inApp === 'line' ? (
@@ -179,10 +206,15 @@ export function Login() {
                 <GoogleIcon /> 使用 Google 帳號登入
               </button>
             )}
+            {showApple && (
+              <button className="btn btn-block btn-apple" onClick={() => onNative('apple')} disabled={!!nativeBusy}>
+                <AppleLogo /> 使用 Apple 登入
+              </button>
+            )}
           </div>
 
           <p className="auth-legal">
-            登入即表示同意我們取得您的 {showLine ? 'LINE / Google' : 'Google'} 帳號名稱與大頭貼，用於顯示在球局與個人檔案。登入即代表您同意 HOOPERALLY. <a href="/terms.html">服務條款</a>與<a href="/privacy.html">隱私權政策</a>。
+            登入即表示同意我們取得您的 {[showLine && 'LINE', 'Google', showApple && 'Apple'].filter(Boolean).join(' / ')} 帳號名稱與大頭貼，用於顯示在球局與個人檔案。登入即代表您同意 HOOPERALLY. <a href="/terms.html">服務條款</a>與<a href="/privacy.html">隱私權政策</a>。
           </p>
         </div>
         <img className="auth-credit" src={dbjSvg} alt="Designed by Joji Co., Ltd presents" />

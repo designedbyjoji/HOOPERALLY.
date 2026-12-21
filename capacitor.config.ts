@@ -10,6 +10,11 @@ const config: CapacitorConfig = {
     CapacitorHttp: { enabled: true },
     // Keep the HttpOnly session cookie from hooperally.com in the native cookie store.
     CapacitorCookies: { enabled: true },
+    // Sign in with Apple only. Google and LINE use the plugin's openAuthSession (system login sheet),
+    // which needs no provider SDK, so the Google / Facebook / Twitter SDKs stay out of the app.
+    SocialLogin: {
+      providers: { apple: true, google: false, facebook: false, twitter: false },
+    },
   },
 }
 

@@ -7,9 +7,11 @@
  *
  * Tokens from both providers are verified server-side (api/auth/google.ts, api/auth/line.ts),
  * which also sets an HttpOnly session cookie. The browser only trusts what the server returns.
+ *
+ * The iOS / Android app signs in differently (no GIS, no LIFF there): see nativeAuth.ts.
  */
 import type { AuthProvider } from '../types'
-import { apiUrl } from './native'
+import { apiUrl, isNative } from './native'
 
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() || ''
 export const LIFF_ID = (import.meta.env.VITE_LIFF_ID as string | undefined)?.trim() || ''
@@ -75,8 +77,8 @@ let googleHandler: (() => void) | null = null
 let googleErrorHandler: ((message: string) => void) | null = null
 
 /** Have the server verify the provider's tokens and start a session (sets the session cookie). */
-async function verifyWithServer(provider: AuthProvider, body: Record<string, string | undefined>): Promise<void> {
-  const name = provider === 'google' ? 'Google' : 'LINE'
+export async function verifyWithServer(provider: AuthProvider, body: Record<string, string | undefined>): Promise<void> {
+  const name = provider === 'google' ? 'Google' : provider === 'apple' ? 'Apple' : 'LINE'
   const res = await fetch(apiUrl(`/api/auth/${provider}`), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -164,7 +166,7 @@ function loadLiff(): Promise<Liff> {
  * for user-initiated navigation, not for a redirect made after async work.
  */
 export function prepareLine(): void {
-  if (lineConfigured) loadLiff().catch(() => {})
+  if (lineConfigured && !isNative) loadLiff().catch(() => {})
 }
 
 /**
@@ -194,7 +196,7 @@ export function externalBrowserUrl(): string {
 
 /** True when this page load is LINE redirecting back after login, or the app runs inside LINE. */
 export function shouldResumeLine(): boolean {
-  if (!lineConfigured) return false
+  if (!lineConfigured || isNative) return false
   const q = new URLSearchParams(location.search)
   return q.has('liffClientId') || q.has('liff.state') || (q.has('code') && q.has('state')) || /\bLine\//i.test(navigator.userAgent)
 }
@@ -241,6 +243,8 @@ export async function startLineLogin(): Promise<boolean> {
 
 export async function providerSignOut(provider: AuthProvider): Promise<void> {
   await fetch(apiUrl('/api/auth/logout'), { method: 'POST', credentials: 'same-origin' }).catch(() => {})
+  // The app never loads Google's or LINE's web SDKs; the server session was all there was.
+  if (isNative) return
   if (provider === 'google' && googleReady) {
     ;(await googleReady).disableAutoSelect()
   }

@@ -1,11 +1,15 @@
 /**
- * POST /api/auth/line  { idToken?: string, accessToken?: string }
+ * POST /api/auth/line
+ *   { idToken?: string, accessToken?: string }   website: tokens from LIFF
+ *   { code, codeVerifier }                       app: OAuth code + PKCE from the system login sheet,
+ *                                                redeemed here with LINE_CHANNEL_SECRET
  *
- * Verifies a LINE login from LIFF with LINE's own API, then starts a session.
+ * Verifies a LINE login with LINE's own API, then starts a session.
  * - ID token (preferred, carries email if granted): POST /oauth2/v2.1/verify checks signature,
  *   issuer, audience (= our channel ID) and expiry. It expires after about an hour, though.
  * - Access token (fallback, valid ~30 days): check it was issued to our channel, then read /v2/profile.
  */
+import { readCodeExchange, redeemCode } from '../_lib/oauth.js'
 import { createSession, json, sessionCookie } from '../_lib/session.js'
 import type { VerifiedIdentity } from '../_lib/session.js'
 import { upsertUser } from '../_lib/users.js'
@@ -46,18 +50,24 @@ export async function POST(request: Request): Promise<Response> {
   const clientId = channelId()
   if (!/^\d+$/.test(clientId)) return json({ error: 'LINE 登入尚未設定（缺少 LINE_CHANNEL_ID / VITE_LIFF_ID）' }, { status: 500 })
 
-  let body: { idToken?: unknown; accessToken?: unknown }
+  let body: Record<string, unknown>
   try {
-    body = (await request.json()) as typeof body
+    body = (await request.json()) as Record<string, unknown>
   } catch {
     return json({ error: '格式錯誤' }, { status: 400 })
   }
-  const idToken = typeof body.idToken === 'string' ? body.idToken : ''
+  let idToken = typeof body.idToken === 'string' ? body.idToken : ''
   const accessToken = typeof body.accessToken === 'string' ? body.accessToken : ''
-  if (!idToken && !accessToken) return json({ error: '缺少 LINE token' }, { status: 400 })
+  const exchange = readCodeExchange(body)
+  if (!idToken && !accessToken && !exchange) return json({ error: '缺少 LINE token' }, { status: 400 })
 
   let user: VerifiedIdentity | null = null
   try {
+    if (!idToken && !accessToken && exchange) {
+      const secret = (process.env.LINE_CHANNEL_SECRET || '').trim()
+      if (!secret) return json({ error: 'LINE 登入尚未設定（缺少 LINE_CHANNEL_SECRET）' }, { status: 500 })
+      idToken = (await redeemCode(`${LINE_API}/oauth2/v2.1/token`, request, exchange, clientId, secret)) ?? ''
+    }
     if (idToken) user = await fromIdToken(idToken, clientId)
     if (!user && accessToken) user = await fromAccessToken(accessToken, clientId)
   } catch {

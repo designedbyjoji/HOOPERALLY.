@@ -17,7 +17,7 @@ import { ShareProfileButton } from '../components/ShareProfile'
 import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { PlayerCards } from '../components/KeptCards'
-import { FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconFeedback, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
+import { AppleLogo, FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconFeedback, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 import { apiUrl } from '../lib/native'
 
 /* ---------- shared pieces ---------- */
@@ -199,7 +199,7 @@ function NotificationsItem() {
   )
 }
 
-/** Which login the account uses: Google's G or LINE's green badge. */
+/** Which login the account uses: Google's G, LINE's green badge or the Apple logo. */
 function ProviderMark({ provider }: { provider: User['provider'] }) {
   if (provider === 'google') {
     return (
@@ -211,6 +211,7 @@ function ProviderMark({ provider }: { provider: User['provider'] }) {
       </svg>
     )
   }
+  if (provider === 'apple') return <AppleLogo className="me-provider" size={22} role="img" aria-hidden={false} aria-label="Apple 帳號" />
   return <img className="me-provider" src={lineLogo} width="22" height="22" alt="LINE 帳號" />
 }
 
