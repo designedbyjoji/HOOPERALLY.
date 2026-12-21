@@ -144,6 +144,18 @@ export function StatTable() {
           <span className="wordmark">SCORER'S TABLE</span>
           <span className="gmap-sub">紀錄台</span>
         </h1>
+        {!live && (
+          <button
+            type="button"
+            className="ts-split st-head-start"
+            onClick={() => {
+              const err = startGame(st, setSt)
+              if (err) toast(err)
+            }}
+          >
+            開始記錄
+          </button>
+        )}
         {live && (
           <button type="button" className="ts-copy st-head-pdf" onClick={() => exportPdf()} disabled={exporting} aria-label="匯出比賽數據 PDF">
             <IconPdf size={16} />
@@ -955,6 +967,23 @@ interface SplitSaved {
   teams: string[][]
 }
 
+/** setup → live: every tracked team needs players; no starters picked means the first ones on the list start.
+ *  Returns the reason it can't start, if any. Used by the setup's own button and the header one on desktop. */
+function startGame(st: Saved, setSt: (f: (s: Saved) => Saved) => void): string | null {
+  for (const s of tracked(st)) {
+    if (!st.teams[s].players.length) return `${st.teams[s].name} 還沒有球員`
+  }
+  setSt((s) => {
+    const teams = s.teams.map((t) => {
+      const valid = t.starters.filter((id) => t.players.some((p) => p.id === id)).slice(0, s.size)
+      return { ...t, starters: valid.length ? valid : t.players.slice(0, s.size).map((p) => p.id) }
+    }) as Saved['teams']
+    return { ...s, teams, phase: 'live', period: 1, left: s.periodMin * 60_000, endAt: null, events: [], startedAt: Date.now(), final: false }
+  })
+  navigator.vibrate?.([20, 40, 20])
+  return null
+}
+
 function Setup({ st, setSt }: { st: Saved; setSt: (f: (s: Saved) => Saved) => void }) {
   const { db } = useStore()
   const { toast, confirm } = useUI()
@@ -1008,18 +1037,8 @@ function Setup({ st, setSt }: { st: Saved; setSt: (f: (s: Saved) => Saved) => vo
   }
 
   const start = () => {
-    for (const s of tracked(st)) {
-      if (!st.teams[s].players.length) return toast(`${st.teams[s].name} 還沒有球員`)
-    }
-    setSt((s) => {
-      const teams = s.teams.map((t) => {
-        const valid = t.starters.filter((id) => t.players.some((p) => p.id === id)).slice(0, s.size)
-        // no starters picked: the first ones on the list start
-        return { ...t, starters: valid.length ? valid : t.players.slice(0, s.size).map((p) => p.id) }
-      }) as Saved['teams']
-      return { ...s, teams, phase: 'live', period: 1, left: s.periodMin * 60_000, endAt: null, events: [], startedAt: Date.now(), final: false }
-    })
-    navigator.vibrate?.([20, 40, 20])
+    const err = startGame(st, setSt)
+    if (err) toast(err)
   }
 
   const rules = (patch: Partial<Saved>) => setSt((s) => ({ ...s, ...patch }))
@@ -1048,8 +1067,6 @@ function Setup({ st, setSt }: { st: Saved; setSt: (f: (s: Saved) => Saved) => vo
         </div>
       </section>
 
-      <p className="st-intro">{one ? '設定自己這隊的名單與先發，再填上對手隊名。' : '設定兩隊名單與先發，開始後就能即時記錄每位球員的數據。'}</p>
-
       {split && (
         <button type="button" className="ts-roster-pill st-split-pill" onClick={importSplit}>
           匯入分隊器結果
@@ -1068,7 +1085,7 @@ function Setup({ st, setSt }: { st: Saved; setSt: (f: (s: Saved) => Saved) => vo
       <section className="st-rules" aria-label="比賽設定">
         <div className="st-rule">
           <span>賽制</span>
-          <div className="st-seg">
+          <div className="st-seg" style={{ '--n': 2, '--i': st.periods === 4 ? 0 : 1 } as CSSProperties}>
             <button type="button" className={st.periods === 4 ? 'on' : ''} onClick={() => rules({ periods: 4 })}>四節</button>
             <button type="button" className={st.periods === 2 ? 'on' : ''} onClick={() => rules({ periods: 2 })}>上下半場</button>
           </div>
@@ -1084,7 +1101,7 @@ function Setup({ st, setSt }: { st: Saved; setSt: (f: (s: Saved) => Saved) => vo
         </div>
         <div className="st-rule">
           <span>場上人數</span>
-          <div className="st-seg">
+          <div className="st-seg" style={{ '--n': 3, '--i': Math.max(0, [3, 4, 5].indexOf(st.size)) } as CSSProperties}>
             {[3, 4, 5].map((n) => (
               <button key={n} type="button" className={st.size === n ? 'on' : ''} onClick={() => rules({ size: n })}>{n} 人</button>
             ))}
