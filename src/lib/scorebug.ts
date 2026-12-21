@@ -262,8 +262,9 @@ if (typeof document !== 'undefined') document.fonts?.addEventListener('loadingdo
 function bugKey(b: Bug, t: number): string {
   const left = clockLeft(b, t)
   const shot = shotLeft(b, left)
+  trackScores(b, t)
   return [
-    fontGen,
+    fontGen, rollKey(t),
     b.game, b.away, b.home, b.score.away, b.score.home,
     formatClock(left), left === 0, b.period, b.periods,
     shot === null ? '-' : (tenths(shot) ?? Math.ceil(shot / 1000)), shot !== null && shot <= 5000,
@@ -369,6 +370,93 @@ function mono(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: numbe
 
 const CJK = /[⺀-鿿豈-﫿＀-￯]/
 
+/*
+ * A score that changes rolls like a slot machine's reel (the broadcast look): the new number drops
+ * in from above while the old one falls out below (a point taken away rolls the other way), each
+ * changed digit on its own reel, the left one landing a moment before the right, with a small
+ * overshoot as it lands. Painted into the frame itself, so the recording has it too.
+ */
+const ROLL_MS = 520
+/** how much later each changed digit to the right starts, in parts of the roll */
+const ROLL_STAGGER = 0.14
+const rolls: Partial<Record<Side, { from: number; to: number; at: number }>> = {}
+const seen: Partial<Record<Side, number>> = {}
+
+/** Notes score changes (the first score seen doesn't roll). */
+function trackScores(b: Bug, t: number) {
+  for (const side of ['away', 'home'] as const) {
+    const v = b.score[side]
+    const was = seen[side]
+    if (was !== undefined && was !== v) rolls[side] = { from: was, to: v, at: t }
+    seen[side] = v
+  }
+}
+
+/** how far each side's roll has got (for the repaint key): '' when nothing is rolling */
+function rollKey(t: number): string {
+  return (['away', 'home'] as const)
+    .map((s) => {
+      const r = rolls[s]
+      return r && t - r.at < ROLL_MS ? Math.floor(t - r.at) : ''
+    })
+    .join(',')
+}
+
+/** ease out with a small overshoot: the reel lands a touch past and settles back */
+const landing = (p: number) => {
+  const s = 1.25
+  const q = p - 1
+  return 1 + (s + 1) * q * q * q + s * q * q
+}
+
+/**
+ * A score, centred on (cx, cy), rolling if it just changed. `clip` traces the score's box (the
+ * reel's window), `reel` is how far a digit travels to leave it, `font` the font for a number.
+ */
+function drawScore(ctx: CanvasRenderingContext2D, b: Bug, side: Side, t: number, cx: number, cy: number,
+  reel: number, font: (n: string) => string, clip: () => void) {
+  const now = String(b.score[side])
+  const r = rolls[side]
+  const p = r && r.to === b.score[side] ? (t - r.at) / ROLL_MS : 1
+  if (!r || p >= 1 || p < 0) {
+    ctx.font = font(now)
+    mono(ctx, now, cx, cy)
+    return
+  }
+  const was = String(r.from)
+  // up: the new number comes down from above; down: up from below
+  const dir = r.to > r.from ? 1 : -1
+  ctx.save()
+  clip()
+  ctx.clip()
+  const roll = (text: string, e: number, x: number, enter: boolean) =>
+    mono(ctx, text, x, cy + (enter ? -dir * reel * (1 - e) : dir * reel * e))
+  if (was.length === now.length) {
+    // one reel per digit: only the digits that change turn
+    ctx.font = font(now)
+    const cell = ctx.measureText('0').width
+    const x0 = cx - (cell * now.length) / 2 + cell / 2
+    const moving = [...now].map((c, i) => c !== was[i])
+    const span = 1 - ROLL_STAGGER * (moving.filter(Boolean).length - 1)
+    let k = 0
+    ;[...now].forEach((c, i) => {
+      const x = x0 + i * cell
+      if (!moving[i]) return mono(ctx, c, x, cy)
+      const e = landing(Math.min(1, Math.max(0, (p - ROLL_STAGGER * k++) / span)))
+      roll(was[i], e, x, false)
+      roll(c, e, x, true)
+    })
+  } else {
+    // 9 → 10, 100 → 99: the whole number turns as one
+    const e = landing(p)
+    ctx.font = font(was)
+    roll(was, e, cx, false)
+    ctx.font = font(now)
+    roll(now, e, cx, true)
+  }
+  ctx.restore()
+}
+
 /** A team name standing up beside its score: Latin turned sideways, Chinese stacked upright (both in Dela Gothic). */
 function sideLabel(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number, up: boolean, color: string) {
   const room = 96
@@ -441,9 +529,9 @@ function drawClassic(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box)
 
   ctx.fillStyle = '#fff'
   for (const [side, cx] of [['away', 120], ['home', 413]] as const) {
-    const n = String(b.score[side])
-    ctx.font = `${n.length > 2 ? 40 : 48}px ${DISPLAY}`
-    mono(ctx, n, cx, 56)
+    // the reel's window is the score's own pill
+    const clip = side === 'away' ? () => rr(ctx, 42, 11, 170, 90, [45, 0, 0, 45]) : () => rr(ctx, 320, 11, 170, 90, [0, 45, 45, 0])
+    drawScore(ctx, b, side, t, cx, 56, 72, (n) => `${n.length > 2 ? 40 : 48}px ${DISPLAY}`, clip)
   }
 
   // centre: clock, period, shot clock (whichever are on)
@@ -644,9 +732,8 @@ function drawBar(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
     ctx.fillStyle = '#fff'
     ctx.fillRect(x + BAR.team, 0, BAR.score, BAR.top)
     ctx.fillStyle = INK
-    const n = String(b.score[side])
-    ctx.font = `${n.length > 2 ? 21 : 28}px ${DISPLAY}`
-    mono(ctx, n, x + BAR.team + BAR.score / 2, BAR.top / 2)
+    drawScore(ctx, b, side, t, x + BAR.team + BAR.score / 2, BAR.top / 2, BAR.top, (n) => `${n.length > 2 ? 21 : 28}px ${DISPLAY}`,
+      () => rr(ctx, x + BAR.team, 0, BAR.score, BAR.top, 0))
 
     if (b.show.timeouts) timeoutBars(ctx, b, side, x + 14, BAR.top + 10, BAR.team + BAR.score - 28, 4, '#fff', '#444')
   }
@@ -781,9 +868,8 @@ function drawStack(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
     ctx.fillStyle = INK
     ctx.fillRect(ST.w - ST.score, y, ST.score, ST.row)
     ctx.fillStyle = '#fff'
-    const n = String(b.score[side])
-    ctx.font = `${n.length > 2 ? 20 : 26}px ${DISPLAY}`
-    mono(ctx, n, ST.w - ST.score / 2, y + ST.row / 2)
+    drawScore(ctx, b, side, t, ST.w - ST.score / 2, y + ST.row / 2, ST.row, (n) => `${n.length > 2 ? 20 : 26}px ${DISPLAY}`,
+      () => rr(ctx, ST.w - ST.score, y, ST.score, ST.row, 0))
   }
   ctx.fillStyle = '#e2e2e2'
   ctx.fillRect(6, L.head + ST.row - 0.5, ST.w - ST.score - 6, 1)
