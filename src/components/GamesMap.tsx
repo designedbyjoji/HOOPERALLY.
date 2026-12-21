@@ -24,6 +24,8 @@ interface Props {
   games: Game[]
   selectedCourtId: string | null
   onSelect: (courtId: string | null) => void
+  /** the locate button: find the device again (the map then follows `here`) */
+  onLocate: () => void
 }
 
 /** Full-bleed map of 周邊球局: a basketball marker per court; tapping one shows its games above it. */
@@ -43,7 +45,7 @@ export function GamesMap(props: Props) {
   )
 }
 
-function MapView({ here, games, selectedCourtId, onSelect }: Props) {
+function MapView({ here, games, selectedCourtId, onSelect, onLocate }: Props) {
   const { db } = useStore()
   const status = useApiLoadingStatus()
 
@@ -113,7 +115,7 @@ function MapView({ here, games, selectedCourtId, onSelect }: Props) {
             </div>
           </AdvancedMarker>
         )}
-        <FollowMap here={here} selected={selected?.court ?? null} />
+        <FollowMap here={here} selected={selected?.court ?? null} onLocate={onLocate} />
       </Map>
     </div>
   )
@@ -130,7 +132,7 @@ function BallMark() {
 }
 
 /** Recentres on the chosen location, brings a tapped court into view, and offers a button back to you. */
-function FollowMap({ here, selected }: { here: UserLocation; selected: Court | null }) {
+function FollowMap({ here, selected, onLocate }: { here: UserLocation; selected: Court | null; onLocate: () => void }) {
   const map = useMap()
   const { lat, lng } = here
   useEffect(() => {
@@ -144,7 +146,7 @@ function FollowMap({ here, selected }: { here: UserLocation; selected: Court | n
     }
   }, [map, selected])
   return (
-    <button className="map-recenter gmap-recenter" onClick={() => { map?.panTo(here); map?.setZoom(14) }} aria-label="回到我的位置">
+    <button className="map-recenter gmap-recenter" onClick={() => { map?.panTo(here); map?.setZoom(15); onLocate() }} aria-label="回到我的位置">
       <IconLocate width={20} height={20} />
     </button>
   )

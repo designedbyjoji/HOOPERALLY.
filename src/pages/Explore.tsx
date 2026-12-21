@@ -3,7 +3,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from
 import { Link, useNavigate } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import type { UserLocation } from '../lib/store'
-import { currentPosition, mayAskForPosition } from '../lib/geo'
+import { followPosition, mayAskForPosition } from '../lib/geo'
 import { isNative } from '../lib/native'
 import { DistrictMenu } from '../components/DistrictMenu'
 import { courtOf, userOf } from '../lib/selectors'
@@ -29,17 +29,39 @@ export function Explore() {
   // otherwise (or once a district is picked below) the saved district
   const [here, setHere] = useState<UserLocation>(location)
   const picked = useRef(false)
+  const { toast } = useUI()
+
+  // Follow the device: the last known position at once, then quicker and better readings as they come.
+  const stopFollow = useRef(() => {})
+  const follow = (onFirst?: () => void) => {
+    stopFollow.current()
+    let first = true
+    stopFollow.current = followPosition(
+      (l) => {
+        setHere(l)
+        if (first) onFirst?.()
+        first = false
+      },
+      () => toast(
+        isNative ? '無法取得定位，請到手機「設定」允許 HOOPERALLY. 使用位置，或改選地區'
+          : navigator.geolocation ? '無法取得定位，請到瀏覽器設定允許位置存取，或改選地區' : '此瀏覽器不支援定位',
+      ),
+    )
+  }
+  const pickArea = (l: UserLocation) => {
+    picked.current = true
+    stopFollow.current()
+    setHere(l)
+  }
 
   useEffect(() => {
     let live = true
     mayAskForPosition().then((ok) => {
-      if (!ok) return
-      currentPosition().then(
-        (l) => { if (live && !picked.current) setHere(l) },
-        () => { /* refused or unavailable: stay on the saved district */ },
-      )
+      // refused or unavailable: stay on the saved district, quietly
+      if (!ok || !live || picked.current) return
+      stopFollow.current = followPosition(setHere)
     })
-    return () => { live = false }
+    return () => { live = false; stopFollow.current() }
   }, [])
 
   const games = useMemo(
@@ -66,9 +88,9 @@ export function Explore() {
       </header>
 
       <div className="gmap-body">
-        <GamesMap here={here} games={games} selectedCourtId={courtId} onSelect={(id) => { setCourtId(id); if (id) setOpen(false) }} />
+        <GamesMap here={here} games={games} selectedCourtId={courtId} onSelect={(id) => { setCourtId(id); if (id) setOpen(false) }} onLocate={() => follow()} />
         <Sheet open={open} setOpen={setOpen} title={`${me.displayName}，探索你附近的球局`}>
-          <LocationPicker here={here} onChange={(l) => { picked.current = true; setHere(l) }} />
+          <LocationPicker here={here} onPick={pickArea} onGPS={follow} />
           {games.length === 0 ? (
             <p className="gmap-empty">
               附近暫時沒有球局。
@@ -139,20 +161,14 @@ function Sheet({ open, setOpen, title, children }: { open: boolean; setOpen: (v:
 }
 
 /** 準備上場 + the area the list is sorted around, with a menu of districts and GPS. */
-function LocationPicker({ here, onChange }: { here: UserLocation; onChange: (l: UserLocation) => void }) {
+function LocationPicker({ here, onPick, onGPS }: {
+  here: UserLocation
+  onPick: (l: UserLocation) => void
+  /** start following the device; `onFirst` once the first position is in */
+  onGPS: (onFirst: () => void) => void
+}) {
   const { setLocation } = useStore()
-  const { toast } = useUI()
   const [pick, setPick] = useState(false)
-
-  const useGPS = () => {
-    currentPosition().then(
-      (l) => { onChange(l); setPick(false) },
-      () => toast(
-        isNative ? '無法取得定位，請到手機「設定」允許 HOOPERALLY. 使用位置，或改選地區'
-          : navigator.geolocation ? '無法取得定位，請到瀏覽器設定允許位置存取，或改選地區' : '此瀏覽器不支援定位',
-      ),
-    )
-  }
 
   return (
     <div className="gmap-loc">
@@ -161,7 +177,7 @@ function LocationPicker({ here, onChange }: { here: UserLocation; onChange: (l: 
         {here.label}
       </button>
       {pick && (
-        <DistrictMenu current={here.label} onGPS={useGPS} onPick={(l) => { setLocation(l); onChange(l); setPick(false) }} />
+        <DistrictMenu current={here.label} onGPS={() => onGPS(() => setPick(false))} onPick={(l) => { setLocation(l); onPick(l); setPick(false) }} />
       )}
     </div>
   )
