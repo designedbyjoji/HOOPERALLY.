@@ -177,9 +177,9 @@ export function GameCam() {
   }, [running])
 
   const name = (side: Side) => b[side].trim() || (side === 'away' ? 'AWAY' : 'HOME')
-  const score = (side: Side, d: 1 | -1) => {
+  const score = (side: Side, d: number) => {
     setB((s) => ({ ...s, score: { ...s.score, [side]: Math.max(0, s.score[side] + d) }, timeoutBy: null }))
-    navigator.vibrate?.(d === 1 ? 15 : [30, 40, 30])
+    navigator.vibrate?.(d === 3 ? [20, 40, 20, 40, 20] : d === 2 ? [20, 40, 20] : d > 0 ? 15 : [30, 40, 30])
   }
   const tapClock = () => {
     if (b.endAt === null && b.left <= 0) return toast('這一節結束了，點節次換下一節')
@@ -254,7 +254,20 @@ export function GameCam() {
         >
           <BugHits {...hitProps} />
         </div>
+        {!portrait && (
+          <ScorePad
+            side={b.style === 'stack'}
+            name={name}
+            onScore={score}
+            style={
+              b.style === 'stack'
+                ? { right: `${(1 - box.x / FRAME.w) * 100}%`, top: `${((box.y + box.h / 2) / FRAME.h) * 100}%`, translate: '0 -50%' }
+                : { left: `${((box.x + box.w / 2) / FRAME.w) * 100}%`, width: `${(box.w / FRAME.w) * 100}%`, bottom: `${(1 - box.y / FRAME.h) * 100}%`, translate: '-50% 0' }
+            }
+          />
+        )}
       </div>
+      {portrait && <ScorePad name={name} onScore={score} tall />}
       {/* phone upright: the picture is small, so a big scorebug under it to score with */}
       {portrait && (
         <div className="gc-panel" style={{ aspectRatio: `${size.w + PANEL_PAD * 2} / ${size.h + PANEL_PAD * 2}` }}>
@@ -450,6 +463,36 @@ function ZoomControl({ tall, zoom, range, presets, dial, onZoom, onDial }: {
           </>
         )}
       </svg>
+    </div>
+  )
+}
+
+/* ---------- +1 +2 +3 ---------- */
+
+/**
+ * Each team's +1 / +2 / +3 above the scorebug: page buttons, not on the canvas, so they are never in
+ * the recording. +3 plays the scorebug's three-pointer.
+ */
+function ScorePad({ name, onScore, style, tall, side: beside }: {
+  name: (s: Side) => string
+  onScore: (s: Side, d: number) => void
+  style?: CSSProperties
+  /** phone upright: a row between the picture and the big scorebug */
+  tall?: boolean
+  /** the corner block: the two teams one above the other, to its left */
+  side?: boolean
+}) {
+  return (
+    <div className={'gc-pad' + (tall ? ' tall' : '') + (beside ? ' beside' : '')} style={style}>
+      {(['away', 'home'] as const).map((side) => (
+        <div key={side} className={'gc-pad-team ' + side} role="group" aria-label={`${name(side)} 加分`}>
+          {[1, 2, 3].map((d) => (
+            <button key={d} className={'gc-pad-btn' + (d === 3 ? ' three' : '')} onClick={() => onScore(side, d)} aria-label={`${name(side)} 加 ${d} 分`}>
+              +{d}
+            </button>
+          ))}
+        </div>
+      ))}
     </div>
   )
 }

@@ -3375,6 +3375,24 @@ span.gd-host-chip:hover { background-color: transparent; }
 .gc-hit:active { background: rgb(0 0 0 / .08); }
 .gc-hit:focus-visible { outline: 2px solid #ffd60a; outline-offset: -2px; }
 
+/* +1 +2 +3 for each team just above the scorebug (page buttons: not in the recording) */
+.gc-pad { position: absolute; z-index: 1; display: flex; justify-content: space-between; gap: 14px; min-width: max-content; margin-bottom: 8px; }
+.gc-pad.beside { flex-direction: column; gap: 6px; margin: 0 8px 0 0; }
+.gc-pad.tall { position: static; width: min(100vw - 20px, 540px); padding: 0 14px; margin: 0 0 -14px; }
+.gc-pad-team { display: flex; gap: 5px; padding: 4px; border-radius: 12px; background: rgb(12 12 12 / .55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: inset 0 -3px 0 var(--team); }
+.gc-pad-team.away { --team: #3d82dc; }
+.gc-pad-team.home { --team: #b83c3a; }
+.gc-pad-btn {
+  min-width: 40px; height: 34px; padding: 0 8px; border-radius: 8px;
+  background: rgb(255 255 255 / .12); color: #fff;
+  font-family: var(--font-display); font-size: 15px; letter-spacing: .02em;
+  -webkit-tap-highlight-color: transparent; transition: transform .1s, background .1s;
+}
+.gc-pad-btn.three { background: var(--team); }
+.gc-pad-btn:active { transform: scale(.92); background: rgb(255 255 255 / .3); }
+.gc-pad-btn:focus-visible { outline: 2px solid #ffd60a; outline-offset: 1px; }
+.gc-pad.tall .gc-pad-btn { min-width: 52px; height: 42px; font-size: 17px; }
+
 .gc-back {
   position: absolute; top: var(--gc-t); left: var(--gc-l); z-index: 2;
   display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;

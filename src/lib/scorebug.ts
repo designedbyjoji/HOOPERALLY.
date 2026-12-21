@@ -382,24 +382,150 @@ const ROLL_STAGGER = 0.14
 const rolls: Partial<Record<Side, { from: number; to: number; at: number }>> = {}
 const seen: Partial<Record<Side, number>> = {}
 
-/** Notes score changes (the first score seen doesn't roll). */
+/*
+ * A three (the +3 button: the score goes up by 3 at once): its team's part of the scorebug is wiped
+ * over by a team-colour panel with "3PT" on it (the broadcast look), which wipes away again to show
+ * the score rolling up from before the three.
+ */
+const THREE = { in: 280, lead: 70, outAt: 1450, out: 300 }
+const THREE_MS = THREE.outAt + THREE.out + THREE.lead
+const threes: Partial<Record<Side, number>> = {}
+
+/** Notes score changes (the first score seen doesn't roll) and threes. */
 function trackScores(b: Bug, t: number) {
   for (const side of ['away', 'home'] as const) {
     const v = b.score[side]
     const was = seen[side]
-    if (was !== undefined && was !== v) rolls[side] = { from: was, to: v, at: t }
     seen[side] = v
+    if (was === undefined || was === v) continue
+    if (v - was === 3) {
+      threes[side] = t
+      // the score rolls up as the panel wipes away
+      rolls[side] = { from: was, to: v, at: t + THREE.outAt }
+    } else {
+      // any other change ends a three still showing
+      threes[side] = undefined
+      rolls[side] = { from: was, to: v, at: t }
+    }
   }
 }
 
-/** how far each side's roll has got (for the repaint key): '' when nothing is rolling */
+/** how far each side's roll and three have got (for the repaint key): '' when nothing is moving */
 function rollKey(t: number): string {
   return (['away', 'home'] as const)
     .map((s) => {
       const r = rolls[s]
-      return r && t - r.at < ROLL_MS ? Math.floor(t - r.at) : ''
+      const th = threes[s]
+      return [r && t - r.at < ROLL_MS ? Math.floor(t - r.at) : '', th !== undefined && t - th < THREE_MS ? Math.floor(t - th) : ''].join(':')
     })
     .join(',')
+}
+
+const outCubic = (p: number) => 1 - (1 - p) ** 3
+const inCubic = (p: number) => p ** 3
+const clamp01 = (p: number) => Math.min(1, Math.max(0, p))
+
+/**
+ * The three's panel over a team's part of the scorebug (x, y, w, h, in bug units), coming in from
+ * the left (`fromLeft`) or the right and leaving the same way it went: a white edge runs just ahead
+ * of it in and just behind it out.
+ */
+function drawThree(ctx: CanvasRenderingContext2D, side: Side, t: number, x: number, y: number, w: number, h: number, fromLeft = true, shift = 0) {
+  const at = threes[side]
+  if (at === undefined) return
+  const e = t - at
+  if (e < 0 || e >= THREE_MS) return
+  const slant = h * 0.38
+  // a slanted slab between a trailing and a leading edge, measured from where it comes in
+  const slab = (trail: number, lead: number) => {
+    const X = (d: number) => (fromLeft ? x + d : x + w - d)
+    ctx.beginPath()
+    ctx.moveTo(X(trail), y + h)
+    ctx.lineTo(X(trail + slant), y)
+    ctx.lineTo(X(lead + slant), y)
+    ctx.lineTo(X(lead), y + h)
+    ctx.closePath()
+  }
+  const span = w + slant * 2
+  const edges = (e: number) => [
+    -slant + span * outCubic(clamp01((e - THREE.outAt) / THREE.out)) - 2,
+    -slant + span * outCubic(clamp01(e / THREE.in)),
+  ] as const
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x, y, w, h)
+  ctx.clip()
+
+  // the white edge: leads in, trails out
+  ctx.fillStyle = '#fff'
+  slab(edges(e - THREE.lead)[0], edges(e + THREE.lead)[1])
+  ctx.fill()
+
+  // the team's panel
+  const [trail, lead] = edges(e)
+  slab(trail, lead)
+  ctx.clip()
+  const g = ctx.createLinearGradient(x, y, x + w, y + h)
+  const c = teamColor(side)
+  g.addColorStop(0, c)
+  g.addColorStop(1, side === 'away' ? '#22508f' : '#7a2523')
+  ctx.fillStyle = g
+  ctx.fillRect(x, y, w, h)
+  // fine diagonal lines drifting along, for texture
+  ctx.strokeStyle = 'rgba(255,255,255,.07)'
+  ctx.lineWidth = 3
+  const drift = (e / 40) % 12
+  ctx.beginPath()
+  for (let d = -h - 12 + drift; d < w + 12; d += 12) {
+    ctx.moveTo(x + d, y + h)
+    ctx.lineTo(x + d + h, y)
+  }
+  ctx.stroke()
+  // a shine sweeping across once the panel is in
+  const sp = clamp01((e - 420) / 520)
+  if (sp > 0 && sp < 1) {
+    const sx = x - h + (w + h * 2) * inCubic(sp) ** 0.6
+    const sg = ctx.createLinearGradient(sx - h * 0.5, 0, sx + h * 0.5, 0)
+    sg.addColorStop(0, 'rgba(255,255,255,0)')
+    sg.addColorStop(0.5, 'rgba(255,255,255,.35)')
+    sg.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = sg
+    ctx.beginPath()
+    ctx.moveTo(sx - h * 0.5, y + h)
+    ctx.lineTo(sx - h * 0.1, y)
+    ctx.lineTo(sx + h * 0.5, y)
+    ctx.lineTo(sx + h * 0.1, y + h)
+    ctx.fill()
+  }
+
+  // "3PT", punched in big and settling (and a caption under it where there is room)
+  const tp = clamp01((e - THREE.in * 0.6) / 260)
+  if (tp > 0) {
+    const caption = h >= 80
+    const size = Math.min(h * (caption ? 0.46 : 0.62), w * 0.34)
+    const k = 1 + 0.5 * (1 - landing(tp))
+    ctx.save()
+    ctx.globalAlpha = clamp01(tp * 2.5)
+    ctx.translate(x + w / 2 + shift, y + h / 2 - (caption ? h * 0.08 : 0))
+    ctx.scale(k, k)
+    ctx.fillStyle = '#fff'
+    ctx.shadowColor = 'rgba(0,0,0,.3)'
+    ctx.shadowOffsetY = size * 0.06
+    ctx.font = `${size}px ${DISPLAY}`
+    ctx.letterSpacing = `${size * 0.03}px`
+    fitText(ctx, '3PT', 0, 0, w * 0.82)
+    ctx.letterSpacing = '0px'
+    ctx.shadowColor = 'transparent'
+    if (caption) {
+      ctx.font = `${size * 0.24}px ${DISPLAY}`
+      ctx.letterSpacing = `${size * 0.05}px`
+      ctx.globalAlpha = clamp01((tp - 0.3) * 2)
+      fitText(ctx, 'THREE POINTER', 0, size * 0.62, w * 0.8)
+      ctx.letterSpacing = '0px'
+    }
+    ctx.restore()
+  }
+  ctx.restore()
 }
 
 /** ease out with a small overshoot: the reel lands a touch past and settles back */
@@ -419,8 +545,10 @@ function drawScore(ctx: CanvasRenderingContext2D, b: Bug, side: Side, t: number,
   const r = rolls[side]
   const p = r && r.to === b.score[side] ? (t - r.at) / ROLL_MS : 1
   if (!r || p >= 1 || p < 0) {
-    ctx.font = font(now)
-    mono(ctx, now, cx, cy)
+    // waiting to roll (behind a three's panel): still the score from before
+    const show = r && p < 0 ? String(r.from) : now
+    ctx.font = font(show)
+    mono(ctx, show, cx, cy)
     return
   }
   const was = String(r.from)
@@ -533,6 +661,14 @@ function drawClassic(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box)
     const clip = side === 'away' ? () => rr(ctx, 42, 11, 170, 90, [45, 0, 0, 45]) : () => rr(ctx, 320, 11, 170, 90, [0, 45, 45, 0])
     drawScore(ctx, b, side, t, cx, 56, 72, (n) => `${n.length > 2 ? 40 : 48}px ${DISPLAY}`, clip)
   }
+  // a three's panel over the team's half of the card (under the centre box)
+  ctx.save()
+  rr(ctx, 0, 0, BW, 112, 9)
+  ctx.clip()
+  // (the text centred on the part the centre box leaves showing)
+  drawThree(ctx, 'away', t, 0, 0, 212, 112, true, -8)
+  drawThree(ctx, 'home', t, 320, 0, 212, 112, false, 8)
+  ctx.restore()
 
   // centre: clock, period, shot clock (whichever are on)
   ctx.shadowColor = 'rgba(0,0,0,.28)'
@@ -736,6 +872,7 @@ function drawBar(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
       () => rr(ctx, x + BAR.team, 0, BAR.score, BAR.top, 0))
 
     if (b.show.timeouts) timeoutBars(ctx, b, side, x + 14, BAR.top + 10, BAR.team + BAR.score - 28, 4, '#fff', '#444')
+    drawThree(ctx, side, t, x, 0, BAR.team + BAR.score, BAR.top)
   }
 
   const p = L.pos
@@ -875,6 +1012,8 @@ function drawStack(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
   ctx.fillRect(6, L.head + ST.row - 0.5, ST.w - ST.score - 6, 1)
   ctx.fillStyle = '#3a3a3a'
   ctx.fillRect(ST.w - ST.score, L.head + ST.row - 0.5, ST.score, 1)
+  drawThree(ctx, 'away', t, 0, L.head, ST.w, ST.row)
+  drawThree(ctx, 'home', t, 0, L.head + ST.row, ST.w, ST.row)
 
   if (L.foot) {
     const fy = L.head + ST.row * 2
