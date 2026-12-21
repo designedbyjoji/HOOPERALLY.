@@ -93,7 +93,11 @@
       }
     </script>
     <style>
-      .seo-intro { max-width: 640px; margin: 0 auto; padding: 48px 24px; color: #f6f3ee; font-family: system-ui, sans-serif; line-height: 1.7; }
+      html { background: #641919; }
+      /* Hidden while the app starts (React replaces it within a moment); shown only if the app never does,
+         so it doesn't flash up before the cover. system-ui alone has no Chinese in the iOS WebView. */
+      .seo-intro { max-width: 640px; margin: 0 auto; padding: 48px 24px; color: #f6f3ee; font-family: 'PingFang TC', 'Hiragino Sans', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif; line-height: 1.7; animation: seo-intro-show 0s 4s both; }
+      @keyframes seo-intro-show { from { visibility: hidden; } to { visibility: visible; } }
       .seo-intro h1 { font-size: 28px; margin: 0 0 12px; }
       .seo-intro h2 { font-size: 18px; margin: 28px 0 8px; }
       .seo-intro p, .seo-intro li { font-size: 15px; opacity: 0.85; }

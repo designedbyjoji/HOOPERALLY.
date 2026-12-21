@@ -4,6 +4,8 @@ const config: CapacitorConfig = {
   appId: 'com.hooperally.app',
   appName: 'HOOPERALLY.',
   webDir: 'dist',
+  // The app's red behind the page while it loads, instead of a white flash before the cover.
+  backgroundColor: '#641919',
   plugins: {
     // Send fetch() through the phone's native HTTP stack: the app's page lives on capacitor://localhost,
     // so calls to https://hooperally.com/api would otherwise be cross-origin (CORS, blocked cookies).

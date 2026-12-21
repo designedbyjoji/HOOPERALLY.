@@ -4,6 +4,7 @@
  * A picked place is saved as a court on the server (addPlace) and from then on is a court like any other.
  */
 import { useEffect, useRef, useState } from 'react'
+import { apiUrl, isNative } from './native'
 
 const KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined
 export const placesConfigured = !!KEY
@@ -25,6 +26,26 @@ export interface PlaceDetails {
 
 class PlacesError extends Error {}
 
+function fail(status: number): never {
+  throw new PlacesError(status === 403 ? '地點搜尋尚未啟用（Places API）' : '地點搜尋失敗，請稍後再試')
+}
+
+/**
+ * In the iOS / Android app the request goes through our server (api/places.ts): the Maps key only
+ * answers requests from hooperally.com, and the app's WebView sends no Referer.
+ */
+async function viaServer<T>(body: Record<string, unknown>, signal?: AbortSignal | null): Promise<T> {
+  const res = await fetch(apiUrl('/api/places'), {
+    method: 'POST',
+    signal,
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) fail(res.status)
+  return (await res.json()) as T
+}
+
 async function call<T>(url: string, init: RequestInit, fieldMask?: string): Promise<T> {
   const res = await fetch(url, {
     ...init,
@@ -34,15 +55,13 @@ async function call<T>(url: string, init: RequestInit, fieldMask?: string): Prom
       ...(fieldMask ? { 'X-Goog-FieldMask': fieldMask } : {}),
     },
   })
-  if (!res.ok) {
-    throw new PlacesError(res.status === 403 ? '地點搜尋尚未啟用（Places API）' : '地點搜尋失敗，請稍後再試')
-  }
+  if (!res.ok) fail(res.status)
   return (await res.json()) as T
 }
 
 async function autocomplete(input: string, sessionToken: string, near: { lat: number; lng: number }, signal: AbortSignal): Promise<PlaceSuggestion[]> {
   type R = { suggestions?: { placePrediction?: { placeId: string; structuredFormat?: { mainText?: { text: string }; secondaryText?: { text: string } }; text?: { text: string } } }[] }
-  const r = await call<R>('https://places.googleapis.com/v1/places:autocomplete', {
+  const r = isNative ? await viaServer<R>({ op: 'autocomplete', input, sessionToken, near }, signal) : await call<R>('https://places.googleapis.com/v1/places:autocomplete', {
     method: 'POST',
     signal,
     body: JSON.stringify({
@@ -67,7 +86,7 @@ async function autocomplete(input: string, sessionToken: string, near: { lat: nu
 
 export async function placeDetails(placeId: string, sessionToken: string): Promise<PlaceDetails> {
   type R = { id: string; displayName?: { text: string }; formattedAddress?: string; location?: { latitude: number; longitude: number } }
-  const r = await call<R>(
+  const r = isNative ? await viaServer<R>({ op: 'details', placeId, sessionToken }) : await call<R>(
     `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=zh-TW&regionCode=tw&sessionToken=${encodeURIComponent(sessionToken)}`,
     { method: 'GET' },
     'id,displayName,formattedAddress,location',
