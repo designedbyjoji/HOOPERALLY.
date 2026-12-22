@@ -51,6 +51,15 @@ export async function markActive(userId: string): Promise<void> {
   }
 }
 
+/** The app left the screen (sent to the background, tab hidden): push again right away instead of after ACTIVE_MS. Never throws. */
+export async function markAway(userId: string): Promise<void> {
+  try {
+    await db()`update users set last_active_at = null where id = ${userId}`
+  } catch (e) {
+    console.error('markAway failed', e)
+  }
+}
+
 /** True while the user has the app open on some device: they see the in-app banner instead of a push. */
 async function isActive(userId: string): Promise<boolean> {
   try {

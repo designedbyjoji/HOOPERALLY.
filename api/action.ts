@@ -10,7 +10,7 @@ import { db, isUniqueViolation, newId, threadKeyOf } from './_lib/db.js'
 import { json, readSession } from './_lib/session.js'
 import { loadState } from './_lib/state.js'
 import { MusicLinkError, resolveMusicLink } from './_lib/music.js'
-import { pushIfAway, pushTo } from './_lib/push.js'
+import { markAway, pushIfAway, pushTo } from './_lib/push.js'
 import { admins } from './_lib/admins.js'
 import { removePhoto, storePhoto } from './_lib/photos.js'
 
@@ -671,6 +671,12 @@ export async function POST(request: Request): Promise<Response> {
   } catch {
     return json({ ok: false, error: '格式錯誤' }, { status: 400 })
   }
+  // The app left the screen (src/lib/store.tsx): sent as it goes to the background, so answer at once, without the state.
+  if (args?.type === 'away') {
+    await markAway(me)
+    return json({ ok: true })
+  }
+
   const handler = typeof args?.type === 'string' && Object.hasOwn(actions, args.type) ? actions[args.type] : null
   if (!handler) return json({ ok: false, error: '不支援的操作' }, { status: 400 })
 

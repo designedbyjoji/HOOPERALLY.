@@ -226,6 +226,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     const onVisible = () => {
       if (document.visibilityState === 'visible') refresh().catch(() => {})
+      // Leaving the screen: tell the server now, so chat messages are pushed at once rather than ~50 s later
+      // (it counts the app as open until then, api/_lib/push.ts). keepalive lets it finish as the page hides.
+      else
+        fetch(apiUrl('/api/action'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ type: 'away' }),
+          keepalive: true,
+        }).catch(() => {})
     }
     const timer = window.setInterval(tick, FAST_POLL_MS)
     document.addEventListener('visibilitychange', onVisible)
