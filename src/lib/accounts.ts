@@ -32,3 +32,23 @@ export async function postSwitch(userId: string | null): Promise<void> {
   const data = (await res?.json().catch(() => ({}))) as { ok?: boolean; error?: string }
   if (!res?.ok || !data?.ok) throw new Error(data?.error || (res ? '切換帳號失敗，請稍後再試' : '無法連線，請檢查網路後再試'))
 }
+
+/**
+ * The last list fetched, for the switcher to open complete at once instead of growing as it loads.
+ * prefetchAccounts() starts a fetch when the finger goes down, so it is in by the time the long press is.
+ */
+let pending: Promise<DeviceAccount[]> | null = null
+
+export function prefetchAccounts(): Promise<DeviceAccount[]> {
+  const p = fetchAccounts().then(
+    (r) => r.accounts,
+    () => [] as DeviceAccount[],
+  )
+  pending = p
+  return p
+}
+
+/** The list from the newest prefetch (waiting for it if it is still loading), or a fresh fetch. */
+export function accountsForSwitcher(): Promise<DeviceAccount[]> {
+  return pending ?? prefetchAccounts()
+}

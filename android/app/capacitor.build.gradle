@@ -9,6 +9,7 @@ android {
 
 dependencies {
     implementation project(':capacitor-geolocation')
+    implementation project(':capacitor-haptics')
     implementation project(':capacitor-splash-screen')
     implementation project(':capgo-capacitor-social-login')
 

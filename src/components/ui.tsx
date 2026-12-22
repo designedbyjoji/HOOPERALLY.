@@ -6,6 +6,9 @@ import { useStore } from '../lib/store'
 import { courtOf, userOf } from '../lib/selectors'
 import { useUnreadCount } from '../lib/unread'
 import { AccountSwitcher } from './AccountSwitcher'
+import { accountsForSwitcher, prefetchAccounts } from '../lib/accounts'
+import type { DeviceAccount } from '../lib/accounts'
+import { haptic } from '../lib/haptics'
 import { distanceKm, formatDate, formatKm, INTENSITY_LABEL, MAX_PLAYERS } from '../lib/utils'
 import { FigmaBill100, FigmaPerson, IconBack, IconBallPlus, IconBill, IconCoin, IconCalendar, IconHomeSolid, IconMapSolid, IconPin, IconWalkie } from './Icons'
 
@@ -171,10 +174,17 @@ export function TopBar({
 export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
   const { db, me } = useStore()
   const unread = useUnreadCount(db, me?.id ?? '')
-  // 切換帳號: long press (or right click) on the avatar
-  const [switcher, setSwitcher] = useState(false)
-  const closeSwitcher = useCallback(() => setSwitcher(false), [])
-  const longPress = useLongPress(() => setSwitcher(true))
+  // 切換帳號: long press (or right click) on the avatar. The list is fetched while the finger is down,
+  // so the sheet opens complete in one move rather than growing as accounts arrive.
+  const [switcher, setSwitcher] = useState<DeviceAccount[] | null>(null)
+  const closeSwitcher = useCallback(() => setSwitcher(null), [])
+  const openSwitcher = useCallback(() => {
+    accountsForSwitcher().then(setSwitcher)
+  }, [])
+  const longPress = useLongPress(prefetchAccounts, () => {
+    haptic()
+    openSwitcher()
+  })
   const items = [
     { to: '/', label: '主頁', icon: <IconHomeSolid width={30} height={30} />, end: true },
     { to: '/explore', label: '球局地圖', icon: <IconMapSolid width={32} height={32} /> },
@@ -251,7 +261,10 @@ export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
             onClick={(e) => longPress.consumed() && e.preventDefault()}
             onContextMenu={(e) => {
               e.preventDefault()
-              setSwitcher(true)
+              // a touch long press already opened it (Android also sends contextmenu); this is the mouse's right click
+              if (e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType !== 'mouse') return
+              if (!longPress.pressed()) prefetchAccounts()
+              openSwitcher()
             }}
           >
             <Avatar user={me} size={36} />
@@ -259,7 +272,7 @@ export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
           </NavLink>
         )}
       </div>
-      {switcher && me && <AccountSwitcher onClose={closeSwitcher} />}
+      {switcher && me && <AccountSwitcher accounts={switcher} onClose={closeSwitcher} />}
     </nav>
   )
 }
@@ -268,10 +281,11 @@ export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
 const LONG_PRESS_MS = 450
 
 /**
- * Long press on something that also has a tap action (a link): call `onLong` once the finger has
- * stayed down LONG_PRESS_MS without moving, and have the click that follows ignored (consumed()).
+ * Long press on something that also has a tap action (a link): `onStart` when the finger goes down
+ * (to start loading what the long press will show), `onLong` once it has stayed down LONG_PRESS_MS
+ * without moving; the click that follows is then ignored (consumed()).
  */
-function useLongPress(onLong: () => void) {
+function useLongPress(onStart: () => void, onLong: () => void) {
   const timer = useRef<number | undefined>(undefined)
   const start = useRef<{ x: number; y: number } | null>(null)
   const fired = useRef(false)
@@ -285,11 +299,11 @@ function useLongPress(onLong: () => void) {
         if (e.button !== 0) return
         fired.current = false
         start.current = { x: e.clientX, y: e.clientY }
+        onStart()
         clearTimeout(timer.current)
         timer.current = window.setTimeout(() => {
           fired.current = true
           start.current = null
-          navigator.vibrate?.(12)
           onLong()
         }, LONG_PRESS_MS)
       },
@@ -301,6 +315,8 @@ function useLongPress(onLong: () => void) {
       onPointerCancel: cancel,
       onPointerLeave: cancel,
     },
+    /** A finger is down right now (a fetch has started). */
+    pressed: () => start.current !== null,
     /** True (once) when the click now arriving ends a long press. */
     consumed: () => {
       const f = fired.current
