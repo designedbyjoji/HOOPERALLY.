@@ -6,6 +6,7 @@ import { StoreProvider, useStore } from './lib/store'
 import { resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
 import { AppNav, UIProvider } from './components/ui'
 import { CourtIntro, lessMotion } from './components/Loader'
+import { fontsReady } from './lib/fonts'
 import { MessageBanner } from './components/MessageBanner'
 import { Login, Splash, Welcome } from './pages/Auth'
 import { hideLaunchScreen } from './lib/native'
@@ -108,13 +109,18 @@ function Root() {
   const endIntro = useCallback(() => setIntro(false), [])
   const resumingLine = useLineResume()
   const { loading, loadError } = useStore()
+  // the app is only drawn once the brand fonts are in (lib/fonts), so its text doesn't jump size
+  const [fonts, setFonts] = useState(false)
+  useEffect(() => {
+    fontsReady.then(() => setFonts(true))
+  }, [])
   // in the app: the cover takes the launch screen down itself (Splash); any other first page does it here
-  const cover = resumingLine || loading || (splash && !loadError)
+  const cover = resumingLine || loading || !fonts || (splash && !loadError)
   useEffect(() => {
     if (!cover) requestAnimationFrame(hideLaunchScreen)
   }, [cover])
 
-  if (resumingLine || loading) return <Splash />
+  if (resumingLine || loading || !fonts) return <Splash />
   if (loadError) {
     return (
       <div className="screen narrow">

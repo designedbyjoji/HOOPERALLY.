@@ -13,7 +13,7 @@ import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import courtImg from '../assets/court.webp'
 import dbjSvg from '../assets/DBJ.svg'
 
-/** Brand splash: shown for 3 seconds, tap anywhere to skip. */
+/** Brand splash: shown for 1.5 seconds, tap anywhere to skip. */
 export function Splash({ onDone }: { onDone?: () => void }) {
   const el = useRef<HTMLButtonElement>(null)
   // the wordmark and court fade out first, so the court animation that follows (CourtIntro) starts on plain red
@@ -21,7 +21,7 @@ export function Splash({ onDone }: { onDone?: () => void }) {
   const leave = useCallback(() => setLeaving(true), [])
   useEffect(() => {
     if (!onDone) return
-    const t = setTimeout(leave, 3000)
+    const t = setTimeout(leave, 1500)
     return () => clearTimeout(t)
   }, [onDone, leave])
   useEffect(() => {
