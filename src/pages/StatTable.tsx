@@ -13,7 +13,7 @@ import {
   COLORS, COLS, FOUL_OUT, KEY, KIND, OT_MIN, PENALTY, POINTS, TAG, compareRows, compute, describe, isOne, isOver, tracked, elapsedAt, fga, fgm, foulBlock, leftAt, load, mins, pct, periodLabel, playerTag, plen, secondChance, startOf, toBlock, toLimit,
 } from '../lib/statTable'
 import type { Box, Ev, Kind, P, Saved, Side, Tag, TeamS } from '../lib/statTable'
-import { BallSpin } from '../components/Loader'
+import { Bounce } from '../components/Loader'
 
 /**
  * 紀錄台 (SCORER'S TABLE): live box score for both teams.
@@ -207,7 +207,7 @@ export function StatTable() {
               </div>
               <div className="st-end">
                 <button type="button" className="ts-split st-export" onClick={() => exportPdf()} disabled={exporting}>
-                  {exporting ? <BallSpin size={20} /> : <IconPdf />}
+                  {exporting ? <Bounce /> : <IconPdf />}
                   {exporting ? '產生中…' : '匯出比賽數據 PDF'}
                 </button>
                 {newGameBtn}

@@ -7,9 +7,8 @@ import { dayOffset, distanceKm, formatDotDate, formatKm, gameStart, INTENSITY_EN
 import type { Court, Game, Intensity } from '../types'
 import { Empty, Money, PageHead, Toggle, useUI } from '../components/ui'
 import { CourtPickerMap } from '../components/CourtPickerMap'
-import { PRINT_MS, TicketPrint } from '../components/TicketPrint'
-import type { PrintPhase } from '../components/TicketPrint'
-import { lessMotion, wait } from '../components/Loader'
+import { lessMotion, RALLY_MS, RallyOverlay, wait } from '../components/Loader'
+import type { RallyPhase } from '../components/Loader'
 import { FigmaPerson, IconEdit, IconMapsPin, IconPinSolid, IconStepArrow } from '../components/Icons'
 import { placesConfigured, usePlaceSearch } from '../lib/places'
 import type { PlaceSuggestion } from '../lib/places'
@@ -131,7 +130,7 @@ export function GameForm() {
   const [f, setF] = useState<Draft>(saved?.f ?? initial)
   // Editing starts on the card (確認資料): tap what to change, fix it, and come straight back.
   const [step, setStep] = useState(saved?.step ?? (editing ? 3 : 0))
-  const [print, setPrint] = useState<PrintPhase | null>(null)
+  const [print, setPrint] = useState<RallyPhase | null>(null)
   const [fromSummary, setFromSummary] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -217,27 +216,27 @@ export function GameForm() {
     }
     setSaving(true)
     setError('')
-    // 出票 (components/TicketPrint): the ticket prints while the game is saved, at least as long as
-    // the printing takes; a quick server doesn't cut it short, a slow one keeps it waiting at the slot.
+    // RallyOverlay (components/Loader): the court draws itself while the game is saved, at least as
+    // long as the drawing takes; a slow server keeps the ball dribbling until it answers.
     const still = lessMotion()
     const ms = (n: number) => (still ? Math.min(n, 150) : n)
-    setPrint('printing')
+    setPrint('working')
     const [r] = await Promise.all([
       editing ? updateGame(editing.id, input) : createGame(input),
-      wait(ms(editing ? PRINT_MS.quick : PRINT_MS.feed)),
+      wait(ms(editing ? RALLY_MS.quick : RALLY_MS.draw)),
     ])
     if (!r.ok) {
       setPrint('failed')
-      await wait(ms(PRINT_MS.fail))
+      await wait(ms(RALLY_MS.fail))
       setPrint(null)
       setSaving(false)
       return setError(r.error)
     }
     if (!editing) sessionStorage.removeItem(DRAFT_KEY)
-    setPrint('stamped')
-    await wait(ms(PRINT_MS.stamp))
+    setPrint('done')
+    await wait(ms(RALLY_MS.done))
     setPrint('leaving')
-    await wait(ms(PRINT_MS.leave))
+    await wait(ms(RALLY_MS.leave))
     setSaving(false)
     nav(`/game/${editing ? editing.id : r.value}`, { replace: true })
   }
@@ -528,15 +527,7 @@ export function GameForm() {
         )}
       </form>
 
-      {print && court && (
-        <TicketPrint
-          phase={print}
-          quick={!!editing}
-          title={f.title.trim()}
-          when={`${formatDotDate(f.date)}  ${f.startTime} - ${f.endTime}`}
-          place={court.name}
-        />
-      )}
+      {print && <RallyOverlay phase={print} quick={!!editing} working={editing ? '儲存中' : '建立球局中'} done={editing ? '球局已更新' : '球局已建立'} />}
 
       {historyOpen && (
         <HistorySheet games={history} courts={db.courts} onPick={(g) => void importGame(g)} onClose={() => setHistoryOpen(false)} />

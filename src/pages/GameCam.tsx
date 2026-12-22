@@ -14,7 +14,7 @@ import {
 import type { Brand, Bug, Periods, Show, Side } from '../lib/scorebug'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import dbjSvg from '../assets/DBJ.svg'
-import { Dribble } from '../components/Loader'
+import { WordmarkLoader } from '../components/Loader'
 
 /**
  * 賽事錄影: the phone's back camera, held sideways, with a SCOREBUG at the bottom that is scored live
@@ -327,7 +327,7 @@ export function GameCam() {
 
       {rec.phase === 'saving' && (
         <div className="gc-msg">
-          <Dribble label="影片處理中…" size={40} />
+          <WordmarkLoader label="影片處理中" />
         </div>
       )}
 

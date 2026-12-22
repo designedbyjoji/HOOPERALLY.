@@ -1,50 +1,137 @@
-import type { CSSProperties } from 'react'
+import { WORDMARK_LETTERS } from '../lib/wordmarkPath'
 
 /**
- * Waiting and arrival animations, all CSS (index.css, "loaders"), so they stay smooth in the iOS /
- * Android app's web view. Every one of them turns into a plain fade (or nothing) when the phone
- * asks for reduced motion.
+ * Waiting and arrival animations, in the app's own line: white on red, thin strokes, one moving
+ * dot. The dot is the ball, and it is the period of HOOPERALLY. (hoopers rally on a court).
+ * All CSS (index.css, "loaders"); with reduced motion the pieces just appear.
  *
- *  - <Dribble>: a ball bouncing on its shadow, for real waits (making a picture, a PDF, a video).
- *  - <BallSpin>: a small spinning ball that sits in a button's text ("產生中…").
+ *  - <WordmarkLoader>: HOOPERALLY. with its period dribbling, for real waits (a card, a video).
+ *  - <Bounce>: that period alone, small, before a button's "…中" text.
+ *  - <RallyOverlay>: 建立球局 — the court draws itself line by line, the ball dribbles on the centre
+ *    circle while the game is saved, then lands and a ring spreads: a new game on the court.
+ *  - <HoopDrop>: 加入球局 — a small hoop, the ball drops through.
  *  - <Skeleton*>: grey blocks shaped like the page that is still loading.
  */
 
-/** Plain basketball: an orange circle and its four seams. */
-export function Ball({ size = 32 }: { size?: number }) {
+/* ---------- the court, drawn in isometric like assets/court.webp ---------- */
+
+const PX = 7 // px per metre
+const L = 28
+const W = 15
+/** court metres (x along the length, y across, up off the floor) → picture */
+function p(x: number, y: number, up = 0): string {
+  const sx = (x + y) * 0.866 * PX
+  const sy = (y - x) * 0.5 * PX - up * PX
+  return `${sx.toFixed(1)} ${sy.toFixed(1)}`
+}
+/** a circle on the floor (or `up` off it), from angle a0 to a1 (degrees) */
+function arc(cx: number, cy: number, r: number, a0 = 0, a1 = 360, up = 0): string {
+  const n = Math.max(8, Math.round(Math.abs(a1 - a0) / 10))
+  const pts = Array.from({ length: n + 1 }, (_, i) => {
+    const a = ((a0 + ((a1 - a0) * i) / n) * Math.PI) / 180
+    return p(cx + r * Math.cos(a), cy + r * Math.sin(a), up)
+  })
+  return 'M' + pts.join(' L')
+}
+function end(flip: boolean): string[] {
+  const m = (x: number) => (flip ? L - x : x)
+  const k = (a: number) => a + (flip ? 180 : 0) // arcs open toward the centre line
+  return [
+    // three-point line
+    `M${p(m(0), 0.9)} L${p(m(1.6), 0.9)} ` + arc(m(1.6), 7.5, 6.6, k(-90), k(90)).replace('M', 'L') + ` L${p(m(0), 14.1)}`,
+    // the key and its free-throw half circle
+    `M${p(m(0), 5.55)} L${p(m(5.8), 5.55)} L${p(m(5.8), 9.45)} L${p(m(0), 9.45)}`,
+    arc(m(5.8), 7.5, 1.8, k(-90), k(90)),
+    // post, arm, board, rim
+    `M${p(m(-1), 7.5)} L${p(m(-1), 7.5, 3.9)} L${p(m(0.35), 7.5, 3.9)}`,
+    `M${p(m(0.35), 6.6, 3.3)} L${p(m(0.35), 8.4, 3.3)} L${p(m(0.35), 8.4, 4.5)} L${p(m(0.35), 6.6, 4.5)} Z`,
+    arc(m(0.8), 7.5, 0.45, 0, 360, 3.05),
+  ]
+}
+/** In drawing order: the floor, the middle, then each end. */
+const COURT_LINES = [
+  `M${p(0, 0)} L${p(L, 0)} L${p(L, W)} L${p(0, W)} Z`,
+  `M${p(14, 0)} L${p(14, W)}`,
+  arc(14, 7.5, 1.8),
+  ...end(false),
+  ...end(true),
+]
+const [CX, CY] = p(14, 7.5).split(' ').map(Number) // centre spot, where the ball dribbles
+
+function Court({ instant }: { instant?: boolean }) {
   return (
-    <svg className="ball-svg" width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <circle cx="16" cy="16" r="15" fill="#e8772e" />
-      <g fill="none" stroke="#2a130b" strokeWidth="1.5" strokeLinecap="round">
-        <circle cx="16" cy="16" r="15" />
-        <path d="M1 16h30M16 1v30" />
-        <path d="M5.4 5.4c3.6 3.2 5.1 6.6 5.1 10.6s-1.5 7.4-5.1 10.6M26.6 5.4c-3.6 3.2-5.1 6.6-5.1 10.6s1.5 7.4 5.1 10.6" />
+    <svg className={'court-svg' + (instant ? ' instant' : '')} viewBox="-14 -114 290 176" aria-hidden>
+      <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round">
+        {COURT_LINES.map((d, i) => (
+          <path key={i} d={d} pathLength={1} className="court-line" style={{ animationDelay: `${i * 45}ms` }} />
+        ))}
+      </g>
+      {/* the ripple and shadow are circles on the floor, so they're flattened like it */}
+      <g transform={`translate(${CX} ${CY}) scale(1 .58)`}>
+        <circle className="court-ripple" r="16" fill="none" stroke="currentColor" strokeWidth="1.6" />
+        <circle className="court-shadow" r="4.2" fill="currentColor" />
+      </g>
+      <g transform={`translate(${CX} ${CY - 3.4})`}>
+        <circle className="court-ball" r="3.4" fill="currentColor" />
       </g>
     </svg>
   )
 }
 
-/** A ball dribbling on the spot, with an optional line under it. */
-export function Dribble({ label, size = 34, className = '' }: { label?: string; size?: number; className?: string }) {
+export type RallyPhase = 'working' | 'done' | 'leaving' | 'failed'
+/** How long each phase plays, in ms (GameForm waits these out; the CSS uses the same numbers). */
+export const RALLY_MS = { draw: 1100, quick: 450, done: 900, leave: 320, fail: 260 }
+
+/** 建立球局 / 儲存變更: full-screen, the app's red, the court in the middle. */
+export function RallyOverlay({ phase, quick, working, done }: { phase: RallyPhase; quick?: boolean; working: string; done: string }) {
+  const settled = phase === 'done' || phase === 'leaving'
   return (
-    <div className={'dribble ' + className} role="status" aria-live="polite">
-      <span className="dribble-court" aria-hidden style={{ '--ball': `${size}px` } as CSSProperties}>
-        <span className="dribble-ball"><Ball size={size} /></span>
-        <span className="dribble-shadow" />
-      </span>
-      {label && <span className="dribble-label">{label}</span>}
+    <div className={`rally rally-${phase}`} role="status" aria-live="polite">
+      <Court instant={quick} />
+      <p className="rally-text">
+        <span key={settled ? 'd' : 'w'}>{settled ? done : working}</span>
+      </p>
     </div>
   )
 }
 
-/** A small turning ball for inside a button, before its "…ing" text. */
-export function BallSpin({ size = 16 }: { size?: number }) {
+/* ---------- the wordmark ---------- */
+
+/** HOOPERALLY. with its period dribbling. */
+export function WordmarkLoader({ label, className = '' }: { label?: string; className?: string }) {
   return (
-    <span className="ball-spin" aria-hidden>
-      <Ball size={size} />
-    </span>
+    <div className={'wm-loader ' + className} role="status" aria-live="polite">
+      <svg className="wm-svg" viewBox="0 -22 332 47" aria-label="HOOPERALLY.">
+        <path d={WORDMARK_LETTERS} fill="currentColor" />
+        <circle className="wm-dot" cx="328.3" cy="20.8" r="3.4" fill="currentColor" />
+      </svg>
+      {label && <span className="wm-label">{label}</span>}
+    </div>
   )
 }
+
+/** The period alone, bouncing, for inside a button. */
+export function Bounce() {
+  return <span className="bounce" aria-hidden><i /></span>
+}
+
+/** 加入球局 succeeded: a small hoop, the ball drops through it. */
+export function HoopDrop() {
+  return (
+    <svg className="hoop-drop" viewBox="0 0 30 32" width="30" height="32" aria-hidden>
+      <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="1" width="24" height="15" rx="1.5" />
+        <rect x="10.5" y="7" width="9" height="6" />
+        <path className="hd-net" d="M8 16 L10.5 27 H19.5 L22 16 M12 16 L13 27 M18 16 L17 27" />
+      </g>
+      <circle className="hd-ball" cx="15" cy="10" r="3" fill="currentColor" />
+      <ellipse cx="15" cy="16" rx="7.5" ry="1.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  )
+}
+export const HOOP_MS = 1400
+
+/* ---------- skeletons ---------- */
 
 /** One grey block. */
 export function Skel({ w, h, round, className = '' }: { w?: number | string; h?: number | string; round?: boolean; className?: string }) {
@@ -91,30 +178,3 @@ export function lessMotion(): boolean {
 }
 
 export const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
-
-/**
- * 加入球局 → 球進框: a ball arcs up from the join button into a hoop in the middle of the screen,
- * the net swings, and 已加入！ pops up. Draws over the page without blocking it; the caller removes
- * it after SWISH_MS. The ball passes between the back of the rim and the front, so it drops *through*.
- */
-export const SWISH_MS = 1500
-
-export function Swish({ text = '已加入！' }: { text?: string }) {
-  return (
-    <div className="swish" role="status" aria-live="polite">
-      <div className="swish-hoop" aria-hidden>
-        <span className="swish-board" />
-        <span className="swish-rim-back" />
-        <span className="swish-ball"><Ball size={34} /></span>
-        <svg className="swish-net" viewBox="0 0 60 44" width="60" height="44">
-          <g fill="none" stroke="#f6f3ee" strokeWidth="1.4" strokeLinejoin="round" opacity=".85">
-            <path d="M2 2 L10 42 M14 2 L18 42 M30 2 V42 M46 2 L42 42 M58 2 L50 42" />
-            <path d="M3 12 H57 M6 24 H54 M9 36 H51" />
-          </g>
-        </svg>
-        <span className="swish-rim-front" />
-      </div>
-      <p className="swish-text">{text}</p>
-    </div>
-  )
-}

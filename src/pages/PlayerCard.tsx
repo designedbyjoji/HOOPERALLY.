@@ -12,7 +12,7 @@ import {
   cardFile, cardFiles, cardPictures, clearCard, fabricPreview, renderCardStory, loadAssets, loadCard, loadCardFonts, readLogo, readPicture, renderSide, saveCard,
 } from '../lib/playerCard'
 import type { CardAssets, CardData, CardStats } from '../lib/playerCard'
-import { BallSpin, Dribble } from '../components/Loader'
+import { Bounce, WordmarkLoader } from '../components/Loader'
 
 /**
  * 球員卡生成器 (HOOPER CARD): a trading card of yourself, front (action photo, logo, name) and back
@@ -220,7 +220,7 @@ function KeepSheet({ card, assets, onDone }: { card: CardData; assets: CardAsset
       <div className="sheet hc-keep-sheet" role="dialog" aria-modal="true" aria-labelledby="hc-keep-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="hc-keep-title">存到球員卡收藏</h2>
         <div className="hc-keep-pics" aria-hidden>
-          {pics ? <><img src={pics.front} alt="" /><img src={pics.back} alt="" /></> : <Dribble className="hc-keep-wait" label="產生卡片中…" />}
+          {pics ? <><img src={pics.front} alt="" /><img src={pics.back} alt="" /></> : <WordmarkLoader className="hc-keep-wait" label="產生卡片中" />}
         </div>
         <p className="hc-keep-text">
           我們會把這張卡的<b>正反兩面圖片</b>存到你的球員檔案；你上傳的原始照片和簽名不會上傳。
@@ -236,7 +236,7 @@ function KeepSheet({ card, assets, onDone }: { card: CardData; assets: CardAsset
         </label>
         <div className="btn-pair">
           <button type="button" className="btn btn-ghost" onClick={() => onDone(false)} disabled={busy}>取消</button>
-          <button type="button" className="btn btn-primary" onClick={submit} disabled={!pics || busy}>{busy ? <><BallSpin /> 上傳中…</> : '存到收藏'}</button>
+          <button type="button" className="btn btn-primary" onClick={submit} disabled={!pics || busy}>{busy ? <><Bounce />上傳中</> : '存到收藏'}</button>
         </div>
       </div>
     </div>

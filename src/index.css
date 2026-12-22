@@ -4527,34 +4527,89 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 }
 
 /* ---------- loaders (components/Loader.tsx) ----------
-   Waiting, in three sizes: a ball dribbling (real waits: a picture, a PDF, a video), a small ball
-   turning inside a button's text, and grey blocks shaped like the page that is still loading.
-   transform / opacity / background-position only, so the app's web view keeps them smooth. */
+   The app's own line: white on red, thin strokes, one moving dot. The dot is the ball and the
+   period of HOOPERALLY. Calm on purpose: soft easing, no overshoot, nothing coloured.
+   transform / opacity / stroke-dashoffset only, so the app's web view keeps them smooth. */
 
-.ball-svg { display: block; }
+/* HOOPERALLY. — the period dribbles: falls quicker as it nears the line, rises slowing to the top */
+.wm-loader { display: flex; flex-direction: column; align-items: center; gap: 14px; color: #fff; }
+.wm-svg { display: block; width: min(180px, 60vw); height: auto; overflow: visible; }
+.wm-dot { animation: wm-dribble .9s infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes wm-dribble {
+  0%   { transform: translateY(-34px); animation-timing-function: cubic-bezier(.45, 0, .9, .5); }
+  46%  { transform: translateY(0) scale(1); animation-timing-function: ease-out; }
+  52%  { transform: translateY(0) scale(1.16, .82); animation-timing-function: cubic-bezier(.1, .5, .55, 1); }
+  100% { transform: translateY(-34px); }
+}
+.wm-label { font-size: 12px; font-weight: 500; letter-spacing: .3em; text-indent: .3em; opacity: .6; }
 
-.dribble { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.dribble-court { position: relative; width: var(--ball); height: calc(var(--ball) * 2.5 + 4px); }
-.dribble-ball {
-  position: absolute; left: 0; top: 0; z-index: 1;
-  animation: dribble .34s cubic-bezier(.55, 0, 1, .45) infinite alternate; /* falls faster and faster, rises slower and slower */
+/* the period alone, in a button: a small dot bouncing on its line */
+.bounce { display: inline-block; position: relative; width: 6px; height: 14px; margin-right: 8px; vertical-align: -2px; }
+.bounce i { position: absolute; left: 0; bottom: 0; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: bounce .7s infinite; }
+@keyframes bounce {
+  0%, 100% { transform: translateY(-8px); animation-timing-function: cubic-bezier(.45, 0, .9, .5); }
+  50% { transform: translateY(0); animation-timing-function: cubic-bezier(.1, .5, .55, 1); }
 }
-.dribble-ball .ball-svg { animation: ball-turn 1.36s linear infinite; }
-.dribble-shadow {
-  position: absolute; left: 0; bottom: 0; width: var(--ball); height: 7px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(0 0 0 / .75), rgb(0 0 0 / .25) 70%, transparent);
-  animation: dribble-shadow .34s cubic-bezier(.55, 0, 1, .45) infinite alternate;
-}
-.dribble-label { font-size: 13px; font-weight: 700; letter-spacing: .14em; color: inherit; opacity: .75; }
-@keyframes dribble {
-  from { transform: translateY(0); }
-  88% { transform: translateY(calc(var(--ball) * 1.5)) scale(1); }
-  to { transform: translateY(calc(var(--ball) * 1.5 + 1px)) scale(1.1, .88); } /* squashes on the floor */
-}
-@keyframes dribble-shadow { from { transform: scale(.45); opacity: .35; } to { transform: scale(1); opacity: 1; } }
-@keyframes ball-turn { to { transform: rotate(360deg); } }
 
-.ball-spin { display: inline-flex; vertical-align: -3px; margin-right: 6px; animation: ball-turn .9s linear infinite; }
+/* 建立球局: the court draws itself, the ball dribbles on the centre circle, lands, a ring spreads */
+.rally {
+  position: fixed; inset: 0; z-index: 400; display: grid; place-content: center; justify-items: center; gap: 28px;
+  background: var(--bg); color: #fff; animation: rally-in .25s ease-out both;
+}
+.court-svg { display: block; width: min(340px, 84vw); height: auto; overflow: visible; }
+.court-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: court-draw .7s cubic-bezier(.4, 0, .2, 1) forwards; }
+.court-svg.instant .court-line { animation: none; stroke-dashoffset: 0; }
+.court-ball { opacity: 0; }
+.court-shadow { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.court-ripple { opacity: 0; transform-box: fill-box; transform-origin: center; }
+/* while saving: the ball comes in once the lines are down, and dribbles */
+.rally-working .court-ball { animation: rally-appear .3s ease-out .8s both, court-dribble .62s .8s infinite; }
+.rally-working .court-shadow { animation: rally-appear .3s ease-out .8s both, court-shadow .62s .8s infinite; }
+.rally-working .court-svg.instant .court-ball, .rally-working .court-svg.instant .court-shadow { animation-delay: 0s; }
+/* saved: it settles on the spot, one ring goes out across the floor */
+.rally-done .court-ball, .rally-leaving .court-ball { opacity: 1; animation: court-land .32s cubic-bezier(.3, 0, .2, 1) both; }
+.rally-done .court-shadow, .rally-leaving .court-shadow { opacity: .35; }
+.rally-done .court-ripple { animation: court-ripple .9s cubic-bezier(.2, .6, .3, 1) .2s both; }
+.rally-leaving { animation: rally-out .32s ease-in both; }
+.rally-failed { animation: rally-out .26s ease-in both; }
+.rally-text { margin: 0; min-height: 1.6em; font-size: 13px; font-weight: 500; letter-spacing: .4em; text-indent: .4em; }
+.rally-text span { display: inline-block; animation: rally-text .4s ease-out both; }
+.rally-working .rally-text span { opacity: .7; }
+@keyframes rally-in { from { opacity: 0; } }
+@keyframes rally-out { to { opacity: 0; } }
+@keyframes rally-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rally-text { from { opacity: 0; transform: translateY(4px); } }
+@keyframes court-draw { to { stroke-dashoffset: 0; } }
+@keyframes court-dribble {
+  0%, 100% { transform: translateY(-22px); animation-timing-function: cubic-bezier(.45, 0, .9, .5); }
+  50% { transform: translateY(0); animation-timing-function: cubic-bezier(.1, .5, .55, 1); }
+}
+@keyframes court-shadow {
+  0%, 100% { opacity: .12; transform: scale(.55); animation-timing-function: cubic-bezier(.45, 0, .9, .5); }
+  50% { opacity: .4; transform: scale(1); animation-timing-function: cubic-bezier(.1, .5, .55, 1); }
+}
+@keyframes court-land { from { transform: translateY(-22px); } }
+@keyframes court-ripple { from { opacity: .9; transform: scale(.15); } to { opacity: 0; transform: scale(1.6); } }
+
+/* 加入球局: the button gives way to a small hoop; the ball drops through and the net gives */
+.gd-joined {
+  display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; color: #fff;
+  font-size: 15px; font-weight: 700; letter-spacing: .3em; text-indent: .3em; animation: rally-in .2s ease-out both;
+}
+.hoop-drop { display: block; overflow: visible; }
+.hd-ball { animation: hd-drop .7s cubic-bezier(.5, 0, .75, .3) .1s both; }
+.hd-net { transform-box: fill-box; transform-origin: 50% 0; animation: hd-net .5s ease-out .42s both; }
+@keyframes hd-drop {
+  0% { transform: translateY(-4px); opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateY(17px); opacity: 0; }
+}
+@keyframes hd-net { 35% { transform: scaleY(1.12); } }
+/* then your seat on the card fills in */
+.just-joined .seats > .seat:not(.on) + .seat.on,
+.just-joined .seats > .seat.on:first-child { animation: seat-fill .5s ease-out .5s both; }
+@keyframes seat-fill { from { color: #8f8f8f; } }
 
 .skel {
   display: block; border-radius: 10px;
@@ -4571,147 +4626,13 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .skel-bubble { border-radius: 18px; }
 .skel-bubble.mine { align-self: flex-end; }
 
-/* ---------- 出票 (components/TicketPrint.tsx) ----------
-   建立球局: a ticket feeds out of a slot line by line (steps), waits at the slot while the server
-   answers, feeds out the rest, gets stamped GAME ON, and flies off as the game's page comes in.
-   Timings match PRINT_MS. The paper only clips at the top, so a failed ticket can fall away. */
-
-.tp {
-  position: fixed; inset: 0; z-index: 400; display: grid; place-content: center; justify-items: center;
-  padding: 24px; background: rgb(24 6 6 / .74); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  animation: tp-in .22s ease-out both;
-}
-.tp-machine { width: min(84vw, 340px); }
-.tp-slot {
-  position: relative; z-index: 2; height: 18px; border-radius: 9px; background: #0b0b0b;
-  box-shadow: inset 0 3px 5px #000, 0 1px 0 rgb(255 255 255 / .1), 0 10px 24px rgb(0 0 0 / .45);
-}
-.tp-paper { margin: -9px 12px 0; padding-top: 9px; clip-path: inset(9px -60px -600px -60px); }
-.tp-ticket {
-  position: relative; display: flex; flex-direction: column; gap: 12px; padding: 20px 18px 16px;
-  background: #f6f3ee; color: #161616; border-radius: 0 0 12px 12px; box-shadow: 0 14px 28px rgb(0 0 0 / .4);
-  will-change: transform;
-}
-.tp-top { display: flex; justify-content: space-between; align-items: baseline; }
-.tp-brand { font: 400 13px/1 var(--font-display); color: #b8322c; letter-spacing: .02em; }
-.tp-kind { font: 700 10px/1 var(--font-num); letter-spacing: .24em; color: #8a837b; }
-.tp-title { margin: 6px 0 4px; font-size: 24px; font-weight: 900; line-height: 1.25; letter-spacing: .04em; overflow-wrap: anywhere; }
-.tp-perf { position: relative; margin: 0 -18px; border-top: 2px dashed rgb(0 0 0 / .18); }
-.tp-perf::before, .tp-perf::after {
-  content: ''; position: absolute; top: -10px; width: 18px; height: 18px; border-radius: 50%; background: #2a1414;
-}
-.tp-perf::before { left: -9px; }
-.tp-perf::after { right: -9px; }
-.tp-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; color: #5d5852; letter-spacing: .03em; }
-.tp-place { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tp-stamp {
-  position: absolute; right: 12px; top: 10px; padding: 5px 10px 4px; /* over GAME TICKET, clear of the title */ border: 3px solid #c8362f; border-radius: 6px;
-  font: 400 17px/1 var(--font-display); color: #c8362f; letter-spacing: .06em; white-space: nowrap;
-  opacity: 0; transform: rotate(-12deg) scale(2.4); mix-blend-mode: multiply; pointer-events: none;
-}
-.tp-status { margin: 26px 0 0; min-height: 1.5em; font-size: 15px; font-weight: 700; letter-spacing: .22em; color: var(--text); }
-
-/* printing: most of the way out in 16 jerks, then a small wait-at-the-slot wobble */
-.tp-printing .tp-ticket { animation: tp-feed 1.1s steps(16, end) both, tp-hold .7s ease-in-out 1.1s infinite alternate; }
-.tp-printing .tp-status { animation: tp-blink 1s ease-in-out infinite; }
-/* saved: the rest feeds out, the stamp lands, the ticket bumps under it */
-.tp-stamped .tp-ticket { animation: tp-feed-end .3s cubic-bezier(.2, .8, .3, 1) both, tp-thud .22s ease-out .52s; }
-.tp-stamped .tp-stamp, .tp-leaving .tp-stamp { opacity: .92; transform: rotate(-12deg) scale(1); }
-.tp-stamped .tp-stamp { animation: tp-stamp .3s cubic-bezier(.3, 0, .6, 1) .3s both; }
-.tp-stamped .tp-status { animation: tp-pop .35s cubic-bezier(.3, 1.5, .5, 1) .5s both; }
-/* off it goes: the ticket rises and fades with the dark backdrop */
-.tp-leaving { animation: tp-out .38s ease-in both; }
-.tp-leaving .tp-machine { animation: tp-away .38s cubic-bezier(.5, 0, .8, .4) both; }
-/* failed: a shake, and the ticket falls out of the bottom */
-.tp-failed .tp-ticket { animation: tp-drop .52s ease-in both; }
-.tp-failed { animation: tp-out .2s ease-in .32s both; }
-/* editing: no printing, the whole ticket is there at once */
-.tp-quick .tp-ticket { animation: none; }
-.tp-quick.tp-stamped .tp-ticket { animation: tp-thud .22s ease-out .52s; }
-.tp-quick .tp-stamp { font-family: var(--font-sans); font-weight: 900; letter-spacing: .2em; }
-
-@keyframes tp-in { from { opacity: 0; } }
-@keyframes tp-out { to { opacity: 0; } }
-@keyframes tp-feed { from { transform: translateY(-101%); } to { transform: translateY(-20%); } }
-@keyframes tp-hold { from { transform: translateY(-20%); } to { transform: translateY(-17%); } }
-@keyframes tp-feed-end { from { transform: translateY(-18%); } to { transform: translateY(0); } }
-@keyframes tp-thud { 40% { transform: scale(.97); } }
-@keyframes tp-stamp { from { opacity: 0; transform: rotate(-4deg) scale(2.4); } 70% { opacity: .92; transform: rotate(-12deg) scale(.94); } }
-@keyframes tp-pop { from { opacity: 0; transform: scale(.7); } }
-@keyframes tp-blink { 50% { opacity: .45; } }
-@keyframes tp-away { to { opacity: 0; transform: translateY(-36px) scale(1.04); } }
-@keyframes tp-drop {
-  0% { transform: translateY(-20%); }
-  12% { transform: translateY(-20%) translateX(-6px); }
-  24% { transform: translateY(-20%) translateX(6px); }
-  36% { transform: translateY(-20%) translateX(-3px); }
-  100% { transform: translateY(140%) rotate(6deg); opacity: 0; }
-}
-
-/* ---------- 球進框 (Swish in components/Loader.tsx) ----------
-   加入球局: a ball arcs up from the join button into a hoop mid-screen and drops through the net
-   (drawn between the rim's back and front halves), the net swings, 已加入！ pops. SWISH_MS = 1.5s.
-   Then your seat pops into the card and the count bumps. Nothing here takes taps. */
-
-.swish {
-  position: fixed; inset: 0; z-index: 400; display: grid; place-content: center; justify-items: center; gap: 8px;
-  pointer-events: none; background: radial-gradient(circle at 50% 46%, rgb(0 0 0 / .55), transparent 62%);
-  animation: swish-life 1.5s linear both;
-}
-.swish-hoop { position: relative; width: 120px; height: 140px; }
-.swish-board {
-  position: absolute; left: 5px; top: 0; width: 110px; height: 72px; border-radius: 6px;
-  border: 3px solid rgb(255 255 255 / .85); background: rgb(255 255 255 / .07);
-}
-.swish-board::after {
-  content: ''; position: absolute; left: 50%; bottom: 6px; width: 38px; height: 26px; translate: -50% 0;
-  border: 2.5px solid rgb(255 255 255 / .85);
-}
-.swish-rim-back, .swish-rim-front {
-  position: absolute; left: 28px; top: 70px; width: 64px; height: 12px; border-radius: 50%; border: 3px solid #e8492f;
-}
-.swish-rim-back { z-index: 1; clip-path: inset(0 0 50% 0); }
-.swish-rim-front { z-index: 4; clip-path: inset(50% 0 0 0); }
-.swish-net { position: absolute; z-index: 3; left: 30px; top: 76px; transform-origin: 50% 0; animation: swish-net 1s linear both; }
-.swish-ball {
-  position: absolute; z-index: 2; left: 43px; top: 59px; /* its centre on the rim's when not moved */
-  animation: swish-ball 1s linear both;
-}
-.swish-ball .ball-svg { animation: ball-turn .7s linear infinite reverse; }
-.swish-text {
-  margin: 6px 0 0; font-size: 22px; font-weight: 900; letter-spacing: .24em; text-indent: .24em; color: #fff;
-  text-shadow: 0 2px 12px rgb(0 0 0 / .6); animation: tp-pop .4s cubic-bezier(.3, 1.6, .5, 1) .78s both;
-}
-@keyframes swish-life { 0% { opacity: 0; } 5% { opacity: 1; } 84% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes swish-ball {
-  0% { transform: translate(-80px, 42vh) scale(1.3); opacity: 0; animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
-  6% { opacity: 1; }
-  55% { transform: translate(-22px, -86px) scale(1); animation-timing-function: cubic-bezier(.5, 0, .9, .5); }
-  76% { transform: translate(0, -12px) scale(.96); animation-timing-function: linear; }
-  92% { transform: translate(0, 58px) scale(.92); opacity: 1; }
-  100% { transform: translate(0, 72px) scale(.92); opacity: 0; }
-}
-@keyframes swish-net {
-  0%, 76% { transform: none; }
-  83% { transform: scaleY(1.18) skewX(5deg); }
-  91% { transform: scaleY(.94) skewX(-4deg); }
-  100% { transform: none; }
-}
-/* back on the card: your seat pops in, the count bumps */
-.just-joined .seats > .seat:not(.on) + .seat.on,
-.just-joined .seats > .seat.on:first-child { animation: seat-pop .5s cubic-bezier(.3, 1.7, .5, 1) .95s both; }
-.just-joined .gd-people-count { display: inline-block; animation: count-bump .45s ease-out 1.05s both; }
-@keyframes seat-pop { from { transform: scale(0); } 60% { color: var(--accent); } }
-@keyframes count-bump { 40% { transform: scale(1.18); color: var(--accent); } }
-
-/* less motion: no bouncing, flying or shining; the ticket and messages just appear */
+/* less motion: no dribbling or drawing; everything is just there */
 @media (prefers-reduced-motion: reduce) {
-  .dribble-ball, .dribble-ball .ball-svg, .dribble-shadow, .ball-spin, .skel { animation: none; }
-  .dribble-ball { transform: translateY(calc(var(--ball) * .75)); }
-  .tp-ticket, .tp-stamp, .tp-status, .tp-machine { animation: none !important; }
-  .tp-printing .tp-ticket { transform: translateY(-20%); }
-  .swish-hoop { display: none; }
-  .swish-text, .just-joined .seats > .seat, .just-joined .gd-people-count { animation: none; }
+  .wm-dot, .bounce i, .skel, .court-line, .hd-ball, .hd-net, .just-joined .seats > .seat { animation: none; }
+  .court-line { stroke-dashoffset: 0; }
+  .rally-working .court-ball, .rally-working .court-shadow { animation: none; opacity: 1; }
+  .rally-done .court-ball, .rally-done .court-ripple { animation: none; }
+  .hd-ball { opacity: 0; }
 }
 
 /* 動畫預覽 (pages/MotionDemo, VITE_MOTION_DEMO builds only) */
