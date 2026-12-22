@@ -11,12 +11,6 @@ startServiceWorker()
 if (isNative) document.documentElement.classList.add('native')
 watchInstallPrompt()
 
-// a VITE_MOTION_DEMO=1 build opens on 動畫預覽 once per launch (its 回到 App button reloads into the app)
-if (import.meta.env.VITE_MOTION_DEMO && !sessionStorage.getItem('hooperally.motion')) {
-  sessionStorage.setItem('hooperally.motion', '1')
-  location.hash = '#/motion'
-}
-
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
