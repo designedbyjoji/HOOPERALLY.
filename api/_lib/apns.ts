@@ -121,7 +121,7 @@ export async function sendApns(tokens: string[], m: ApnsMessage): Promise<Map<st
       // 410: the app was removed or notifications turned off. BadDeviceToken on both servers: never valid.
       else if (r.status === 410 || r.reason === 'BadDeviceToken' || r.reason === 'Unregistered') out.set(t, 'gone')
       else {
-        console.error('apns push failed', r.status, r.reason)
+        console.error('apns push failed', r.status, r.reason, `key ${process.env.APNS_KEY_ID?.length ?? 0} chars, team ${process.env.APNS_TEAM_ID || '357M7R5652'}`)
         out.set(t, 'failed')
       }
     }

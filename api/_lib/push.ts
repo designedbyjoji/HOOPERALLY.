@@ -80,14 +80,20 @@ async function isActive(userId: string): Promise<boolean> {
  * them, so this is decided here rather than by hiding the notification in the service worker.
  */
 export async function pushIfAway(userId: string, payload: PushPayload): Promise<void> {
-  if (await isActive(userId)) return
+  if (await isActive(userId)) {
+    console.log('push skipped: in the app', userId)
+    return
+  }
   await pushTo(userId, payload)
 }
 
 /** Send to every device of a user. Never throws: a failed push must not fail the action that caused it. */
 export async function pushTo(userId: string, payload: PushPayload): Promise<void> {
   const web = ready()
-  if (!web && !apnsReady()) return
+  if (!web && !apnsReady()) {
+    console.log('push skipped: neither VAPID nor APNs is configured')
+    return
+  }
   // 多帳號: a phone can get notifications for several accounts. Say which one this is for (tapping it
   // switches there, src/lib/store.tsx), and keep each account's notifications from replacing the other's.
   payload = { ...payload, account: userId, tag: payload.tag && `${payload.tag}:${userId}` }
@@ -101,7 +107,10 @@ export async function pushTo(userId: string, payload: PushPayload): Promise<void
     // The iOS app's device tokens (saved as "apns:<token>", see api/_lib/apns.ts).
     const apnsTokens = subs.filter((s) => s.endpoint.startsWith('apns:')).map((s) => s.endpoint.slice(5))
     const sendNative = async () => {
+      if (apnsTokens.length && !apnsReady()) console.log('push skipped: APNS_KEY / APNS_KEY_ID not set or not a valid .p8 key')
       const results = await sendApns(apnsTokens, payload)
+      // One line per push, for checking in Vercel's logs that it went out.
+      console.log('push', userId, `web ${subs.length - apnsTokens.length}`, `apns ${[...results.values()].join(',') || apnsTokens.length}`)
       for (const [token, r] of results) if (r === 'gone') await sql`delete from push_subscriptions where endpoint = ${'apns:' + token}`
     }
     const body = JSON.stringify(payload)
