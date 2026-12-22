@@ -32,6 +32,8 @@ export interface PushPayload {
   tag?: string
   /** Shown beside the text where the platform supports it. */
   icon?: string
+  /** The account it is for (set by pushTo). */
+  account?: string
 }
 
 /**
@@ -86,6 +88,9 @@ export async function pushIfAway(userId: string, payload: PushPayload): Promise<
 export async function pushTo(userId: string, payload: PushPayload): Promise<void> {
   const web = ready()
   if (!web && !apnsReady()) return
+  // 多帳號: a phone can get notifications for several accounts. Say which one this is for (tapping it
+  // switches there, src/lib/store.tsx), and keep each account's notifications from replacing the other's.
+  payload = { ...payload, account: userId, tag: payload.tag && `${payload.tag}:${userId}` }
   try {
     const sql = db()
     const subs = (await sql`select endpoint, p256dh, auth from push_subscriptions where user_id = ${userId}`) as {

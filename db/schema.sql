@@ -167,8 +167,8 @@ alter table users drop column if exists avatar_v;
 create index if not exists games_host on games (host_id);
 create index if not exists messages_game on messages (game_id) where game_id is not null;
 
--- Web Push: one row per browser / device that turned on notifications. The endpoint is unique to that
--- browser; signing in as someone else on it moves the row to them. Dead endpoints are removed when a push fails.
+-- Web Push / APNs: one row per browser or phone that turned on notifications, and per account signed in
+-- on it (多帳號, below). Signing out of an account there drops its row. Dead endpoints are removed when a push fails.
 create table if not exists push_subscriptions (
   endpoint   text primary key,
   user_id    text not null references users (id) on delete cascade,
@@ -177,6 +177,14 @@ create table if not exists push_subscriptions (
   created_at timestamptz not null default now()
 );
 create index if not exists push_subscriptions_user on push_subscriptions (user_id);
+-- 多帳號: every account signed in on a device gets that device's notifications, so one endpoint can
+-- belong to several users. Older databases had the endpoint alone as the key.
+do $$ begin
+  if (select array_length(conkey, 1) from pg_constraint where conname = 'push_subscriptions_pkey') = 1 then
+    alter table push_subscriptions drop constraint push_subscriptions_pkey;
+    alter table push_subscriptions add primary key (endpoint, user_id);
+  end if;
+end $$;
 
 -- 球員卡收藏: finished cards made in 球員卡生成器. Only the two pictures (front / back, JPEG in Vercel Blob),
 -- never the photos or signature they were made from (those stay on the player's device).

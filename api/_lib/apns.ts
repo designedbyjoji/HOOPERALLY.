@@ -49,6 +49,7 @@ export interface ApnsMessage {
   body: string
   url: string
   tag?: string
+  account?: string
 }
 
 export type ApnsResult = 'sent' | 'gone' | 'failed'
@@ -105,6 +106,7 @@ export async function sendApns(tokens: string[], m: ApnsMessage): Promise<Map<st
   const body = JSON.stringify({
     aps: { alert: { title: m.title, body: m.body }, sound: 'default', ...(m.tag ? { 'thread-id': m.tag } : {}) },
     url: m.url,
+    account: m.account,
   })
   try {
     const first = await sendVia(PRODUCTION, tokens, body, m.tag)

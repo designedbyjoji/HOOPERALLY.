@@ -5,6 +5,7 @@
  * Only accounts whose session token is already in this device's cookie can be picked.
  */
 import { createSession, deviceCookie, json, readDevice } from '../session.js'
+import { markAway } from '../push.js'
 
 export async function POST(request: Request): Promise<Response> {
   let body: { userId?: unknown }
@@ -13,7 +14,9 @@ export async function POST(request: Request): Promise<Response> {
   } catch {
     return json({ ok: false, error: '格式錯誤' }, { status: 400 })
   }
-  const { accounts } = await readDevice(request)
+  const { active, accounts } = await readDevice(request)
+  // The account left behind is off screen now: its chat messages should be pushed right away.
+  if (active && active !== body.userId) await markAway(active)
   if (body.userId === null) {
     return json({ ok: true }, { headers: { 'set-cookie': deviceCookie(request, null, accounts) } })
   }

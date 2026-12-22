@@ -41,15 +41,40 @@ export function pushSupport(): PushSupport {
   return 'ok'
 }
 
+/** A tapped notification in the app: the page to open, and the account it was for (多帳號). */
+export interface TappedPush {
+  hash: string
+  account?: string
+}
+
+// The tap can come before the app has signed in (launched by it): kept until the store takes it.
+let tapped: TappedPush | null = null
+let onTapped: ((t: TappedPush) => void) | null = null
+
+function openTapped(t: TappedPush) {
+  if (onTapped) onTapped(t)
+  else tapped = t
+}
+
+/** The store's handler for tapped notifications (it switches account first if needed). Gets one already waiting at once. */
+export function handleTappedPush(f: ((t: TappedPush) => void) | null): void {
+  onTapped = f
+  if (f && tapped) {
+    const t = tapped
+    tapped = null
+    f(t)
+  }
+}
+
 /** Register the service worker and follow its "open this chat" messages. Call once at start-up. */
 export function startServiceWorker(): void {
   // The app's WebView has no service workers: there, tapping a notification is reported by the plugin.
   if (isNative) {
     if (platform !== 'ios') return
     PushNotifications.addListener('pushNotificationActionPerformed', (a) => {
-      const url = (a.notification.data as { url?: string } | undefined)?.url
-      const hash = url?.split('#')[1]
-      if (hash) location.hash = hash
+      const data = a.notification.data as { url?: string; account?: string } | undefined
+      const hash = data?.url?.split('#')[1]
+      if (hash) openTapped({ hash, account: data?.account })
     }).catch(() => {})
     return
   }

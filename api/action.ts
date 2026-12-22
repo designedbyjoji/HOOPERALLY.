@@ -7,7 +7,7 @@
  *   200 { ok: true, value?, state }   ·   4xx { ok: false, error }
  */
 import { db, isUniqueViolation, newId, threadKeyOf } from './_lib/db.js'
-import { json, readSession } from './_lib/session.js'
+import { json, readDevice, readSession } from './_lib/session.js'
 import { loadState } from './_lib/state.js'
 import { MusicLinkError, resolveMusicLink } from './_lib/music.js'
 import { markAway, pushIfAway, pushTo } from './_lib/push.js'
@@ -374,7 +374,11 @@ const actions: Record<string, Handler> = {
     )
   },
 
-  /** This browser turned notifications on (or is confirming it still has them): remember it for this user. */
+  /**
+   * This browser / phone turned notifications on (or is confirming it still has them): it gets them for
+   * every account signed in on it (多帳號), and stops getting those of accounts no longer signed in there.
+   * `deviceAccounts` is set by POST below from the session cookie, never by the client.
+   */
   async savePushSubscription(me, a) {
     const endpoint = str(a, 'endpoint', { min: 1, max: 1000 })
     // The iOS app saves its APNs device token as "apns:<hex>", with no Web Push keys (src/lib/push.ts).
@@ -382,15 +386,20 @@ const actions: Record<string, Handler> = {
     if (apns ? !/^apns:[0-9a-f]{32,200}$/i.test(endpoint) : !/^https:\/\//.test(endpoint)) throw new Fail('endpoint 不正確')
     const p256dh = apns ? '' : str(a, 'p256dh', { min: 1, max: 200 })
     const auth = apns ? '' : str(a, 'auth', { min: 1, max: 100 })
-    await db()`
-      insert into push_subscriptions (endpoint, user_id, p256dh, auth) values (${endpoint}, ${me}, ${p256dh}, ${auth})
-      on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`
+    const ids = [...new Set([me, ...((a.deviceAccounts as string[] | undefined) ?? [])])]
+    const sql = db()
+    await sql`delete from push_subscriptions where endpoint = ${endpoint} and not (user_id = any(${ids}))`
+    await sql`
+      insert into push_subscriptions (endpoint, user_id, p256dh, auth)
+      select ${endpoint}, id, ${p256dh}, ${auth} from users where id = any(${ids})
+      on conflict (endpoint, user_id) do update set p256dh = excluded.p256dh, auth = excluded.auth`
   },
 
-  /** Notifications turned off on this browser, or signing out of it. */
+  /** Notifications turned off on this browser / phone, or the last account signing out of it: for every account on it. */
   async removePushSubscription(me, a) {
     const endpoint = str(a, 'endpoint', { min: 1, max: 1000 })
-    await db()`delete from push_subscriptions where endpoint = ${endpoint} and user_id = ${me}`
+    const ids = [...new Set([me, ...((a.deviceAccounts as string[] | undefined) ?? [])])]
+    await db()`delete from push_subscriptions where endpoint = ${endpoint} and user_id = any(${ids})`
   },
 
   /** 球局歌單: import a Spotify / Apple Music / YouTube Music playlist or album from its link. The first one becomes the default. */
@@ -677,6 +686,10 @@ export async function POST(request: Request): Promise<Response> {
     return json({ ok: true })
   }
 
+  // Push subscriptions cover every account signed in on this device (多帳號): those come from the cookie, not the client.
+  if (args && (args.type === 'savePushSubscription' || args.type === 'removePushSubscription')) {
+    args.deviceAccounts = (await readDevice(request)).accounts.map((x) => x.userId)
+  }
   const handler = typeof args?.type === 'string' && Object.hasOwn(actions, args.type) ? actions[args.type] : null
   if (!handler) return json({ ok: false, error: '不支援的操作' }, { status: 400 })
 

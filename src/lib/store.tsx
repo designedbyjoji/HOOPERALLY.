@@ -11,7 +11,7 @@ import { forgetProvider, providerSignOut } from './auth'
 import { fetchAccounts, postSwitch } from './accounts'
 import { ALL_DISTRICTS } from './districts'
 import type { PlaceDetails } from './places'
-import { existingSubscription, isPushOn, subscribePush, unsubscribePush } from './push'
+import { existingSubscription, handleTappedPush, isPushOn, subscribePush, unsubscribePush } from './push'
 import { apiUrl } from './native'
 
 const LOCATION_KEY = 'hooperally.location'
@@ -348,6 +348,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return endpoint ? act('removePushSubscription', { endpoint }) : { ok: true, value: undefined }
   }
 
+  // A tapped notification (iOS app): it may be for another account signed in here (多帳號), so switch to it first.
+  const switchRef = useRef<(id: string) => Promise<Ok>>(async () => ({ ok: true, value: undefined }))
+  useEffect(() => {
+    if (!meId) return
+    handleTappedPush((t) => {
+      const go = () => {
+        window.location.hash = t.hash
+      }
+      if (t.account && t.account !== meId) switchRef.current(t.account).then((r) => r.ok && go())
+      else go()
+    })
+    return () => handleTappedPush(null)
+  }, [meId])
+
   const setLocation = useCallback((l: UserLocation) => {
     setLocationState(l)
     localStorage.setItem(LOCATION_KEY, JSON.stringify(l))
@@ -392,6 +406,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return { ok: false, error: (e as Error).message }
     }
   }
+  switchRef.current = switchAccount
 
   const addAccount = async (): Promise<Ok> => {
     const provider = me?.provider
