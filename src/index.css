@@ -516,6 +516,17 @@ body { background: var(--bg); }
 
 .avatar { flex: none; object-fit: cover; display: inline-grid; place-items: center; border-radius: 50%; color: #fff; font-weight: 800; text-shadow: 0 1px 2px #0005; }
 .avatar-ring { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent); }
+/* a photo still downloading (e.g. right after it's changed): a light sweeping across a dark disc, then the photo fades in */
+img.avatar.avatar-in { animation: avatar-in .35s ease-out; }
+img.avatar.avatar-loading {
+  animation: avatar-shimmer 1.1s ease-in-out infinite;
+  background: linear-gradient(110deg, #2a2a2a 30%, #4a4a4a 50%, #2a2a2a 70%) 0 0 / 250% 100% #2a2a2a;
+}
+@keyframes avatar-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@keyframes avatar-in { from { opacity: .3; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) {
+  img.avatar.avatar-in, img.avatar.avatar-loading { animation: none; }
+}
 
 /* ---------- create form ---------- */
 

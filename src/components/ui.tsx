@@ -30,17 +30,30 @@ export function Logo({ size = 18 }: { size?: number }) {
 /* ---------- Avatar ---------- */
 
 export function Avatar({ user, size = 40, ring = false }: { user: Pick<User, 'displayName' | 'avatarUrl' | 'avatarHue'>; size?: number; ring?: boolean }) {
+  // keyed by the photo: a new one starts over (loading, not broken)
+  return <AvatarFace key={user.avatarUrl ?? ''} user={user} size={size} ring={ring} />
+}
+
+function AvatarFace({ user, size, ring }: { user: Pick<User, 'displayName' | 'avatarUrl' | 'avatarHue'>; size: number; ring: boolean }) {
   const initial = [...user.displayName][0] ?? '?'
   const [broken, setBroken] = useState(false)
+  // A new photo (e.g. just saved) takes a moment to download: shimmer until it's in, then fade it in.
+  // An image already in the browser's cache is complete at once, so it shows without the shimmer.
+  const [phase, setPhase] = useState<'loading' | 'in' | 'ready'>('loading')
+  const imgRef = useCallback((el: HTMLImageElement | null) => {
+    if (el?.complete && el.naturalWidth) setPhase('ready')
+  }, [])
   if (user.avatarUrl && !broken) {
     return (
       <img
-        className={'avatar' + (ring ? ' avatar-ring' : '')}
+        ref={imgRef}
+        className={'avatar' + (ring ? ' avatar-ring' : '') + (phase === 'loading' ? ' avatar-loading' : phase === 'in' ? ' avatar-in' : '')}
         src={user.avatarUrl}
         width={size}
         height={size}
         alt=""
         referrerPolicy="no-referrer"
+        onLoad={() => setPhase((p) => (p === 'loading' ? 'in' : p))}
         onError={() => setBroken(true)}
       />
     )
