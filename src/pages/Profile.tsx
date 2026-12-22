@@ -233,7 +233,7 @@ function NotificationsItem() {
   )
 }
 
-/** 測試通知 (admins only): the server pushes to this account's devices 5 s later, and says how it went. */
+/** 測試通知 (admins only): the server pushes to this account's devices at once, and says how it went. */
 function TestPushItem() {
   const { testPush } = useStore()
   const { toast } = useUI()
@@ -241,7 +241,6 @@ function TestPushItem() {
 
   const onTap = async () => {
     setBusy(true)
-    toast('5 秒後送出測試通知，可以先把 App 切到背景')
     const r = await testPush()
     setBusy(false)
     toast(r.ok ? r.value : r.error)

@@ -648,12 +648,11 @@ const actions: Record<string, Handler> = {
   },
 
   /**
-   * 測試通知 (admins): push to every device of mine after 5 s, time to send the app to the background.
-   * Resolves to what happened, shown as a toast: the push is sent even while I'm in the app.
+   * 測試通知 (admins): push to every device of mine right away (the app shows it on screen too).
+   * Resolves to what happened, shown as a toast.
    */
   async testPush(me) {
     if (!admins().includes(me)) throw new Fail('只有管理員可以使用', 403)
-    await new Promise((r) => setTimeout(r, 5000))
     const r = await pushTo(me, { title: 'HOOPERALLY.', body: '這是一則測試通知 🏀', url: '/#/me', tag: 'test' })
     const [{ n }] = (await db()`select count(*)::int as n from push_subscriptions where user_id = ${me}`) as { n: number }[]
     if (r.skipped) return `沒有送出：${r.skipped}`

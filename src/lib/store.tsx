@@ -137,7 +137,7 @@ interface Store {
   reportCard: (id: string, reason: CardReportReason) => Promise<Ok>
   /** 聯繫開發者: send a suggestion or bug report (read in 管理後台) */
   sendFeedback: (kind: 'idea' | 'bug' | 'other', body: string) => Promise<Ok>
-  /** 測試通知 (admins): the server pushes to my devices after 5 s; resolves to what happened. */
+  /** 測試通知 (admins): the server pushes to my devices now; resolves to what happened. */
   testPush: () => Promise<Ok<string>>
   /** Chat notifications on this device (see lib/push.ts). */
   pushOn: boolean
