@@ -7,6 +7,7 @@ import { Avatar, useUI } from '../components/ui'
 import { fetchAccounts } from '../lib/accounts'
 import type { DeviceAccount } from '../lib/accounts'
 import { peekReturn } from '../lib/returnTo'
+import { playRally } from '../lib/rally'
 import { hideLaunchScreen, isNative, platform } from '../lib/native'
 import { LoginCancelled, nativeLogin } from '../lib/nativeAuth'
 import { AppleLogo } from '../components/Icons'
@@ -75,15 +76,23 @@ export function Login() {
   /** Which app login sheet is open (iOS / Android app only). */
   const [nativeBusy, setNativeBusy] = useState<'google' | 'line' | 'apple' | null>(null)
 
-  /** The server has set the session cookie; load the account and go on. */
+  /** The server has set the session cookie; load the account and go on, under the court animation. */
   const done = async () => {
-    try {
-      const u = await refresh()
-      if (u) nav(u.profileComplete ? '/' : '/welcome', { replace: true })
-      else toast('登入失敗，請稍後再試')
-    } catch (e) {
-      toast((e as Error).message)
-    }
+    let error = '登入失敗，請稍後再試'
+    const ok = await playRally({ working: '登入中', failed: '登入失敗' }, async () => {
+      try {
+        const u = await refresh()
+        if (!u) return null
+        return {
+          done: u.profileComplete ? '歡迎回來' : '歡迎加入',
+          go: () => nav(u.profileComplete ? '/' : '/welcome', { replace: true }),
+        }
+      } catch (e) {
+        error = (e as Error).message || error
+        return null
+      }
+    })
+    if (!ok) toast(error)
   }
 
   // 多帳號: accounts still signed in on this device (e.g. after 新增帳號), one tap to go back to one

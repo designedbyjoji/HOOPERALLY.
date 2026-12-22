@@ -5,7 +5,8 @@ import { HashRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } f
 import { StoreProvider, useStore } from './lib/store'
 import { resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
 import { AppNav, UIProvider } from './components/ui'
-import { CourtIntro, lessMotion } from './components/Loader'
+import { CourtIntro, lessMotion, RallyOverlay } from './components/Loader'
+import { playRally, useRally } from './lib/rally'
 import { fontsReady } from './lib/fonts'
 import { MessageBanner } from './components/MessageBanner'
 import { Login, Splash, Welcome } from './pages/Auth'
@@ -85,10 +86,15 @@ function useLineResume(): boolean {
   useEffect(() => {
     if (!pending) return
     resumeLine()
-      .then(async (signedIn) => {
+      .then((signedIn) => {
         if (!signedIn) return
-        const u = await refresh()
-        if (u) location.hash = u.profileComplete ? '#/' : '#/welcome'
+        setPending(false) // the app draws underneath while the court plays (RallyHost)
+        return playRally({ working: '登入中', failed: '登入失敗' }, async () => {
+          const u = await refresh()
+          return u && { done: u.profileComplete ? '歡迎回來' : '歡迎加入', go: () => (location.hash = u.profileComplete ? '#/' : '#/welcome') }
+        }).then((ok) => {
+          if (!ok) setAuthError('LINE 登入失敗，請稍後再試')
+        })
       })
       .catch((e: Error) => setAuthError(e.message || 'LINE 登入失敗，請稍後再試'))
       .finally(() => setPending(false))
@@ -137,8 +143,15 @@ function Root() {
         <AppRoutes />
       </HashRouter>
       {intro && <CourtIntro onDone={endIntro} />}
+      <RallyHost />
     </>
   )
+}
+
+/** The court animation for signing in (lib/rally), above whatever page is underneath. */
+function RallyHost() {
+  const r = useRally()
+  return r && <RallyOverlay phase={r.phase} working={r.working} done={r.done} failed={r.failed} />
 }
 
 /** The routes, rendered at a location that trails the real one so page changes can animate. */
