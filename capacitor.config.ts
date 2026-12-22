@@ -22,6 +22,9 @@ const config: CapacitorConfig = {
       androidScaleType: 'CENTER_CROP',
       showSpinner: false,
     },
+    // Chat pushes are skipped while the app is on screen (it shows its own banner); the few that still
+    // arrive then (e.g. feedback for admins) show as a banner too.
+    PushNotifications: { presentationOptions: ['alert', 'sound'] },
     SocialLogin: {
       providers: { apple: true, google: false, facebook: false, twitter: false },
     },

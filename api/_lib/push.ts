@@ -5,6 +5,7 @@
  */
 import * as webpush from 'web-push'
 import { db } from './db.js'
+import { apnsReady, sendApns } from './apns.js'
 
 let configured: boolean | null = null
 
@@ -74,7 +75,8 @@ export async function pushIfAway(userId: string, payload: PushPayload): Promise<
 
 /** Send to every device of a user. Never throws: a failed push must not fail the action that caused it. */
 export async function pushTo(userId: string, payload: PushPayload): Promise<void> {
-  if (!ready()) return
+  const web = ready()
+  if (!web && !apnsReady()) return
   try {
     const sql = db()
     const subs = (await sql`select endpoint, p256dh, auth from push_subscriptions where user_id = ${userId}`) as {
@@ -82,23 +84,32 @@ export async function pushTo(userId: string, payload: PushPayload): Promise<void
       p256dh: string
       auth: string
     }[]
+    // The iOS app's device tokens (saved as "apns:<token>", see api/_lib/apns.ts).
+    const apnsTokens = subs.filter((s) => s.endpoint.startsWith('apns:')).map((s) => s.endpoint.slice(5))
+    const sendNative = async () => {
+      const results = await sendApns(apnsTokens, payload)
+      for (const [token, r] of results) if (r === 'gone') await sql`delete from push_subscriptions where endpoint = ${'apns:' + token}`
+    }
     const body = JSON.stringify(payload)
-    await Promise.all(
-      subs.map(async (s) => {
-        try {
-          await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, {
-            TTL: 60 * 60 * 24, // a message older than a day isn't worth a notification
-            urgency: 'high',
-            timeout: 5000,
-          })
-        } catch (e) {
-          const status = (e as { statusCode?: number }).statusCode
-          // 404 / 410: the browser dropped this subscription (permission revoked, app removed…).
-          if (status === 404 || status === 410) await sql`delete from push_subscriptions where endpoint = ${s.endpoint}`
-          else console.error('push failed', status, (e as Error).message)
-        }
-      }),
-    )
+    await Promise.all([
+      sendNative(),
+      ...subs
+        .filter((s) => web && !s.endpoint.startsWith('apns:'))
+        .map(async (s) => {
+          try {
+            await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, body, {
+              TTL: 60 * 60 * 24, // a message older than a day isn't worth a notification
+              urgency: 'high',
+              timeout: 5000,
+            })
+          } catch (e) {
+            const status = (e as { statusCode?: number }).statusCode
+            // 404 / 410: the browser dropped this subscription (permission revoked, app removed…).
+            if (status === 404 || status === 410) await sql`delete from push_subscriptions where endpoint = ${s.endpoint}`
+            else console.error('push failed', status, (e as Error).message)
+          }
+        }),
+    ])
   } catch (e) {
     console.error('push failed', e)
   }

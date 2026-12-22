@@ -377,9 +377,11 @@ const actions: Record<string, Handler> = {
   /** This browser turned notifications on (or is confirming it still has them): remember it for this user. */
   async savePushSubscription(me, a) {
     const endpoint = str(a, 'endpoint', { min: 1, max: 1000 })
-    if (!/^https:\/\//.test(endpoint)) throw new Fail('endpoint 不正確')
-    const p256dh = str(a, 'p256dh', { min: 1, max: 200 })
-    const auth = str(a, 'auth', { min: 1, max: 100 })
+    // The iOS app saves its APNs device token as "apns:<hex>", with no Web Push keys (src/lib/push.ts).
+    const apns = endpoint.startsWith('apns:')
+    if (apns ? !/^apns:[0-9a-f]{32,200}$/i.test(endpoint) : !/^https:\/\//.test(endpoint)) throw new Fail('endpoint 不正確')
+    const p256dh = apns ? '' : str(a, 'p256dh', { min: 1, max: 200 })
+    const auth = apns ? '' : str(a, 'auth', { min: 1, max: 100 })
     await db()`
       insert into push_subscriptions (endpoint, user_id, p256dh, auth) values (${endpoint}, ${me}, ${p256dh}, ${auth})
       on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`

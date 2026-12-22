@@ -208,6 +208,10 @@ function NotificationsItem() {
       })
       return
     }
+    if (support === 'android-app') {
+      toast('Android App 暫時還不支援通知，敬請期待')
+      return
+    }
     if (support === 'unsupported') {
       toast('這個瀏覽器不支援推播通知')
       return
