@@ -142,6 +142,9 @@ body { background: var(--bg); }
 @keyframes fade-in { from { opacity: 0; transform: translateY(6px); } }
 /* in the app the cover takes over from the launch screen, which already shows it: no fade */
 .native .splash { animation: none; }
+/* handing over to the court animation (CourtIntro): the picture goes, the red stays */
+.splash > * { transition: opacity .26s ease-in; }
+.splash.leaving > * { opacity: 0; }
 
 /* ---------- buttons ---------- */
 
@@ -4592,6 +4595,32 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 }
 @keyframes court-land { from { transform: translateY(-22px); } }
 @keyframes court-ripple { from { opacity: .9; transform: scale(.15); } to { opacity: 0; transform: scale(1.6); } }
+
+/* opening the app, after the cover: the court draws, the ball drops in, bounces once, settles,
+   a ring spreads, and the red lifts off the app underneath. INTRO_MS = 2.7s. */
+.intro {
+  position: fixed; inset: 0; z-index: 500; display: grid; place-content: center; justify-items: center;
+  background: var(--bg); color: #fff; padding-bottom: 6vh;
+  animation: rally-out .45s ease-in 2.25s forwards;
+}
+.intro .court-ball { animation: intro-drop .95s 1s both; }
+.intro .court-shadow { animation: intro-shadow .95s 1s both; }
+.intro .court-ripple { animation: court-ripple 1s cubic-bezier(.2, .6, .3, 1) 1.42s both; }
+@keyframes intro-drop {
+  0%   { opacity: 0; transform: translateY(-80px); animation-timing-function: cubic-bezier(.5, 0, .9, .45); }
+  12%  { opacity: 1; }
+  44%  { transform: translateY(0); animation-timing-function: cubic-bezier(.1, .55, .5, 1); }
+  66%  { transform: translateY(-15px); animation-timing-function: cubic-bezier(.5, 0, .9, .45); }
+  84%  { transform: translateY(0); animation-timing-function: ease-out; }
+  92%  { transform: translateY(-3px); animation-timing-function: ease-in; }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes intro-shadow {
+  0%   { opacity: 0; transform: scale(.3); animation-timing-function: cubic-bezier(.5, 0, .9, .45); }
+  44%  { opacity: .4; transform: scale(1); animation-timing-function: cubic-bezier(.1, .55, .5, 1); }
+  66%  { opacity: .2; transform: scale(.7); animation-timing-function: cubic-bezier(.5, 0, .9, .45); }
+  84%, 100% { opacity: .35; transform: scale(1); }
+}
 
 /* 加入球局: the button gives way to a small hoop; the ball drops through and the net gives */
 .gd-joined {

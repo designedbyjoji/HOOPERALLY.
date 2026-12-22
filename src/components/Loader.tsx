@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { WORDMARK_LETTERS } from '../lib/wordmarkPath'
 
 /**
@@ -96,6 +97,25 @@ export function RallyOverlay({ phase, working, done, failed }: { phase: RallyPha
       <p className="rally-text">
         <span key={phase === 'leaving' ? 'done' : phase}>{text}</span>
       </p>
+    </div>
+  )
+}
+
+/**
+ * Opening the app, after the HOOPERALLY. cover: the court draws itself, the ball drops onto the
+ * centre spot, bounces once and settles, a ring spreads, and it all fades into the app (which is
+ * already drawn underneath). Tap to skip.
+ */
+export const INTRO_MS = 2700
+
+export function CourtIntro({ onDone }: { onDone: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onDone, INTRO_MS)
+    return () => clearTimeout(t)
+  }, [onDone])
+  return (
+    <div className="intro" onClick={onDone} aria-hidden>
+      <Court />
     </div>
   )
 }

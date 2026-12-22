@@ -5,6 +5,7 @@ import { HashRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } f
 import { StoreProvider, useStore } from './lib/store'
 import { resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
 import { AppNav, UIProvider } from './components/ui'
+import { CourtIntro, lessMotion } from './components/Loader'
 import { MessageBanner } from './components/MessageBanner'
 import { Login, Splash, Welcome } from './pages/Auth'
 import { hideLaunchScreen } from './lib/native'
@@ -97,10 +98,14 @@ function useLineResume(): boolean {
 
 function Root() {
   const [splash, setSplash] = useState(() => !sessionStorage.getItem('hooperally.splashed'))
+  // after the cover, the court animation plays once over the app (already drawn underneath)
+  const [intro, setIntro] = useState(false)
   const endSplash = useCallback(() => {
     sessionStorage.setItem('hooperally.splashed', '1')
     setSplash(false)
+    if (!lessMotion()) setIntro(true)
   }, [])
+  const endIntro = useCallback(() => setIntro(false), [])
   const resumingLine = useLineResume()
   const { loading, loadError } = useStore()
   // in the app: the cover takes the launch screen down itself (Splash); any other first page does it here
@@ -121,9 +126,12 @@ function Root() {
   if (splash) return <Splash onDone={endSplash} />
 
   return (
-    <HashRouter>
-      <AppRoutes />
-    </HashRouter>
+    <>
+      <HashRouter>
+        <AppRoutes />
+      </HashRouter>
+      {intro && <CourtIntro onDone={endIntro} />}
+    </>
   )
 }
 

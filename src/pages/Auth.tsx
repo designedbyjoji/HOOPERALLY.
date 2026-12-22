@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
@@ -16,18 +16,26 @@ import dbjSvg from '../assets/DBJ.svg'
 /** Brand splash: shown for 3 seconds, tap anywhere to skip. */
 export function Splash({ onDone }: { onDone?: () => void }) {
   const el = useRef<HTMLButtonElement>(null)
+  // the wordmark and court fade out first, so the court animation that follows (CourtIntro) starts on plain red
+  const [leaving, setLeaving] = useState(false)
+  const leave = useCallback(() => setLeaving(true), [])
   useEffect(() => {
     if (!onDone) return
-    const t = setTimeout(onDone, 3000)
+    const t = setTimeout(leave, 3000)
     return () => clearTimeout(t)
-  }, [onDone])
+  }, [onDone, leave])
+  useEffect(() => {
+    if (!leaving || !onDone) return
+    const t = setTimeout(onDone, 280)
+    return () => clearTimeout(t)
+  }, [leaving, onDone])
   // in the app, swap the launch screen (the same picture) for this once its pictures are drawn
   useEffect(() => {
     const imgs = [...(el.current?.querySelectorAll('img') ?? [])]
     Promise.all(imgs.map((i) => i.decode().catch(() => {}))).then(() => requestAnimationFrame(hideLaunchScreen))
   }, [])
   return (
-    <button ref={el} className="splash" onClick={onDone} aria-label="進入 HOOPERALLY">
+    <button ref={el} className={'splash' + (leaving ? ' leaving' : '')} onClick={onDone ? leave : undefined} aria-label="進入 HOOPERALLY">
       <div className="splash-hero">
         <img className="splash-wordmark" src={wordmarkSvg} alt="HOOPERALLY." />
         <img className="splash-court" src={courtImg} alt="" />
