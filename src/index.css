@@ -4558,20 +4558,21 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 }
 .court-svg { display: block; width: min(340px, 84vw); height: auto; overflow: visible; }
 .court-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: court-draw .7s cubic-bezier(.4, 0, .2, 1) forwards; }
-.court-svg.instant .court-line { animation: none; stroke-dashoffset: 0; }
 .court-ball { opacity: 0; }
 .court-shadow { opacity: 0; transform-box: fill-box; transform-origin: center; }
 .court-ripple { opacity: 0; transform-box: fill-box; transform-origin: center; }
 /* while saving: the ball comes in once the lines are down, and dribbles */
 .rally-working .court-ball { animation: rally-appear .3s ease-out .8s both, court-dribble .62s .8s infinite; }
 .rally-working .court-shadow { animation: rally-appear .3s ease-out .8s both, court-shadow .62s .8s infinite; }
-.rally-working .court-svg.instant .court-ball, .rally-working .court-svg.instant .court-shadow { animation-delay: 0s; }
 /* saved: it settles on the spot, one ring goes out across the floor */
 .rally-done .court-ball, .rally-leaving .court-ball { opacity: 1; animation: court-land .32s cubic-bezier(.3, 0, .2, 1) both; }
 .rally-done .court-shadow, .rally-leaving .court-shadow { opacity: .35; }
 .rally-done .court-ripple { animation: court-ripple .9s cubic-bezier(.2, .6, .3, 1) .2s both; }
 .rally-leaving { animation: rally-out .32s ease-in both; }
-.rally-failed { animation: rally-out .26s ease-in both; }
+/* not saved: the ball stops where it is and fades, the words say so, then it all goes */
+.rally-failed { animation: rally-out .3s ease-in .8s both; }
+.rally-failed .court-ball, .rally-failed .court-shadow { animation: rally-gone .3s ease-out both; }
+@keyframes rally-gone { from { opacity: 1; } to { opacity: 0; } }
 .rally-text { margin: 0; min-height: 1.6em; font-size: 13px; font-weight: 500; letter-spacing: .4em; text-indent: .4em; }
 .rally-text span { display: inline-block; animation: rally-text .4s ease-out both; }
 .rally-working .rally-text span { opacity: .7; }

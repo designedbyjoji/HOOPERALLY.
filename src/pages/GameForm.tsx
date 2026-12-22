@@ -217,13 +217,13 @@ export function GameForm() {
     setSaving(true)
     setError('')
     // RallyOverlay (components/Loader): the court draws itself while the game is saved, at least as
-    // long as the drawing takes; a slow server keeps the ball dribbling until it answers.
+    // long as RALLY_MS.min; a slow server keeps the ball dribbling until it answers.
     const still = lessMotion()
     const ms = (n: number) => (still ? Math.min(n, 150) : n)
     setPrint('working')
     const [r] = await Promise.all([
       editing ? updateGame(editing.id, input) : createGame(input),
-      wait(ms(editing ? RALLY_MS.quick : RALLY_MS.draw)),
+      wait(ms(RALLY_MS.min)),
     ])
     if (!r.ok) {
       setPrint('failed')
@@ -527,7 +527,14 @@ export function GameForm() {
         )}
       </form>
 
-      {print && <RallyOverlay phase={print} quick={!!editing} working={editing ? '儲存中' : '建立球局中'} done={editing ? '球局已更新' : '球局已建立'} />}
+      {print && (
+        <RallyOverlay
+          phase={print}
+          working={editing ? '儲存中' : '建立球局中'}
+          done={editing ? '球局已更新' : '球局已建立'}
+          failed={editing ? '沒有儲存成功' : '沒有建立成功'}
+        />
+      )}
 
       {historyOpen && (
         <HistorySheet games={history} courts={db.courts} onPick={(g) => void importGame(g)} onClose={() => setHistoryOpen(false)} />

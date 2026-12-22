@@ -10,7 +10,7 @@ import type { RallyPhase } from '../components/Loader'
  * VITE_MOTION_DEMO=1 (App.tsx adds the route, main.tsx opens it); normal builds leave this file out.
  */
 export function MotionDemo() {
-  const [rally, setRally] = useState<{ phase: RallyPhase; quick: boolean } | null>(null)
+  const [rally, setRally] = useState<{ phase: RallyPhase; edit: boolean } | null>(null)
   const [joined, setJoined] = useState(5)
   const [joining, setJoining] = useState(false)
   const [justJoined, setJustJoined] = useState(false)
@@ -23,17 +23,17 @@ export function MotionDemo() {
   }, [justJoined])
 
   /** The same sequence GameForm runs, with a server that answers after `server` ms. */
-  const runRally = async (server: number, ok: boolean, quick = false) => {
-    setRally({ phase: 'working', quick })
-    await Promise.all([wait(server), wait(quick ? RALLY_MS.quick : RALLY_MS.draw)])
+  const runRally = async (server: number, ok: boolean, edit = false) => {
+    setRally({ phase: 'working', edit })
+    await Promise.all([wait(server), wait(RALLY_MS.min)])
     if (!ok) {
-      setRally({ phase: 'failed', quick })
+      setRally({ phase: 'failed', edit })
       await wait(RALLY_MS.fail)
       return setRally(null)
     }
-    setRally({ phase: 'done', quick })
+    setRally({ phase: 'done', edit })
     await wait(RALLY_MS.done)
-    setRally({ phase: 'leaving', quick })
+    setRally({ phase: 'leaving', edit })
     await wait(RALLY_MS.leave)
     setRally(null)
   }
@@ -68,10 +68,10 @@ export function MotionDemo() {
       <section className="md-sec">
         <h2>建立球局</h2>
         <div className="md-btns">
-          <button className="btn btn-primary" onClick={() => runRally(300, true)}>建立（伺服器快）</button>
-          <button className="btn btn-ghost" onClick={() => runRally(3500, true)}>建立（伺服器慢 3 秒）</button>
+          <button className="btn btn-primary" onClick={() => runRally(300, true)}>建立</button>
           <button className="btn btn-ghost" onClick={() => runRally(800, false)}>建立失敗</button>
-          <button className="btn btn-ghost" onClick={() => runRally(300, true, true)}>儲存變更（編輯）</button>
+          <button className="btn btn-ghost" onClick={() => runRally(300, true, true)}>儲存變更</button>
+          <button className="btn btn-ghost" onClick={() => runRally(6000, true)}>伺服器很慢（6 秒）</button>
         </div>
       </section>
 
@@ -107,7 +107,14 @@ export function MotionDemo() {
 
       <button className="btn btn-ghost btn-block" onClick={() => { location.hash = '#/'; location.reload() }}>回到 App</button>
 
-      {rally && <RallyOverlay phase={rally.phase} quick={rally.quick} working={rally.quick ? '儲存中' : '建立球局中'} done={rally.quick ? '球局已更新' : '球局已建立'} />}
+      {rally && (
+        <RallyOverlay
+          phase={rally.phase}
+          working={rally.edit ? '儲存中' : '建立球局中'}
+          done={rally.edit ? '球局已更新' : '球局已建立'}
+          failed={rally.edit ? '沒有儲存成功' : '沒有建立成功'}
+        />
+      )}
     </div>
   )
 }

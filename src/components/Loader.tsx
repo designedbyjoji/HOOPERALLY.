@@ -7,8 +7,8 @@ import { WORDMARK_LETTERS } from '../lib/wordmarkPath'
  *
  *  - <WordmarkLoader>: HOOPERALLY. with its period dribbling, for real waits (a card, a video).
  *  - <Bounce>: that period alone, small, before a button's "…中" text.
- *  - <RallyOverlay>: 建立球局 — the court draws itself line by line, the ball dribbles on the centre
- *    circle while the game is saved, then lands and a ring spreads: a new game on the court.
+ *  - <RallyOverlay>: 建立球局 / 儲存變更 — the court draws itself line by line, the ball dribbles on the
+ *    centre circle for at least RALLY_MS.min, then lands and a ring spreads: a new game on the court.
  *  - <HoopDrop>: 加入球局 — a small hoop, the ball drops through.
  *  - <Skeleton*>: grey blocks shaped like the page that is still loading.
  */
@@ -35,7 +35,8 @@ function arc(cx: number, cy: number, r: number, a0 = 0, a1 = 360, up = 0): strin
 }
 function end(flip: boolean): string[] {
   const m = (x: number) => (flip ? L - x : x)
-  const k = (a: number) => a + (flip ? 180 : 0) // arcs open toward the centre line
+  // arcs open toward the centre line, and always run from the y = 0 side to the y = W side
+  const k = (a: number) => (flip ? 180 - a : a)
   return [
     // three-point line
     `M${p(m(0), 0.9)} L${p(m(1.6), 0.9)} ` + arc(m(1.6), 7.5, 6.6, k(-90), k(90)).replace('M', 'L') + ` L${p(m(0), 14.1)}`,
@@ -58,9 +59,9 @@ const COURT_LINES = [
 ]
 const [CX, CY] = p(14, 7.5).split(' ').map(Number) // centre spot, where the ball dribbles
 
-function Court({ instant }: { instant?: boolean }) {
+function Court() {
   return (
-    <svg className={'court-svg' + (instant ? ' instant' : '')} viewBox="-14 -114 290 176" aria-hidden>
+    <svg className="court-svg" viewBox="-14 -114 290 176" aria-hidden>
       <g fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round">
         {COURT_LINES.map((d, i) => (
           <path key={i} d={d} pathLength={1} className="court-line" style={{ animationDelay: `${i * 45}ms` }} />
@@ -79,17 +80,21 @@ function Court({ instant }: { instant?: boolean }) {
 }
 
 export type RallyPhase = 'working' | 'done' | 'leaving' | 'failed'
-/** How long each phase plays, in ms (GameForm waits these out; the CSS uses the same numbers). */
-export const RALLY_MS = { draw: 1100, quick: 450, done: 900, leave: 320, fail: 260 }
+/**
+ * How long each phase plays, in ms (GameForm waits these out; the CSS uses the same numbers).
+ * min: the court is always drawn in full and the ball always dribbles a while, however quick the
+ * server is (the same for creating, editing and failing: it reads as one calm moment).
+ */
+export const RALLY_MS = { min: 3200, done: 900, leave: 320, fail: 1100 }
 
 /** 建立球局 / 儲存變更: full-screen, the app's red, the court in the middle. */
-export function RallyOverlay({ phase, quick, working, done }: { phase: RallyPhase; quick?: boolean; working: string; done: string }) {
-  const settled = phase === 'done' || phase === 'leaving'
+export function RallyOverlay({ phase, working, done, failed }: { phase: RallyPhase; working: string; done: string; failed: string }) {
+  const text = phase === 'working' ? working : phase === 'failed' ? failed : done
   return (
     <div className={`rally rally-${phase}`} role="status" aria-live="polite">
-      <Court instant={quick} />
+      <Court />
       <p className="rally-text">
-        <span key={settled ? 'd' : 'w'}>{settled ? done : working}</span>
+        <span key={phase === 'leaving' ? 'done' : phase}>{text}</span>
       </p>
     </div>
   )
