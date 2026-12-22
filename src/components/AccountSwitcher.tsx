@@ -14,7 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import type { DeviceAccount } from '../lib/accounts'
 import { unreadOf } from '../lib/unread'
@@ -32,10 +32,27 @@ const MOTION_MS = 340
 const SCRIM = 0.45
 const BLUR = 8
 
+/**
+ * Where to be after switching accounts: the same page (個人檔案 shows the new account's), except
+ * pages that belong to the previous account: its chat with someone, or editing its game.
+ */
+function pageAfterSwitch(pathname: string): string | null {
+  if (pathname.startsWith('/chat/')) return '/chats'
+  const edit = /^\/game\/([^/]+)\/edit$/.exec(pathname)
+  if (edit) return `/game/${edit[1]}`
+  return null
+}
+
 export function AccountSwitcher({ accounts: initial, onClose }: { accounts: DeviceAccount[]; onClose: () => void }) {
   const { me, switchAccount, addAccount, logout } = useStore()
   const { toast } = useUI()
   const nav = useNavigate()
+  const { pathname } = useLocation()
+  /** After switching: stay on this page when it makes sense for the new account too. */
+  const settle = () => {
+    const to = pageAfterSwitch(pathname)
+    if (to) nav(to, { replace: true })
+  }
   const [accounts, setAccounts] = useState(initial)
   const [view, setView] = useState<'list' | 'logout'>('list')
   const [busy, setBusy] = useState<string | null>(null)
@@ -91,7 +108,7 @@ export function AccountSwitcher({ accounts: initial, onClose }: { accounts: Devi
       return
     }
     close(() => {
-      nav('/', { replace: true })
+      settle()
       toast(`已切換到 @${a.handle}`)
     })
   }
@@ -113,7 +130,7 @@ export function AccountSwitcher({ accounts: initial, onClose }: { accounts: Devi
     const u = await logout()
     close(() => {
       if (u) {
-        nav('/', { replace: true })
+        settle()
         toast(`已切換到 @${u.handle}`)
       } else {
         nav('/login', { replace: true })

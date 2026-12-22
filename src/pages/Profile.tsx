@@ -95,8 +95,9 @@ export function MyProfile() {
     if (await confirm({ title: '確定要登出？', confirmText: '登出', danger: true })) {
       // other accounts signed in on this device (多帳號): the next one takes over
       const next = await logout()
-      nav(next ? '/' : '/login', { replace: true })
+      // another account took over: stay on 個人檔案, now showing that account
       if (next) toast(`已切換到 @${next.handle}`)
+      else nav('/login', { replace: true })
     }
   }
 
