@@ -647,20 +647,6 @@ const actions: Record<string, Handler> = {
       on conflict (card_id, reporter_id) do update set reason = excluded.reason, created_at = now()`
   },
 
-  /**
-   * 測試通知 (admins): push to every device of mine right away (the app shows it on screen too).
-   * Resolves to what happened, shown as a toast.
-   */
-  async testPush(me) {
-    if (!admins().includes(me)) throw new Fail('只有管理員可以使用', 403)
-    const r = await pushTo(me, { title: 'HOOPERALLY.', body: '這是一則測試通知 🏀', url: '/#/me', tag: 'test' })
-    const [{ n }] = (await db()`select count(*)::int as n from push_subscriptions where user_id = ${me}`) as { n: number }[]
-    if (r.skipped) return `沒有送出：${r.skipped}`
-    if (!n) return '沒有送出：這個帳號沒有任何裝置開啟通知'
-    const apns = r.apns.map((x) => (x === 'sent' ? 'Apple 已收下' : x === 'gone' ? '代碼已失效（已刪除）' : x))
-    return [r.web ? `網頁 ${r.web} 個` : '', apns.length ? `iPhone：${apns.join('、')}` : ''].filter(Boolean).join('，') || '沒有送出'
-  },
-
   /** 聯繫開發者: a suggestion or bug report, kept for 管理後台; the admins get a push. */
   async sendFeedback(me, a) {
     const kind = oneOf(a, 'kind', FEEDBACK_KINDS)

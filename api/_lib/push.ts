@@ -88,7 +88,7 @@ export async function pushIfAway(userId: string, payload: PushPayload): Promise<
 }
 
 /** Send to every device of a user. Never throws: a failed push must not fail the action that caused it. */
-/** What a push did, for the admins' 測試通知. */
+/** What a push did (also logged, for checking in Vercel's logs). */
 export interface PushReport {
   web: number
   apns: string[]
