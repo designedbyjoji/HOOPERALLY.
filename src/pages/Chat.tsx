@@ -9,6 +9,7 @@ import type { DB, Game, Message, User } from '../types'
 import { Avatar, PageHead, useUI } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
 import { IconBack, IconSearch, IconSend } from '../components/Icons'
+import { ChatSkeleton } from '../components/Loader'
 
 /**
  * 聊天室 (CHAT. ROOM.): the list of conversations, and one conversation.
@@ -212,9 +213,10 @@ function Conversation({ userId }: { userId: string }) {
   }, [me.id, key, lastAt])
 
   if (!other) {
+    if (loadingOther) return <section className="chat-main"><ChatSkeleton /></section>
     return (
       <section className="chat-main chat-main-empty">
-        <p>{loadingOther ? '載入中…' : '找不到這位球友。'}</p>
+        <p>找不到這位球友。</p>
       </section>
     )
   }

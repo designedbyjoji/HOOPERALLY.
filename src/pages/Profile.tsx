@@ -20,6 +20,7 @@ import { PlayerCards } from '../components/KeptCards'
 import { AppleLogo, FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconFeedback, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 import { apiUrl, isNative } from '../lib/native'
 import { currentPosition } from '../lib/geo'
+import { ProfileSkeleton } from '../components/Loader'
 
 /* ---------- shared pieces ---------- */
 
@@ -625,7 +626,7 @@ export function UserProfile() {
   // someone the app has not loaded yet (e.g. a profile opened from a link) is fetched
   const { user, loading } = useUser(id)
 
-  if (!user) return <div className="screen"><TopBar /><Empty>{loading ? '載入中…' : '找不到這位球友。'}</Empty></div>
+  if (!user) return <div className="screen"><TopBar />{loading ? <ProfileSkeleton /> : <Empty>找不到這位球友。</Empty>}</div>
   if (user.id === me.id) return <Navigate to="/me" replace />
 
   const status = friendStatus(db, me.id, user.id)

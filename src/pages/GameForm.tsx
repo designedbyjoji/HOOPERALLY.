@@ -7,6 +7,9 @@ import { dayOffset, distanceKm, formatDotDate, formatKm, gameStart, INTENSITY_EN
 import type { Court, Game, Intensity } from '../types'
 import { Empty, Money, PageHead, Toggle, useUI } from '../components/ui'
 import { CourtPickerMap } from '../components/CourtPickerMap'
+import { PRINT_MS, TicketPrint } from '../components/TicketPrint'
+import type { PrintPhase } from '../components/TicketPrint'
+import { lessMotion, wait } from '../components/Loader'
 import { FigmaPerson, IconEdit, IconMapsPin, IconPinSolid, IconStepArrow } from '../components/Icons'
 import { placesConfigured, usePlaceSearch } from '../lib/places'
 import type { PlaceSuggestion } from '../lib/places'
@@ -128,6 +131,7 @@ export function GameForm() {
   const [f, setF] = useState<Draft>(saved?.f ?? initial)
   // Editing starts on the card (確認資料): tap what to change, fix it, and come straight back.
   const [step, setStep] = useState(saved?.step ?? (editing ? 3 : 0))
+  const [print, setPrint] = useState<PrintPhase | null>(null)
   const [fromSummary, setFromSummary] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -212,11 +216,29 @@ export function GameForm() {
       notes: editing?.notes ?? '',
     }
     setSaving(true)
-    const r = editing ? await updateGame(editing.id, input) : await createGame(input)
-    setSaving(false)
-    if (!r.ok) return setError(r.error)
+    setError('')
+    // 出票 (components/TicketPrint): the ticket prints while the game is saved, at least as long as
+    // the printing takes; a quick server doesn't cut it short, a slow one keeps it waiting at the slot.
+    const still = lessMotion()
+    const ms = (n: number) => (still ? Math.min(n, 150) : n)
+    setPrint('printing')
+    const [r] = await Promise.all([
+      editing ? updateGame(editing.id, input) : createGame(input),
+      wait(ms(editing ? PRINT_MS.quick : PRINT_MS.feed)),
+    ])
+    if (!r.ok) {
+      setPrint('failed')
+      await wait(ms(PRINT_MS.fail))
+      setPrint(null)
+      setSaving(false)
+      return setError(r.error)
+    }
     if (!editing) sessionStorage.removeItem(DRAFT_KEY)
-    toast(editing ? '球局已更新' : '球局已建立！')
+    setPrint('stamped')
+    await wait(ms(PRINT_MS.stamp))
+    setPrint('leaving')
+    await wait(ms(PRINT_MS.leave))
+    setSaving(false)
     nav(`/game/${editing ? editing.id : r.value}`, { replace: true })
   }
 
@@ -505,6 +527,16 @@ export function GameForm() {
           </Card>
         )}
       </form>
+
+      {print && court && (
+        <TicketPrint
+          phase={print}
+          quick={!!editing}
+          title={f.title.trim()}
+          when={`${formatDotDate(f.date)}  ${f.startTime} - ${f.endTime}`}
+          place={court.name}
+        />
+      )}
 
       {historyOpen && (
         <HistorySheet games={history} courts={db.courts} onPick={(g) => void importGame(g)} onClose={() => setHistoryOpen(false)} />

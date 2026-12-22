@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { rememberReturn, peekReturn, clearReturn } from './lib/returnTo'
 import { HashRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
@@ -31,6 +31,9 @@ import { Admin } from './pages/Admin'
 import { Feedback } from './pages/Feedback'
 import { useTransitionLocation } from './lib/pageTransition'
 import { showsTabBar } from './lib/tabBar'
+
+/** 動畫預覽 (pages/MotionDemo): only in a build made with VITE_MOTION_DEMO=1, for trying the animations in the Simulator. */
+const MotionDemo = import.meta.env.VITE_MOTION_DEMO ? lazy(() => import('./pages/MotionDemo').then((m) => ({ default: m.MotionDemo }))) : null
 
 /** 場邊工具 that work without an account (they keep everything on the device). */
 const OPEN_TOOLS = ['/scoreboard', '/clipboard', '/teams']
@@ -133,6 +136,7 @@ function AppRoutes() {
   return (
     <Routes location={location}>
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
+      {MotionDemo && <Route path="/motion" element={<Suspense fallback={null}><MotionDemo /></Suspense>} />}
       <Route element={<RequireAuth />}>
         <Route path="/welcome" element={<Welcome />} />
         {/* full screen camera: no nav */}

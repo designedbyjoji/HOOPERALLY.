@@ -6,6 +6,7 @@ import { gameUrl } from '../lib/returnTo'
 import type { Game, User } from '../types'
 import { Avatar, useUI } from './ui'
 import { FigmaCheck, IconSearch, IconSend } from './Icons'
+import { BallSpin } from './Loader'
 
 export const IconShareOut = () => (
   <svg width={22} height={24} viewBox="0 0 22 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -262,7 +263,7 @@ export function ShareOutMenu({ heading, title, text, url = '', linkName = '連�
         ) : (
           <>
             <h3 id="out-title">分享到 Instagram</h3>
-            <button type="button" onClick={toStory} disabled={!story}>{story ? '限時動態' : '準備限動圖片中…'}</button>
+            <button type="button" onClick={toStory} disabled={!story}>{story ? '限時動態' : <><BallSpin /> 準備限動圖片中…</>}</button>
             <button type="button" onClick={toIgMessage} disabled={withImage && !image}>訊息</button>
             <button type="button" onClick={() => setStep('apps')}>返回</button>
           </>

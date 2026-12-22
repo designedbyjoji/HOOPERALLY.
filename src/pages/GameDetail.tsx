@@ -8,6 +8,7 @@ import { Avatar, Empty, useUI } from '../components/ui'
 import { IconBack } from '../components/Icons'
 import { ShareButton } from '../components/ShareGame'
 import { GameInfoCard } from '../components/GameInfoCard'
+import { BallSpin, Swish, SWISH_MS } from '../components/Loader'
 
 /** 球局資訊: one simple card (like the 確認資料 step of 建立球局). Tap the people to see who joined. */
 export function GameDetail() {
@@ -17,6 +18,14 @@ export function GameDetail() {
   const nav = useNavigate()
   const { confirm, toast } = useUI()
   const [roster, setRoster] = useState(false)
+  const [joining, setJoining] = useState(false)
+  /** true for a moment after joining: the swish plays, your seat pops in, the count bumps */
+  const [justJoined, setJustJoined] = useState(false)
+  useEffect(() => {
+    if (!justJoined) return
+    const t = setTimeout(() => setJustJoined(false), SWISH_MS)
+    return () => clearTimeout(t)
+  }, [justJoined])
   const game = db.games.find((g) => g.id === id)
 
   const header = (
@@ -59,8 +68,11 @@ export function GameDetail() {
       confirmText: '加入球局',
     })
     if (!ok) return
+    setJoining(true)
     const r = await joinGame(game.id)
-    toast(r.ok ? '已加入球局！' : r.error)
+    setJoining(false)
+    if (r.ok) setJustJoined(true)
+    else toast(r.error)
   }
 
   const onLeave = async () => {
@@ -101,7 +113,9 @@ export function GameDetail() {
   ) : (
     <div className="btn-pair">
       <Link className="btn btn-ghost" to={chatUrl}>詢問細節</Link>
-      <button className="btn btn-primary" onClick={onJoin} disabled={full}>{full ? '已額滿' : '加入球局'}</button>
+      <button className="btn btn-primary" onClick={onJoin} disabled={full || joining}>
+        {joining ? <><BallSpin /> 加入中</> : full ? '已額滿' : '加入球局'}
+      </button>
     </div>
   )
 
@@ -109,7 +123,7 @@ export function GameDetail() {
     <div className="set-page">
       {header}
 
-      <div className="page gd-body">
+      <div className={'page gd-body' + (justJoined ? ' just-joined' : '')}>
         <GameInfoCard
           game={game}
           court={court}
@@ -121,6 +135,8 @@ export function GameDetail() {
 
         <div className="gd-actions">{actions}</div>
       </div>
+
+      {justJoined && <Swish />}
 
       {roster && <RosterSheet players={players} hostId={game.hostId} meId={me.id} capacity={limited ? game.capacity : null} onClose={() => setRoster(false)} />}
     </div>
