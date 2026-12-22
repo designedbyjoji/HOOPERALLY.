@@ -88,11 +88,19 @@ export async function pushIfAway(userId: string, payload: PushPayload): Promise<
 }
 
 /** Send to every device of a user. Never throws: a failed push must not fail the action that caused it. */
-export async function pushTo(userId: string, payload: PushPayload): Promise<void> {
+/** What a push did, for the admins' 測試通知. */
+export interface PushReport {
+  web: number
+  apns: string[]
+  skipped?: string
+}
+
+export async function pushTo(userId: string, payload: PushPayload): Promise<PushReport> {
+  const report: PushReport = { web: 0, apns: [] }
   const web = ready()
   if (!web && !apnsReady()) {
     console.log('push skipped: neither VAPID nor APNs is configured')
-    return
+    return { ...report, skipped: 'VAPID 與 APNs 都沒有設定' }
   }
   // 多帳號: a phone can get notifications for several accounts. Say which one this is for (tapping it
   // switches there, src/lib/store.tsx), and keep each account's notifications from replacing the other's.
@@ -107,10 +115,15 @@ export async function pushTo(userId: string, payload: PushPayload): Promise<void
     // The iOS app's device tokens (saved as "apns:<token>", see api/_lib/apns.ts).
     const apnsTokens = subs.filter((s) => s.endpoint.startsWith('apns:')).map((s) => s.endpoint.slice(5))
     const sendNative = async () => {
-      if (apnsTokens.length && !apnsReady()) console.log('push skipped: APNS_KEY / APNS_KEY_ID not set or not a valid .p8 key')
+      if (apnsTokens.length && !apnsReady()) {
+        console.log('push skipped: APNS_KEY / APNS_KEY_ID not set or not a valid .p8 key')
+        report.skipped = 'APNS_KEY / APNS_KEY_ID 沒設定，或不是有效的 .p8 金鑰'
+      }
       const results = await sendApns(apnsTokens, payload)
       // One line per push, for checking in Vercel's logs that it went out.
-      console.log('push', userId, `web ${subs.length - apnsTokens.length}`, `apns ${[...results.values()].join(',') || apnsTokens.length}`)
+      report.web = subs.length - apnsTokens.length
+      report.apns = [...results.values()]
+      console.log('push', userId, `web ${report.web}`, `apns ${report.apns.join(',') || apnsTokens.length}`)
       for (const [token, r] of results) if (r === 'gone') await sql`delete from push_subscriptions where endpoint = ${'apns:' + token}`
     }
     const body = JSON.stringify(payload)
@@ -136,4 +149,5 @@ export async function pushTo(userId: string, payload: PushPayload): Promise<void
   } catch (e) {
     console.error('push failed', e)
   }
+  return report
 }

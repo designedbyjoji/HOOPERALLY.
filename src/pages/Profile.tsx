@@ -168,6 +168,7 @@ export function MyProfile() {
             <span className="me-item-icon"><IconFeedback /></span>
             聯繫開發者
           </Link>
+          {isAdmin(me.id) && <TestPushItem />}
           {isAdmin(me.id) && (
             <Link to="/admin" className="me-item">
               <span className="me-item-icon"><FigmaGear width={36} height={36} /></span>
@@ -228,6 +229,28 @@ function NotificationsItem() {
       <span className="me-item-icon"><IconBell /></span>
       訊息通知
       <span className={'toggle' + (pushOn ? ' on' : '')} aria-hidden><i /></span>
+    </button>
+  )
+}
+
+/** 測試通知 (admins only): the server pushes to this account's devices 5 s later, and says how it went. */
+function TestPushItem() {
+  const { testPush } = useStore()
+  const { toast } = useUI()
+  const [busy, setBusy] = useState(false)
+
+  const onTap = async () => {
+    setBusy(true)
+    toast('5 秒後送出測試通知，可以先把 App 切到背景')
+    const r = await testPush()
+    setBusy(false)
+    toast(r.ok ? r.value : r.error)
+  }
+
+  return (
+    <button type="button" className="me-item" onClick={onTap} disabled={busy}>
+      <span className="me-item-icon"><IconBell /></span>
+      {busy ? '測試通知傳送中…' : '傳送測試通知'}
     </button>
   )
 }

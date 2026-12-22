@@ -52,7 +52,8 @@ export interface ApnsMessage {
   account?: string
 }
 
-export type ApnsResult = 'sent' | 'gone' | 'failed'
+/** 'sent', 'gone' (token no longer valid) or 'failed <status> <reason>'. */
+export type ApnsResult = string
 
 function post(session: ClientHttp2Session, token: string, body: string, tag?: string): Promise<{ status: number; reason?: string }> {
   return new Promise((resolve, reject) => {
@@ -122,7 +123,7 @@ export async function sendApns(tokens: string[], m: ApnsMessage): Promise<Map<st
       else if (r.status === 410 || r.reason === 'BadDeviceToken' || r.reason === 'Unregistered') out.set(t, 'gone')
       else {
         console.error('apns push failed', r.status, r.reason, `key ${process.env.APNS_KEY_ID?.length ?? 0} chars, team ${process.env.APNS_TEAM_ID || '357M7R5652'}`)
-        out.set(t, 'failed')
+        out.set(t, `failed ${r.status} ${r.reason ?? ''}`.trim())
       }
     }
   } catch (e) {
