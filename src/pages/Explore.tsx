@@ -11,7 +11,7 @@ import { distanceKm, formatDotDate, gameStart, INTENSITY_EN, INTENSITY_LABEL, is
 import type { Game } from '../types'
 import { Avatar, Seats, useUI } from '../components/ui'
 import { GamesMap } from '../components/GamesMap'
-import { FigmaBill100, IconBack, IconPinSolid } from '../components/Icons'
+import { FigmaBill100, IconBack, IconPinSolid, IconPlus } from '../components/Icons'
 import { Countdown } from '../components/GameTicket'
 
 /**
@@ -85,6 +85,9 @@ export function Explore() {
           <span className="wordmark">GAME MAP</span>
           <span className="gmap-sub">球局地圖</span>
         </h1>
+        <Link to="/create" className="gmap-plus" aria-label="建立球局">
+          <IconPlus width={28} height={28} strokeWidth={2.4} />
+        </Link>
       </header>
 
       <div className="gmap-body">

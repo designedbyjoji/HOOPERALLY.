@@ -1328,6 +1328,7 @@ img.svg-file { height: auto; }
 .gmap-title { grid-column: 2; display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; }
 .gmap-title .wordmark { font-size: 17px; line-height: 1.4; }
 .gmap-sub { font-size: 13px; font-weight: 700; letter-spacing: .24em; }
+.gmap-plus { grid-column: 3; justify-self: end; display: grid; place-items: center; width: 44px; height: 44px; color: #fff; }
 
 .gmap-body { position: relative; flex: 1; min-height: 0; }
 .gmap-map { position: absolute; inset: 0; background: #1b1b1b; }
