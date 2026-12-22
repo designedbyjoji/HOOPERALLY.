@@ -7,7 +7,7 @@
  * app sends it along; it is used just to name a new account.
  */
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { createSession, json, sessionCookie } from '../session.js'
+import { json, signInCookie } from '../session.js'
 import type { VerifiedIdentity } from '../session.js'
 import { upsertUser } from '../users.js'
 
@@ -58,6 +58,5 @@ export async function POST(request: Request): Promise<Response> {
     console.error(e)
     return json({ error: '登入時資料庫發生錯誤，請稍後再試' }, { status: 500 })
   }
-  const token = await createSession(userId)
-  return json({ ok: true }, { headers: { 'set-cookie': sessionCookie(request, token) } })
+  return json({ ok: true }, { headers: { 'set-cookie': await signInCookie(request, userId) } })
 }

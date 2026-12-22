@@ -241,8 +241,22 @@ export async function startLineLogin(): Promise<boolean> {
 
 /* ---------------- sign out ---------------- */
 
-export async function providerSignOut(provider: AuthProvider): Promise<void> {
-  await fetch(apiUrl('/api/auth/logout'), { method: 'POST', credentials: 'same-origin' }).catch(() => {})
+/**
+ * Sign the active account out of this device. Other accounts signed in here (多帳號) stay, and the
+ * server makes the next one active: resolves to its id, or null when none is left.
+ */
+export async function providerSignOut(provider: AuthProvider): Promise<string | null> {
+  const res = await fetch(apiUrl('/api/auth/logout'), { method: 'POST', credentials: 'same-origin' }).catch(() => null)
+  const { next } = ((await res?.json().catch(() => null)) ?? {}) as { next?: string | null }
+  await forgetProvider(provider)
+  return next ?? null
+}
+
+/**
+ * Drop Google's / LINE's own sign-in on this page, so the next login there can pick another account
+ * (signing out, or adding an account) instead of coming straight back as this one.
+ */
+export async function forgetProvider(provider: AuthProvider): Promise<void> {
   // The app never loads Google's or LINE's web SDKs; the server session was all there was.
   if (isNative) return
   if (provider === 'google' && googleReady) {

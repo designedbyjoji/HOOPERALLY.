@@ -93,8 +93,10 @@ export function MyProfile() {
 
   const onLogout = async () => {
     if (await confirm({ title: '確定要登出？', confirmText: '登出', danger: true })) {
-      await logout()
-      nav('/login', { replace: true })
+      // other accounts signed in on this device (多帳號): the next one takes over
+      const next = await logout()
+      nav(next ? '/' : '/login', { replace: true })
+      if (next) toast(`已切換到 @${next.handle}`)
     }
   }
 

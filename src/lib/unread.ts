@@ -110,3 +110,15 @@ export function seenAt(db: DB, meId: string, threadKey: string): number | null {
   const seen = read(meId)
   return seen ? (withReplies(db, meId, seen)[threadKey] ?? 0) : null
 }
+
+/**
+ * Unread chats of an account that is not the one on screen (the account switcher), from the newest
+ * message it received and sent per chat (api/_lib/auth/accounts.ts) and this device's read times.
+ */
+export function unreadOf(meId: string, incoming: Record<string, number>, sent: Record<string, number>): number {
+  const seen = read(meId)
+  if (!seen) return 0
+  let n = 0
+  for (const [key, at] of Object.entries(incoming)) if (at > Math.max(seen[key] ?? 0, sent[key] ?? 0)) n++
+  return n
+}

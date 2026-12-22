@@ -7,7 +7,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { CardReportReason, DB, Game, Gender, Intensity, Message, Position, Result, User } from '../types'
-import { providerSignOut } from './auth'
+import { forgetProvider, providerSignOut } from './auth'
+import { fetchAccounts, postSwitch } from './accounts'
 import { ALL_DISTRICTS } from './districts'
 import type { PlaceDetails } from './places'
 import { existingSubscription, isPushOn, subscribePush, unsubscribePush } from './push'
@@ -79,7 +80,15 @@ interface Store {
   refresh: () => Promise<User | null>
   /** Basketball profile filled in once, right after the first login. */
   completeProfile: (input: ProfileInput) => Promise<Ok>
-  logout: () => Promise<void>
+  /**
+   * Sign the active account out of this device. When other accounts are signed in here (多帳號), the
+   * next one takes over: resolves to it, or to null when none is left (then show the login page).
+   */
+  logout: () => Promise<User | null>
+  /** 切換帳號 to another account signed in on this device. */
+  switchAccount: (userId: string) => Promise<Ok>
+  /** 新增帳號: leave the active account signed in, but step out of it so the login page can add another. */
+  addAccount: () => Promise<Ok>
   /** 刪除帳號: deletes the account and everything in it on the server, then signs out here. */
   deleteAccount: () => Promise<Ok>
   isHandleTaken: (handle: string) => boolean
@@ -339,15 +348,52 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [db.users, meId],
   )
 
-  const logout = async () => {
+  const logout = async (): Promise<User | null> => {
     const provider = me?.provider
-    // Whoever signs in next on this device must not get this account's messages.
-    const endpoint = await unsubscribePush().catch(() => null)
-    if (endpoint) await act('removePushSubscription', { endpoint })
-    setPushOn(false)
+    const others = (await fetchAccounts().catch(() => null))?.accounts.filter((a) => a.id !== meId) ?? []
+    if (!others.length) {
+      // Whoever signs in next on this device must not get this account's messages.
+      const endpoint = await unsubscribePush().catch(() => null)
+      if (endpoint) await act('removePushSubscription', { endpoint })
+      setPushOn(false)
+      seq.current++
+      apply(seq.current, null)
+    }
+    // With other accounts here, this device's notifications move to the next one (the effect above, on meId).
+    const next = provider ? await providerSignOut(provider) : null
+    if (!next) {
+      seq.current++
+      apply(seq.current, null)
+      return null
+    }
+    setExtraUsers({})
+    return refresh().catch(() => null)
+  }
+
+  const switchAccount = async (userId: string): Promise<Ok> => {
+    if (userId === meId) return { ok: true, value: undefined }
+    try {
+      await postSwitch(userId)
+      setExtraUsers({})
+      const u = await refresh()
+      if (!u) return { ok: false, error: '這個帳號已登出，請重新登入' }
+      return { ok: true, value: undefined }
+    } catch (e) {
+      return { ok: false, error: (e as Error).message }
+    }
+  }
+
+  const addAccount = async (): Promise<Ok> => {
+    const provider = me?.provider
+    try {
+      await postSwitch(null)
+    } catch (e) {
+      return { ok: false, error: (e as Error).message }
+    }
+    if (provider) await forgetProvider(provider)
     seq.current++
     apply(seq.current, null)
-    if (provider) await providerSignOut(provider)
+    return { ok: true, value: undefined }
   }
 
   const deleteAccount = async (): Promise<Ok> => {
@@ -370,7 +416,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setPushOn(false)
     seq.current++
     apply(seq.current, null)
-    if (provider) await providerSignOut(provider)
+    if (provider) await forgetProvider(provider)
     return { ok: true, value: undefined }
   }
 
@@ -384,6 +430,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     refresh,
     completeProfile: (input) => act('completeProfile', { ...input }),
     logout,
+    switchAccount,
+    addAccount,
     deleteAccount,
     isHandleTaken,
     loadUser,

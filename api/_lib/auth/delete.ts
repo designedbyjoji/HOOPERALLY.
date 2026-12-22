@@ -6,14 +6,15 @@
  * (including finished ones, with every player's signup and result in them), chat messages both ways,
  * friendships, shoes, cards, playlists, favourite courts, push subscriptions, results and feedback.
  * Courts they added stay for everyone, without an owner. The photos they uploaded to Blob storage are
- * deleted too. Then the session cookie is cleared.
+ * deleted too. Then it is signed out here; other accounts on this device (多帳號) stay remembered.
  */
 import { db } from '../db.js'
 import { removePhoto } from '../photos.js'
-import { json, readSession, sessionCookie } from '../session.js'
+import { deviceCookie, json, readDevice } from '../session.js'
 
 export async function POST(request: Request): Promise<Response> {
-  const me = await readSession(request)
+  const device = await readDevice(request)
+  const me = device.active
   if (!me) return json({ ok: false, error: '尚未登入' }, { status: 401 })
 
   let body: { confirm?: unknown }
@@ -48,5 +49,6 @@ export async function POST(request: Request): Promise<Response> {
   // Awaited: a serverless function may be frozen as soon as it responds. removePhoto never throws.
   await Promise.all(photos.map(removePhoto))
 
-  return json({ ok: true }, { headers: { 'set-cookie': sessionCookie(request, '', 0) } })
+  const rest = device.accounts.filter((a) => a.userId !== me)
+  return json({ ok: true }, { headers: { 'set-cookie': deviceCookie(request, null, rest) } })
 }

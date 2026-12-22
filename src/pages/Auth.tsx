@@ -3,7 +3,9 @@ import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { externalBrowserUrl, googleConfigured, inAppBrowser, isIosHomeScreenApp, lineConfigured, prepareLine, renderGoogleButton, startLineLogin, takeAuthError } from '../lib/auth'
-import { useUI } from '../components/ui'
+import { Avatar, useUI } from '../components/ui'
+import { fetchAccounts } from '../lib/accounts'
+import type { DeviceAccount } from '../lib/accounts'
 import { peekReturn } from '../lib/returnTo'
 import { hideLaunchScreen, isNative, platform } from '../lib/native'
 import { LoginCancelled, nativeLogin } from '../lib/nativeAuth'
@@ -65,7 +67,7 @@ function GoogleIcon() {
 }
 
 export function Login() {
-  const { refresh } = useStore()
+  const { refresh, switchAccount } = useStore()
   const { toast } = useUI()
   const nav = useNavigate()
   const googleEl = useRef<HTMLDivElement>(null)
@@ -82,6 +84,24 @@ export function Login() {
     } catch (e) {
       toast((e as Error).message)
     }
+  }
+
+  // 多帳號: accounts still signed in on this device (e.g. after 新增帳號), one tap to go back to one
+  const [saved, setSaved] = useState<DeviceAccount[]>([])
+  const [switching, setSwitching] = useState<string | null>(null)
+  useEffect(() => {
+    fetchAccounts().then((r) => setSaved(r.accounts), () => {})
+  }, [])
+  const onSaved = async (a: DeviceAccount) => {
+    setSwitching(a.id)
+    const res = await switchAccount(a.id)
+    setSwitching(null)
+    if (!res.ok) {
+      toast(res.error)
+      setSaved((list) => list.filter((x) => x.id !== a.id))
+      return
+    }
+    await done()
   }
 
   useEffect(() => {
@@ -181,7 +201,22 @@ export function Login() {
 
       <main className="auth-panel">
         <div className="auth-panel-body">
-          <h1 className="auth-heading">登入開始打球</h1>
+          <h1 className="auth-heading">{saved.length ? '新增帳號' : '登入開始打球'}</h1>
+
+          {saved.length > 0 && (
+            <div className="login-saved">
+              <p className="login-saved-title">這台裝置已登入的帳號</p>
+              {saved.map((a) => (
+                <button key={a.id} className="login-saved-row" onClick={() => onSaved(a)} disabled={!!switching}>
+                  <Avatar user={a} size={44} />
+                  <span className="acct-text">
+                    <span className="acct-name">@{a.handle}</span>
+                    <span className="acct-sub">{switching === a.id ? '切換中…' : `回到 ${a.displayName}`}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="auth-buttons">
             {showLine && (

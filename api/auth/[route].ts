@@ -9,9 +9,12 @@
  *   POST /api/auth/apple       Sign in with Apple (iOS app)
  *   GET  /api/auth/app-return  OAuth redirect for the app, bounces to hooperally://auth
  *   GET  /api/auth/me          signed-in user id
- *   POST /api/auth/logout      clear the session
+ *   POST /api/auth/logout      sign the active account out (others on the device stay)
  *   POST /api/auth/delete      delete the account and everything in it
+ *   GET  /api/auth/accounts    accounts signed in on this device (多帳號)
+ *   POST /api/auth/switch      switch to one of them, or step out to add another
  */
+import * as accounts from '../_lib/auth/accounts.js'
 import * as appReturn from '../_lib/auth/app-return.js'
 import * as apple from '../_lib/auth/apple.js'
 import * as deleteAccount from '../_lib/auth/delete.js'
@@ -19,12 +22,14 @@ import * as google from '../_lib/auth/google.js'
 import * as line from '../_lib/auth/line.js'
 import * as logout from '../_lib/auth/logout.js'
 import * as me from '../_lib/auth/me.js'
+import * as switchAccount from '../_lib/auth/switch.js'
 import { json } from '../_lib/session.js'
 
 type Handler = (request: Request) => Response | Promise<Response>
 type Method = 'GET' | 'POST'
 
 const ROUTES: Record<string, Partial<Record<Method, Handler>>> = {
+  accounts,
   'app-return': appReturn,
   apple,
   delete: deleteAccount,
@@ -32,6 +37,7 @@ const ROUTES: Record<string, Partial<Record<Method, Handler>>> = {
   line,
   logout,
   me,
+  switch: switchAccount,
 }
 
 function dispatch(method: Method): Handler {

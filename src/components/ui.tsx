@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import type { Court, Game, Intensity, User } from '../types'
 import { useStore } from '../lib/store'
 import { courtOf, userOf } from '../lib/selectors'
 import { useUnreadCount } from '../lib/unread'
+import { AccountSwitcher } from './AccountSwitcher'
 import { distanceKm, formatDate, formatKm, INTENSITY_LABEL, MAX_PLAYERS } from '../lib/utils'
 import { FigmaBill100, FigmaPerson, IconBack, IconBallPlus, IconBill, IconCoin, IconCalendar, IconHomeSolid, IconMapSolid, IconPin, IconWalkie } from './Icons'
 
@@ -25,7 +26,7 @@ export function Logo({ size = 18 }: { size?: number }) {
 
 /* ---------- Avatar ---------- */
 
-export function Avatar({ user, size = 40, ring = false }: { user: User; size?: number; ring?: boolean }) {
+export function Avatar({ user, size = 40, ring = false }: { user: Pick<User, 'displayName' | 'avatarUrl' | 'avatarHue'>; size?: number; ring?: boolean }) {
   const initial = [...user.displayName][0] ?? '?'
   const [broken, setBroken] = useState(false)
   if (user.avatarUrl && !broken) {
@@ -170,6 +171,10 @@ export function TopBar({
 export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
   const { db, me } = useStore()
   const unread = useUnreadCount(db, me?.id ?? '')
+  // 切換帳號: long press (or right click) on the avatar
+  const [switcher, setSwitcher] = useState(false)
+  const closeSwitcher = useCallback(() => setSwitcher(false), [])
+  const longPress = useLongPress(() => setSwitcher(true))
   const items = [
     { to: '/', label: '主頁', icon: <IconHomeSolid width={30} height={30} />, end: true },
     { to: '/explore', label: '球局地圖', icon: <IconMapSolid width={32} height={32} /> },
@@ -236,14 +241,73 @@ export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
           </NavLink>
         ))}
         {me && (
-          <NavLink to="/me" end aria-label="個人檔案" className={({ isActive }) => 'nav-item nav-me' + (isActive ? ' active' : '')}>
+          <NavLink
+            to="/me"
+            end
+            aria-label="個人檔案（長按可切換帳號）"
+            aria-haspopup="dialog"
+            className={({ isActive }) => 'nav-item nav-me' + (isActive ? ' active' : '')}
+            {...longPress.handlers}
+            onClick={(e) => longPress.consumed() && e.preventDefault()}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              setSwitcher(true)
+            }}
+          >
             <Avatar user={me} size={36} />
             <span className="nav-label">{me.displayName}</span>
           </NavLink>
         )}
       </div>
+      {switcher && me && <AccountSwitcher onClose={closeSwitcher} />}
     </nav>
   )
+}
+
+/** How long a press must be held to count as a long press. */
+const LONG_PRESS_MS = 450
+
+/**
+ * Long press on something that also has a tap action (a link): call `onLong` once the finger has
+ * stayed down LONG_PRESS_MS without moving, and have the click that follows ignored (consumed()).
+ */
+function useLongPress(onLong: () => void) {
+  const timer = useRef<number | undefined>(undefined)
+  const start = useRef<{ x: number; y: number } | null>(null)
+  const fired = useRef(false)
+  const cancel = () => {
+    clearTimeout(timer.current)
+    start.current = null
+  }
+  return {
+    handlers: {
+      onPointerDown: (e: ReactPointerEvent) => {
+        if (e.button !== 0) return
+        fired.current = false
+        start.current = { x: e.clientX, y: e.clientY }
+        clearTimeout(timer.current)
+        timer.current = window.setTimeout(() => {
+          fired.current = true
+          start.current = null
+          navigator.vibrate?.(12)
+          onLong()
+        }, LONG_PRESS_MS)
+      },
+      onPointerMove: (e: ReactPointerEvent) => {
+        const s = start.current
+        if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10) cancel()
+      },
+      onPointerUp: cancel,
+      onPointerCancel: cancel,
+      onPointerLeave: cancel,
+    },
+    /** True (once) when the click now arriving ends a long press. */
+    consumed: () => {
+      const f = fired.current
+      fired.current = false
+      return f
+    },
+  }
 }
 
 /** Two-line Dela Gothic heading, e.g. HOOPER. / RALLY. or CREATE. / GAME. */
