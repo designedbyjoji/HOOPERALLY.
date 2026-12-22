@@ -6,6 +6,10 @@
  * It opens with its list already loaded (AppNav fetches while the finger is down), so it appears
  * whole in one move. Signing out asks inside the sheet itself: the list fades to the question.
  * Closing (backdrop, Esc, drag, or after an action) slides it down from wherever it is.
+ *
+ * The sheet's slide and the backdrop's scrim + blur are one motion: both are CSS transitions with the
+ * same duration and ease-out curve (--acct-dur / --acct-ease in index.css), driven by one `phase`.
+ * While the sheet is dragged, the scrim and blur thin out with it, so letting go never jumps.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -22,8 +26,11 @@ import dbjSvg from '../assets/DBJ.svg'
 /** Pulled down this far (px), or flicked down, the sheet closes. */
 const DISMISS_PX = 90
 const FLICK_PX_PER_MS = 0.5
-/** Length of the closing slide (.acct-sheet.closing in index.css). */
-const CLOSE_MS = 260
+/** Length of the open / close motion: keep equal to --acct-dur in index.css. */
+const MOTION_MS = 340
+/** The backdrop when fully open: scrim darkness and blur radius (px). */
+const SCRIM = 0.45
+const BLUR = 8
 
 export function AccountSwitcher({ accounts: initial, onClose }: { accounts: DeviceAccount[]; onClose: () => void }) {
   const { me, switchAccount, addAccount, logout } = useStore()
@@ -32,7 +39,11 @@ export function AccountSwitcher({ accounts: initial, onClose }: { accounts: Devi
   const [accounts, setAccounts] = useState(initial)
   const [view, setView] = useState<'list' | 'logout'>('list')
   const [busy, setBusy] = useState<string | null>(null)
-  const [closing, setClosing] = useState(false)
+  // enter: mounted below the screen, scrim clear → open → closing: back down, scrim clear again
+  const [phase, setPhase] = useState<'enter' | 'open' | 'closing'>('enter')
+  const closing = phase === 'closing'
+  // the sheet's height, measured when a drag starts, to turn the drag distance into how open it is
+  const [height, setHeight] = useState(1)
   const [drag, setDrag] = useState(0)
   const [dragging, setDragging] = useState(false)
   const dragFrom = useRef<{ y: number; t: number } | null>(null)
@@ -40,14 +51,22 @@ export function AccountSwitcher({ accounts: initial, onClose }: { accounts: Devi
   /** Slide down and away, then unmount; `then` runs once it is gone (a page change, a toast). */
   const close = useCallback(
     (then?: () => void) => {
-      setClosing(true)
+      setPhase('closing')
       window.setTimeout(() => {
         onClose()
         then?.()
-      }, CLOSE_MS)
+      }, MOTION_MS)
     },
     [onClose],
   )
+
+  // start from the 'enter' styles, then let both transitions run from the next frame
+  useEffect(() => {
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => setPhase((p) => (p === 'enter' ? 'open' : p)))
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
@@ -106,6 +125,7 @@ export function AccountSwitcher({ accounts: initial, onClose }: { accounts: Devi
   const onDown = (e: ReactPointerEvent) => {
     if (closing) return
     dragFrom.current = { y: e.clientY, t: e.timeStamp }
+    setHeight(e.currentTarget.parentElement?.offsetHeight || 1)
     setDragging(true)
     e.currentTarget.setPointerCapture(e.pointerId)
   }
@@ -122,18 +142,24 @@ export function AccountSwitcher({ accounts: initial, onClose }: { accounts: Devi
     else setDrag(0)
   }
 
-  // closing: slide the rest of the way down from where the finger left it
-  const sheetStyle: CSSProperties | undefined = closing
-    ? { transform: 'translateY(105%)' }
-    : drag
-      ? { transform: `translateY(${drag}px)` }
-      : undefined
+  // how open it is, 0…1: the backdrop follows the sheet, also while it is dragged
+  const progress = phase === 'open' ? 1 - Math.min(1, drag / height) : 0
+  const live = dragging && !closing
+  const backdropStyle: CSSProperties = {
+    backgroundColor: `rgb(0 0 0 / ${(SCRIM * progress).toFixed(3)})`,
+    backdropFilter: `blur(${(BLUR * progress).toFixed(2)}px)`,
+    WebkitBackdropFilter: `blur(${(BLUR * progress).toFixed(2)}px)`,
+  }
+  // below the screen before opening and while closing (from wherever the finger left it), else at the drag
+  const sheetStyle: CSSProperties = {
+    transform: phase === 'open' ? `translateY(${drag}px)` : 'translateY(calc(100% + 32px))',
+  }
 
   // on <body>: the menu it opens from has a backdrop filter, which would trap position: fixed inside it
   return createPortal(
-    <div className={'acct-backdrop' + (closing ? ' closing' : '')} onClick={() => close()}>
+    <div className={'acct-backdrop' + (live ? ' dragging' : '')} style={backdropStyle} onClick={() => close()}>
       <div
-        className={'acct-sheet' + (dragging && !closing ? ' dragging' : '') + (closing ? ' closing' : '')}
+        className={'acct-sheet' + (live ? ' dragging' : '')}
         role="dialog"
         aria-modal="true"
         aria-label={view === 'list' ? '切換帳號' : '登出'}

@@ -4669,11 +4669,16 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 /* ---------- 切換帳號 (long press on the avatar in the menu; AccountSwitcher) ---------- */
 /* no iOS link preview / text selection on the long press */
 .nav-me { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* one motion for the sheet and its backdrop: same duration, same ease-out (MOTION_MS in AccountSwitcher.tsx) */
+:root { --acct-dur: .34s; --acct-ease: cubic-bezier(.22, 1, .36, 1); }
 .acct-backdrop {
   position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center;
-  background: rgb(0 0 0 / .45); animation: fade-in .2s; transition: background .26s;
+  /* scrim colour and blur are set inline from how open the sheet is */
+  transition: background-color var(--acct-dur) var(--acct-ease), backdrop-filter var(--acct-dur) var(--acct-ease),
+    -webkit-backdrop-filter var(--acct-dur) var(--acct-ease);
+  will-change: backdrop-filter, background-color;
 }
-.acct-backdrop.closing { background: rgb(0 0 0 / 0); }
+.acct-backdrop.dragging { transition: none; }
 /* the sheet: glass (rim and gradient from the glass rules above) over a dark tint */
 .acct-sheet {
   width: 100%; max-width: 520px; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain;
@@ -4681,12 +4686,13 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   padding: 0 18px calc(18px + var(--safe-b));
   background-color: rgb(24 24 24 / .66); color: #fff; border-radius: 32px 32px 0 0;
   -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%);
-  animation: acct-in .34s cubic-bezier(.2, .9, .3, 1);
-  transition: transform .28s cubic-bezier(.2, .9, .3, 1);
+  transition: transform var(--acct-dur) var(--acct-ease);
+  will-change: transform;
 }
-@keyframes acct-in { from { transform: translateY(100%); } }
 .acct-sheet.dragging { transition: none; }
-.acct-sheet.closing { transition: transform .26s cubic-bezier(.4, 0, .9, .6); }
+@media (prefers-reduced-motion: reduce) {
+  :root { --acct-dur: .01s; }
+}
 .acct-grab { flex: none; display: grid; place-items: center; height: 30px; margin: 0 -18px -6px; cursor: grab; touch-action: none; }
 .acct-handle { width: 42px; height: 5px; border-radius: 99px; background: rgb(255 255 255 / .35); }
 
