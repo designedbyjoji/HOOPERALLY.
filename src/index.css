@@ -181,6 +181,7 @@ body { background: var(--bg); }
 .topbar {
   display: grid; grid-template-columns: 64px 1fr 64px; align-items: center;
   min-height: 48px; margin-bottom: 8px;
+  padding-top: var(--safe-t); /* clear the status bar / Dynamic Island in the app and home-screen web app */
 }
 .topbar-side { display: flex; }
 .topbar-right { justify-content: flex-end; }
