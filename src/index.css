@@ -3669,7 +3669,9 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-set-label { font-size: max(13px, calc(20 * var(--u))); font-weight: 700; letter-spacing: .04em; color: #8c8c8c; }
 .gc-set-unit { font-family: var(--font-num); font-size: calc(22 * var(--u)); font-weight: 700; }
 .gc-set .gc-set-num {
-  width: calc(56 * var(--u)); height: calc(64 * var(--u)); background: #fff; color: #161616;
+  /* as wide as two digits of its own font and a margin: never cut off (and no browser padding eating it) */
+  width: calc(1.5em + 16px); height: max(40px, calc(64 * var(--u))); padding: 0; border-radius: 0; -webkit-appearance: none; appearance: none;
+  background: #fff; color: #161616;
   font: 700 max(16px, calc(27 * var(--u))) var(--font-num);
 }
 .gc-set .gc-set-num:focus { box-shadow: 0 0 0 calc(3 * var(--u)) #3d82dc; }
@@ -3711,6 +3713,38 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-set-show button.on { background: #fff; border-color: #fff; color: #161616; }
 .gc-set-show button:disabled { opacity: .35; }
 .gc-page.tall .gc-zoom button.on { background: rgb(255 255 255 / .14); }
+
+/* SCOREBUG card, phone upright: as wide as the screen and sized to that width (there is height to
+   spare), the style switch on its own row under the title, the time settings label-over-box */
+@media (orientation: portrait) and (max-width: 640px) {
+  .gc-set-backdrop { --u: min(1px, (100vw - 24px) / 540); }
+  .gc-set { width: calc(100vw - 24px); padding: 20px 20px 24px; border-radius: 22px; }
+  .gc-set-head { display: grid; grid-template-columns: 1fr auto; row-gap: 16px; }
+  .gc-set-back span { font-size: 15px; }
+  .gc-set-back svg { width: 24px; height: 24px; }
+  .gc-set-reset { font-size: 13px; }
+  .gc-set-styles { grid-column: 1 / -1; order: 3; padding: 4px; gap: 4px; }
+  .gc-set-styles button { flex: 1; padding: 8px 0; font-size: 14px; }
+  .gc-set-game { width: 100%; margin-top: 22px; font-size: 20px; }
+  .gc-set-teams { margin-top: 24px; gap: 16px; }
+  .gc-set-team input { font-size: 18px; }
+  .gc-set-team span { font-size: 12px; }
+  .gc-set-to { margin-top: 26px; }
+  .gc-set-step { font-size: 13px; margin: 0 10px; gap: 10px; }
+  .gc-set-step button { width: 24px; height: 24px; font-size: 13px; }
+  .gc-set-periods { margin-top: 26px; gap: 8px; }
+  .gc-set-periods button { min-width: 46px; padding: 4px 6px; font-size: 13px; }
+  .gc-set-formats { margin-top: 10px; gap: 22px; }
+  .gc-set-formats button { font-size: 14px; }
+  .gc-set-times { justify-content: space-around; margin-top: 24px; }
+  .gc-set-times label { display: grid; grid-template-columns: auto auto; justify-items: center; align-items: end; gap: 8px 8px; }
+  .gc-set-times .gc-set-label { grid-column: 1 / -1; font-size: 13px; }
+  .gc-set-unit { font-size: 14px; align-self: center; }
+  .gc-set .gc-set-num { height: 48px; font-size: 22px; }
+  .gc-set-show { margin-top: 26px; gap: 6px; }
+  .gc-set-show .gc-set-label { flex-basis: 100%; text-align: center; margin: 0 0 2px; font-size: 12px; }
+  .gc-set-show button { padding: 6px 12px; font-size: 13px; }
+}
 
 /* ---------- 分隊器 (SPLIT-UP) ---------- */
 
