@@ -64,14 +64,17 @@ export function useTransitionLocation(): Location {
     scrolls.current.set(prev.key, window.scrollY)
     const root = document.documentElement
     const swipe = back && !takeAppTraversal()
+    // Home is the bottom of the stack: reaching it any way (tab bar, logo, a page sending you home)
+    // slides it in from the left, as going back does
+    const dir = back || location.pathname === '/' ? 'back' : 'forward'
     if (swipe) delete root.dataset.pageNav // swipe: no slide
-    else root.dataset.pageNav = back ? 'back' : 'forward'
+    else root.dataset.pageNav = dir
     const ghost = !swipe && stackSlides() ? copyPage() : null
     flushSync(() => setShown(location))
     const top = back ? (scrolls.current.get(location.key) ?? 0) : 0
     window.scrollTo({ top, behavior: 'instant' })
     // flushSync can't render from inside an effect, so the new page is only in the DOM on the next commit
-    pendingStack.current = ghost && { ghost, dir: back ? 'back' : 'forward', top }
+    pendingStack.current = ghost && { ghost, dir, top }
   }, [location, navType])
 
   useLayoutEffect(() => {
