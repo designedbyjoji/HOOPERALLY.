@@ -1,10 +1,10 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { AdvancedMarker, APIProvider, APILoadingStatus, ColorScheme, Map, useApiLoadingStatus, useMap } from '@vis.gl/react-google-maps'
 import type { Court, Game } from '../types'
 import { useStore } from '../lib/store'
 import type { UserLocation } from '../lib/store'
 import { courtOf } from '../lib/selectors'
-import { gameChip } from '../lib/utils'
+import { gameChip, gameStart } from '../lib/utils'
 import { IconLocate } from './Icons'
 import { Countdown, GameTicket } from './GameTicket'
 
@@ -57,6 +57,8 @@ function MapView({ here, games, selectedCourtId, onSelect, onLocate }: Props) {
       pin.games.push(g)
       byCourt.set(court.id, pin)
     }
+    // a court's games run soonest first, so the card opens on the next one
+    for (const pin of byCourt.values()) pin.games.sort((a, b) => gameStart(a).getTime() - gameStart(b).getTime())
     return [...byCourt.values()]
   }, [db, games])
 
@@ -107,17 +109,45 @@ function MapView({ here, games, selectedCourtId, onSelect, onLocate }: Props) {
           // `clickable`: a marker without a click handler gets pointer-events: none from the library,
           // so taps on the card would fall through to the map instead of opening the game
           <AdvancedMarker position={selected.court} zIndex={20} clickable>
-            {/* the card floats above the ball; clicks inside it must not reach the map (which would close it) */}
-            <div className="map-pop" onClick={(e) => e.stopPropagation()}>
-              {selected.games.map((g) => (
-                <GameTicket key={g.id} game={g} chip={gameChip(g)} side={<Countdown game={g} />} className="ticket-mini" />
-              ))}
-            </div>
+            <MapPop key={selected.court.id} games={selected.games} />
           </AdvancedMarker>
         )}
         <FollowMap here={here} selected={selected?.court ?? null} onLocate={onLocate} />
       </Map>
     </div>
+  )
+}
+
+/** The card above a tapped court: one game at a time; a court with several pages through them. */
+function MapPop({ games }: { games: Game[] }) {
+  const [i, setI] = useState(0)
+  const n = games.length
+  const at = Math.min(i, n - 1)
+  const g = games[at]
+  return (
+    // clicks inside must not reach the map (which would close the card)
+    <div className="map-pop" onClick={(e) => e.stopPropagation()}>
+      <GameTicket key={g.id} game={g} chip={gameChip(g)} side={<Countdown game={g} />} className="ticket-mini" />
+      {n > 1 && (
+        <div className="map-pager">
+          <button type="button" onClick={() => setI((at - 1 + n) % n)} aria-label="上一場">
+            <PagerArrow left />
+          </button>
+          <span aria-live="polite"><b>{at + 1}</b> / {n}</span>
+          <button type="button" onClick={() => setI((at + 1) % n)} aria-label="下一場">
+            <PagerArrow />
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PagerArrow({ left = false }: { left?: boolean }) {
+  return (
+    <svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={left ? 'M7.5 1.5l-6 6 6 6' : 'M1.5 1.5l6 6-6 6'} />
+    </svg>
   )
 }
 

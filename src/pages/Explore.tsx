@@ -25,6 +25,7 @@ export function Explore() {
   const nav = useNavigate()
   const [courtId, setCourtId] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
+  const [sortBy, setSortBy] = useState<SortBy>('distance')
   // where the map centres and the list sorts from: the device's position when we may have it,
   // otherwise (or once a district is picked below) the saved district
   const [here, setHere] = useState<UserLocation>(location)
@@ -70,9 +71,10 @@ export function Explore() {
         // every upcoming game, including the ones you host or have joined
         .filter((g) => !isPast(g))
         .map((g) => ({ g, d: distanceKm(here, courtOf(db, g)) }))
-        .sort((a, b) => a.d - b.d || gameStart(a.g).getTime() - gameStart(b.g).getTime())
+        .map((x) => ({ ...x, t: gameStart(x.g).getTime() }))
+        .sort((a, b) => (sortBy === 'time' ? a.t - b.t || a.d - b.d : a.d - b.d || a.t - b.t))
         .map(({ g }) => g),
-    [db, here],
+    [db, here, sortBy],
   )
 
   return (
@@ -94,6 +96,7 @@ export function Explore() {
         <GamesMap here={here} games={games} selectedCourtId={courtId} onSelect={(id) => { setCourtId(id); if (id) setOpen(false) }} onLocate={() => follow()} />
         <Sheet open={open} setOpen={setOpen} title={`${me.displayName}，探索你附近的球局`}>
           <LocationPicker here={here} onPick={pickArea} onGPS={follow} />
+          {games.length > 1 && <SortSwitch value={sortBy} onChange={setSortBy} />}
           {games.length === 0 ? (
             <p className="gmap-empty">
               附近暫時沒有球局。
@@ -160,6 +163,22 @@ function Sheet({ open, setOpen, title, children }: { open: boolean; setOpen: (v:
       </div>
       <div className="gmap-sheet-body">{children}</div>
     </section>
+  )
+}
+
+type SortBy = 'distance' | 'time'
+
+/** How the list is ordered: nearest first, or soonest first. */
+function SortSwitch({ value, onChange }: { value: SortBy; onChange: (v: SortBy) => void }) {
+  return (
+    <div className="gmap-sort">
+      <span className="gmap-loc-label">排序方式</span>
+      <div className="view-switch sort-switch" role="group" aria-label="排序方式">
+        <span className={'view-switch-pill' + (value === 'time' ? ' right' : '')} aria-hidden />
+        <button type="button" aria-pressed={value === 'distance'} onClick={() => onChange('distance')}>距離最近</button>
+        <button type="button" aria-pressed={value === 'time'} onClick={() => onChange('time')}>時間最早</button>
+      </div>
+    </div>
   )
 }
 
