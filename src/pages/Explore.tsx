@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
@@ -11,7 +12,7 @@ import { distanceKm, formatDotDate, gameStart, INTENSITY_EN, INTENSITY_LABEL, is
 import type { Game } from '../types'
 import { Avatar, Seats, useUI } from '../components/ui'
 import { GamesMap } from '../components/GamesMap'
-import { FigmaBill100, IconBack, IconPinSolid, IconPlus } from '../components/Icons'
+import { FigmaBill100, IconBack, IconCheck, IconPinSolid, IconPlus } from '../components/Icons'
 import { Countdown } from '../components/GameTicket'
 
 /**
@@ -96,7 +97,6 @@ export function Explore() {
         <GamesMap here={here} games={games} selectedCourtId={courtId} onSelect={(id) => { setCourtId(id); if (id) setOpen(false) }} onLocate={() => follow()} />
         <Sheet open={open} setOpen={setOpen} title={`${me.displayName}，探索你附近的球局`}>
           <LocationPicker here={here} onPick={pickArea} onGPS={follow} />
-          {games.length > 1 && <SortSwitch value={sortBy} onChange={setSortBy} />}
           {games.length === 0 ? (
             <p className="gmap-empty">
               附近暫時沒有球局。
@@ -104,9 +104,15 @@ export function Explore() {
               <Link to="/create">自己發起一場 →</Link>
             </p>
           ) : (
+            <>
+            <div className="gmap-list-head">
+              <span className="gmap-loc-label">{games.length} 場球局</span>
+              {games.length > 1 && <SortButton value={sortBy} onChange={setSortBy} />}
+            </div>
             <div className="mg-list">
               {games.map((g) => <MapGameCard key={g.id} game={g} />)}
             </div>
+            </>
           )}
         </Sheet>
       </div>
@@ -168,17 +174,62 @@ function Sheet({ open, setOpen, title, children }: { open: boolean; setOpen: (v:
 
 type SortBy = 'distance' | 'time'
 
-/** How the list is ordered: nearest first, or soonest first. */
-function SortSwitch({ value, onChange }: { value: SortBy; onChange: (v: SortBy) => void }) {
+const SORTS: { id: SortBy; label: string }[] = [
+  { id: 'distance', label: '距離最近' },
+  { id: 'time', label: '時間最早' },
+]
+
+/** "排序" pill above the list; opens a sheet to pick how the list is ordered. */
+function SortButton({ value, onChange }: { value: SortBy; onChange: (v: SortBy) => void }) {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
   return (
-    <div className="gmap-sort">
-      <span className="gmap-loc-label">排序方式</span>
-      <div className="view-switch sort-switch" role="group" aria-label="排序方式">
-        <span className={'view-switch-pill' + (value === 'time' ? ' right' : '')} aria-hidden />
-        <button type="button" aria-pressed={value === 'distance'} onClick={() => onChange('distance')}>距離最近</button>
-        <button type="button" aria-pressed={value === 'time'} onClick={() => onChange('time')}>時間最早</button>
-      </div>
-    </div>
+    <>
+      <button type="button" className="sort-btn" onClick={() => setOpen(true)} aria-haspopup="dialog">
+        <IconSort />
+        排序
+      </button>
+      {open && createPortal(
+        // on the body: the list's sheet is transformed, which would trap a fixed backdrop inside it
+        <div className="sort-backdrop" onClick={() => setOpen(false)}>
+          <div className="sort-sheet" role="dialog" aria-modal="true" aria-labelledby="sort-title" onClick={(e) => e.stopPropagation()}>
+            <span className="sort-handle" aria-hidden />
+            <h3 id="sort-title">排序方式</h3>
+            <ul>
+              {SORTS.map((o) => (
+                <li key={o.id}>
+                  <button
+                    type="button"
+                    className={o.id === value ? 'on' : ''}
+                    aria-pressed={o.id === value}
+                    onClick={() => { onChange(o.id); setOpen(false) }}
+                  >
+                    {o.label}
+                    {o.id === value && <IconCheck width={24} height={24} strokeWidth={2.4} />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="sort-cancel" onClick={() => setOpen(false)}>取消</button>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
+  )
+}
+
+/** Up and down arrows. */
+function IconSort() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5.5 5.5 9 2l3.5 3.5M5.5 12.5 9 16l3.5-3.5M2 9h14" />
+    </svg>
   )
 }
 
