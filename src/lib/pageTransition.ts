@@ -156,7 +156,10 @@ function startStack(ghost: HTMLElement, dir: 'forward' | 'back', top: number) {
     clearTimeout(timer)
     page.removeEventListener('animationend', onEnd)
     ghost.remove()
+    // both marks go together: with only page-stack gone, the plain slide-in (data-page-nav) would
+    // take over the page's animation and play again from transparent, a flash at the end of every slide
     delete root.dataset.pageStack
+    delete root.dataset.pageNav
     window.scrollTo({ top, behavior: 'instant' })
     finishStack = () => {}
   }
