@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { profileUrl } from '../lib/returnTo'
 import type { User } from '../types'
+import { IconScan, QrScanner } from './QrScanner'
 
 /** The QR code of a profile link, as a data URL. null while it's being made. */
 function useQr(url: string, dark: string, light: string): string | null {
@@ -19,7 +20,8 @@ function useQr(url: string, dark: string, light: string): string | null {
 
 /**
  * The QR code in the player card's top-right corner (white on a dark glass box), linking to the profile.
- * It's small on a phone, so a tap shows it big, black on white, for someone else to scan.
+ * It's small on a phone, so a tap shows it big, black on white, for someone else to scan; the button in
+ * its top-right corner opens the camera to scan theirs (→ their profile, to add each other as friends).
  */
 export function ProfileQr({ user }: { user: User }) {
   const url = profileUrl(user.id)
@@ -38,19 +40,25 @@ export function ProfileQr({ user }: { user: User }) {
 
 function BigQr({ user, url, onClose }: { user: User; url: string; onClose: () => void }) {
   const big = useQr(url, '#161616ff', '#ffffffff')
+  const [scanning, setScanning] = useState(false)
   useEffect(() => {
+    if (scanning) return // the scanner handles Esc
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, scanning])
 
+  if (scanning) return <QrScanner onClose={() => setScanning(false)} />
   return (
     <div className="out-backdrop" onClick={onClose}>
       <div className="out-menu qr-big" role="dialog" aria-modal="true" aria-labelledby="qr-title" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="qr-big-scan" onClick={() => setScanning(true)} aria-label="掃描球友的 QR code" title="掃描 QR code">
+          <IconScan />
+        </button>
         <h3 id="qr-title">{user.displayName}</h3>
         {user.handle && <p className="qr-big-handle">@{user.handle}</p>}
         <div className="qr-big-code">{big && <img src={big} alt={`${user.displayName} 的 HOOPER 檔案 QR code`} />}</div>
-        <p className="qr-big-hint">掃描 QR code 查看 HOOPER 檔案</p>
+        <p className="qr-big-hint">讓球友掃描，或點右上角掃描對方的 QR code</p>
         <button type="button" onClick={onClose}>關閉</button>
       </div>
     </div>
