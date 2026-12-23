@@ -41,7 +41,7 @@ export function statsOf(db: DB, userId: string) {
   const mine = db.results.filter((r) => r.userId === userId)
   return {
     friends: friendsOf(db, userId).length,
-    games: gamesOf(db, userId).filter(isPast).length, // ended only, to add up with wins + losses
+    games: gamesOf(db, userId).length,
     wins: mine.filter((r) => r.result === 'win').length,
     losses: mine.filter((r) => r.result === 'loss').length,
   }

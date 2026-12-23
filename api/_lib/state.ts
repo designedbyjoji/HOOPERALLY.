@@ -53,17 +53,8 @@ export function tidyShoes(shoes: unknown[]): unknown[] {
  * Columns of a user as the client's User type, for the table aliased `u`. $1 is the signed-in user's id.
  * avatar_url is a photo the player uploaded (its URL in Blob storage, see photos.ts) or LINE / Google's.
  * stats: what a profile shows (friends, games, wins, losses), counted here so other players' friendships
- * and results need not be sent. games (總約局數) counts only games that have ended, so it adds up with
- * the wins and losses: a game not played yet has no result.
+ * and results need not be sent.
  */
-/**
- * SQL: game g has ended. Dates and times are Taipei wall-clock text; a game ending at or before its
- * start time ends after midnight (e.g. 22:00–00:30), as in gameEnd() in src/lib/utils.ts.
- */
-const GAME_ENDED = `(g.date || ' ' || g.end_time)::timestamp
-  + case when g.end_time <= g.start_time then interval '1 day' else interval '0' end
-  < (now() at time zone 'Asia/Taipei')`
-
 export const USER_COLS = `
   u.id, u.handle, u.display_name as "displayName", u.provider,
   case when u.id = $1 then u.provider_id else '' end as "providerId",
@@ -77,7 +68,7 @@ export const USER_COLS = `
   ${MS('u.created_at')} as "createdAt",
   json_build_object(
     'friends', (select count(*)::int from friendships f where f.status = 'accepted' and (f.from_id = u.id or f.to_id = u.id)),
-    'games', (select count(*)::int from game_players p join games g on g.id = p.game_id where p.user_id = u.id and ${GAME_ENDED}),
+    'games', (select count(*)::int from game_players p where p.user_id = u.id),
     'wins', (select count(*)::int from results r where r.user_id = u.id and r.result = 'win'),
     'losses', (select count(*)::int from results r where r.user_id = u.id and r.result = 'loss')
   ) as stats`
