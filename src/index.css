@@ -826,13 +826,9 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 
 /* ---------- home ---------- */
 
-/* 通知 in the page head: the H. mark in a glass circle, an orange dot when something is new */
-.noti-btn { flex: none; width: 56px; color: #161616; }
+/* 通知 in the page head: the 通知 icon in a glass circle */
+.noti-btn { flex: none; width: 56px; color: #fff; }
 .noti-btn:active { transform: scale(.96); }
-.noti-logo {
-  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
-  background: #fff; font: 400 12px/1 var(--font-display); letter-spacing: .02em; padding-left: 2px;
-}
 /* something new: the same spinning colour stroke as a game in progress (.ticket-live) */
 .noti-btn.has-new::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;

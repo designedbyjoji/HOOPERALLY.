@@ -11,6 +11,7 @@ import pinSvg from '../assets/icons/pin.svg?raw'
 import playlistSvg from '../assets/icons/playlist.svg?raw'
 import shoeSvg from '../assets/icons/shoe.svg?raw'
 import checkSvg from '../assets/icons/check.svg?raw'
+import notificationsSvg from '../assets/icons/notifications.svg?raw'
 
 type P = SVGProps<SVGSVGElement>
 const base = (p: P) => ({
@@ -255,6 +256,8 @@ const PLAYLIST = recolor(playlistSvg)
 const SHOE = recolor(shoeSvg)
 // drawn as a white stroke
 const CHECK = checkSvg.replace(/stroke="white"/g, 'stroke="currentColor"')
+// drawn as a white stroke: a rounded square with a dot at its open corner
+const NOTIFICATIONS = notificationsSvg.replace(/stroke="white"/g, 'stroke="currentColor"')
 
 export const FigmaScoreboard = (p: { width?: number; height?: number }) => <SvgFile svg={SCOREBOARD} {...p} />
 export const FigmaTactics = (p: { width?: number; height?: number }) => <SvgFile svg={TACTICS} {...p} />
@@ -266,6 +269,8 @@ export const FigmaGear = ({ width = 24, height = 24 }: { width?: number; height?
 export const FigmaInvite = ({ width = 38, height = 22 }: { width?: number; height?: number }) => <SvgFile svg={INVITE} width={width} height={height} />
 export const FigmaPlaylist = ({ width = 40, height = 40 }: { width?: number; height?: number }) => <SvgFile svg={PLAYLIST} width={width} height={height} />
 export const FigmaCheck = ({ width = 18, height = 14 }: { width?: number; height?: number }) => <SvgFile svg={CHECK} width={width} height={height} />
+/** 通知 */
+export const FigmaNotifications = ({ width = 22, height = 22 }: { width?: number; height?: number }) => <SvgFile svg={NOTIFICATIONS} width={width} height={height} />
 export const FigmaShoe = ({ width = 34, height = 34 }: { width?: number; height?: number }) => <SvgFile svg={SHOE} width={width} height={height} />
 /** Court illustration (a picture, not a vector, in the Figma file). */
 export const FigmaCourt = ({ width = 60 }: { width?: number }) => <img className="svg-file" src={courtPng} width={width} alt="" />
