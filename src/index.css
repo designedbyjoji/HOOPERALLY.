@@ -910,6 +910,7 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 .ticket-count { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
 .ticket-count .num { font-family: var(--font-num); font-size: 36px; font-weight: 400; line-height: .78; }
 .ticket-unit { font-size: 17px; font-weight: 900; letter-spacing: .14em; white-space: nowrap; }
+.ticket-ended { color: rgb(255 255 255 / .5); }
 .ticket-foot { grid-area: foot; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; font-weight: 500; color: #9b9b9b; letter-spacing: .02em; }
 .ticket-place { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; font-size: 13px; }
 /* date and place stay on one line each; a long court name ends in … */

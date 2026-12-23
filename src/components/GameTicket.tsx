@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { courtOf } from '../lib/selectors'
 import { courtArea } from '../lib/courts'
-import { countdown, formatDotDate } from '../lib/utils'
+import { countdown, formatDotDate, isPast } from '../lib/utils'
 import type { Game } from '../types'
 import { IconPinSolid } from './Icons'
 
@@ -56,8 +56,10 @@ export function GameTicket({
   )
 }
 
-/** "2 天後" / "3 小時後" / "進行中", for the right side of a ticket. */
+/** "2 天後" / "3 小時後" / "進行中" / "已結束", for the right side of a ticket. */
 export function Countdown({ game }: { game: Game }) {
+  // over (e.g. an old game shared in a chat): no "進行中" and no spinning stroke
+  if (isPast(game)) return <span className="ticket-unit ticket-ended">已結束</span>
   const left = countdown(game)
   // .ticket-live also gives the whole card its spinning colour stroke (index.css)
   if (left.kind === 'live') return <span className="ticket-unit ticket-live">進行中</span>
