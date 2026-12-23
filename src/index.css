@@ -814,16 +814,22 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 /* ---------- home ---------- */
 
 /* 通知 in the page head: the H. mark in a glass circle, an orange dot when something is new */
-.noti-btn { flex: none; width: 68px; color: #161616; }
+.noti-btn { flex: none; width: 56px; color: #161616; }
 .noti-btn:active { transform: scale(.96); }
 .noti-logo {
-  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px;
-  background: #fff; font: 400 14px/1 var(--font-display); letter-spacing: .02em; padding-left: 2px;
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
+  background: #fff; font: 400 12px/1 var(--font-display); letter-spacing: .02em; padding-left: 2px;
 }
-.noti-dot {
-  position: absolute; top: 15px; right: 13px; width: 13px; height: 13px; border-radius: 50%;
-  background: var(--accent); box-shadow: 0 1px 3px rgb(0 0 0 / .35);
+/* something new: the same spinning colour stroke as a game in progress (.ticket-live) */
+.noti-btn.has-new::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: conic-gradient(from var(--live-angle), #d9413a, #f2ae3d, #168ae2, #d9413a);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: live-spin 6s linear infinite;
 }
+@media (prefers-reduced-motion: reduce) { .noti-btn.has-new::after { animation: none; } }
 
 .home-hello { font-size: 21px; font-weight: 700; letter-spacing: .03em; margin: 28px 0 18px; }
 /* 加入主畫面 hint at the top of Home (iPhone browser only; × hides it for good) */
