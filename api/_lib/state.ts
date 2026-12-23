@@ -140,12 +140,13 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
       `select g.id, g.title, g.host_id as "hostId", g.court_id as "courtId", g.date,
               g.start_time as "startTime", g.end_time as "endTime", g.intensity, g.capacity, g.fee, g.notes,
               coalesce((select array_agg(p.user_id order by p.joined_at) from game_players p where p.game_id = g.id), '{}') as "playerIds",
+              coalesce((select array_agg(${MS('p.joined_at')} order by p.joined_at) from game_players p where p.game_id = g.id), '{}') as "joinedAt",
               ${MS('g.created_at')} as "createdAt"
        from games g where g.id in (${GAME_IDS})`,
       [me, since],
     ),
     sql.query(
-      `select pair_key as key, from_id as "from", to_id as "to", status
+      `select pair_key as key, from_id as "from", to_id as "to", status, ${MS('created_at')} as at
        from friendships where from_id = $1 or to_id = $1`,
       [me],
     ),

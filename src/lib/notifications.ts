@@ -1,0 +1,93 @@
+/**
+ * 通知: what happened to the user, worked out from the state the app already has (no table of its own):
+ * - someone sent a friend request (still pending)
+ * - a host sent a game to the user in chat (邀請加入球局)
+ * - someone joined a game the user hosts
+ * Whether they were seen is remembered per device, as the newest time the user has looked at the list
+ * (the server keeps no read receipts, like chats: src/lib/unread.ts).
+ */
+import { useEffect, useSyncExternalStore } from 'react'
+import type { DB, Game, User } from '../types'
+import { userOf } from './selectors'
+
+export type Notification =
+  | { kind: 'friend'; id: string; at: number; user: User }
+  | { kind: 'invite'; id: string; at: number; user: User; game: Game }
+  | { kind: 'joined'; id: string; at: number; user: User; game: Game }
+
+/** Older ones drop off the list. */
+const KEEP_MS = 30 * 24 * 60 * 60 * 1000
+const MAX = 60
+
+export function notificationsOf(db: DB, meId: string, now = Date.now()): Notification[] {
+  const out: Notification[] = []
+  for (const f of db.friendships) {
+    if (f.status !== 'pending' || f.to !== meId) continue
+    const user = userOf(db, f.from)
+    if (user) out.push({ kind: 'friend', id: `f:${f.key}`, at: f.at ?? 0, user })
+  }
+  for (const m of db.messages) {
+    if (m.kind !== 'game' || m.fromId === meId || !m.threadKey.split('|').includes(meId)) continue
+    const game = db.games.find((g) => g.id === m.gameId)
+    // only the host's own game: someone sharing another host's game is a chat message, not an invite
+    if (!game || game.hostId !== m.fromId) continue
+    const user = userOf(db, m.fromId)
+    if (user) out.push({ kind: 'invite', id: `m:${m.id}`, at: m.at, user, game })
+  }
+  for (const game of db.games) {
+    if (game.hostId !== meId || !game.joinedAt) continue
+    game.playerIds.forEach((pid, i) => {
+      if (pid === meId) return
+      const user = userOf(db, pid)
+      const at = game.joinedAt?.[i]
+      if (user && at) out.push({ kind: 'joined', id: `j:${game.id}:${pid}`, at, user, game })
+    })
+  }
+  return out
+    .filter((n) => n.kind === 'friend' || now - n.at < KEEP_MS)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, MAX)
+}
+
+/* ---------- seen, per device ---------- */
+
+const EVENT = 'hooperally:noti-seen'
+const keyFor = (meId: string) => `hooperally.notiSeen.${meId}`
+
+function subscribe(cb: () => void) {
+  window.addEventListener(EVENT, cb)
+  window.addEventListener('storage', cb)
+  return () => {
+    window.removeEventListener(EVENT, cb)
+    window.removeEventListener('storage', cb)
+  }
+}
+
+function write(meId: string, at: number) {
+  localStorage.setItem(keyFor(meId), String(at))
+  window.dispatchEvent(new Event(EVENT))
+}
+
+/** When the user last looked at 通知 on this device, or null if never (then everything counts as seen). */
+export function notiSeenAt(meId: string): number | null {
+  const raw = localStorage.getItem(keyFor(meId))
+  return raw === null ? null : Number(raw) || 0
+}
+
+/** Call while 通知 is open. */
+export function markNotificationsSeen(meId: string, at: number) {
+  if ((notiSeenAt(meId) ?? 0) >= at) return
+  write(meId, at)
+}
+
+/** How many notifications came in since the user last opened 通知. */
+export function useNotificationCount(db: DB, meId: string): number {
+  const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(keyFor(meId)))
+  // First time on this device: what is already there counts as seen, so the dot starts off.
+  useEffect(() => {
+    if (raw === null && meId) write(meId, Date.now())
+  }, [raw, meId])
+  if (raw === null || !meId) return 0
+  const seen = Number(raw) || 0
+  return notificationsOf(db, meId).filter((n) => n.at > seen).length
+}

@@ -102,6 +102,15 @@ body { background: var(--bg); }
 .gap-8 { gap: 8px; }
 .mt-4 { margin-top: 4px; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 通知: a thread card whose left side links on and whose right side can hold 接受 */
+.noti-card { grid-template-columns: minmax(0, 1fr) auto; }
+.noti-main { display: flex; align-items: center; gap: 18px; min-width: 0; color: #fff; }
+.noti-line { font-size: 14.5px; font-weight: 500; line-height: 1.45; color: rgb(255 255 255 / .5); }
+.noti-card.unread .noti-line { color: #fff; }
+.noti-side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.noti-accept { padding: 6px 14px; font-size: 14px; cursor: pointer; }
+.noti-accept:disabled { opacity: .5; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .stack-8 { display: flex; flex-direction: column; gap: 8px; }
 .stack-12 { display: flex; flex-direction: column; gap: 12px; }
@@ -794,13 +803,16 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 
 /* ---------- home ---------- */
 
-.walkie { position: relative; display: block; color: #fff; padding: 2px 4px; }
-.walkie svg { display: block; width: 26px; height: 40px; }
-.walkie-badge {
-  position: absolute; top: -6px; right: -12px;
-  min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
-  background: #fff; color: #161616; box-shadow: 0 0 0 2px var(--bg);
-  font: 700 12px/20px var(--font-num); text-align: center;
+/* 通知 in the page head: the H. mark in a glass circle, an orange dot when something is new */
+.noti-btn { flex: none; width: 68px; color: #161616; }
+.noti-btn:active { transform: scale(.96); }
+.noti-logo {
+  display: grid; place-items: center; width: 36px; height: 36px; border-radius: 9px;
+  background: #fff; font: 400 14px/1 var(--font-display); letter-spacing: .02em; padding-left: 2px;
+}
+.noti-dot {
+  position: absolute; top: 15px; right: 13px; width: 13px; height: 13px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 1px 3px rgb(0 0 0 / .35);
 }
 
 .home-hello { font-size: 21px; font-weight: 700; letter-spacing: .03em; margin: 28px 0 18px; }
@@ -1224,7 +1236,7 @@ input.white-box:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .svg-file svg { display: block; width: 100%; height: 100%; }
 img.svg-file { height: auto; }
 
-/* unread count on the nav's 訊息 item (tablet / desktop; phones use the walkie on Home) */
+/* unread count on the nav's 訊息 item */
 .nav-badge {
   position: absolute; top: 8px; left: calc(50% + 6px);
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;

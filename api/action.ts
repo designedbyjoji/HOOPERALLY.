@@ -299,10 +299,21 @@ const actions: Record<string, Handler> = {
 
   async sendFriendRequest(me, a) {
     const to = await otherUser(a.toId, me)
-    await db()`
+    const sql = db()
+    const rows = await sql`
       insert into friendships (pair_key, from_id, to_id, status)
       values (${threadKeyOf(me, to)}, ${me}, ${to}, 'pending')
-      on conflict (pair_key) do nothing`
+      on conflict (pair_key) do nothing
+      returning pair_key`
+    if (!rows.length) return
+    const [sender] = (await sql`select display_name from users where id = ${me}`) as { display_name: string }[]
+    // Awaited: a serverless function may be frozen as soon as it responds. pushIfAway never throws.
+    await pushIfAway(to, {
+      title: sender?.display_name ?? 'HOOPERALLY.',
+      body: '想加你為好友',
+      url: '/#/notifications',
+      tag: `friend-${me}`,
+    })
   },
 
   async acceptFriend(me, a) {

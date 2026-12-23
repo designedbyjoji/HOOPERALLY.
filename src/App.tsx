@@ -27,6 +27,7 @@ import { TeamSplit } from './pages/TeamSplit'
 import { PlayerCard } from './pages/PlayerCard'
 import { CardShelf } from './pages/CardShelf'
 import { StatTable } from './pages/StatTable'
+import { Notifications } from './pages/Notifications'
 import { Playlists } from './pages/Playlists'
 import { FavoriteCourts } from './pages/FavoriteCourts'
 import { ShoeCabinet } from './pages/ShoeCabinet'
@@ -181,6 +182,7 @@ function AppRoutes() {
           <Route path="/me/feedback" element={<Feedback />} />
           <Route path="/user/:id" element={<UserProfile />} />
           <Route path="/chats" element={<ChatList />} />
+          <Route path="/notifications" element={<Notifications />} />
           <Route path="/about" element={<About />} />
           <Route path="/scoreboard" element={<Scoreboard />} />
           <Route path="/clipboard" element={<Clipboard />} />

@@ -71,6 +71,8 @@ export interface Game {
   fee: number
   notes: string
   playerIds: string[]
+  /** When each of playerIds joined (same order), for 通知. */
+  joinedAt?: number[]
   createdAt: number
 }
 
@@ -80,6 +82,8 @@ export interface Friendship {
   from: string
   to: string
   status: 'pending' | 'accepted'
+  /** When the request was sent. */
+  at?: number
 }
 
 export type MessageKind = 'text' | 'game'

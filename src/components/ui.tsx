@@ -10,7 +10,7 @@ import { accountsForSwitcher, prefetchAccounts } from '../lib/accounts'
 import type { DeviceAccount } from '../lib/accounts'
 import { haptic } from '../lib/haptics'
 import { distanceKm, formatDate, formatKm, INTENSITY_LABEL, MAX_PLAYERS } from '../lib/utils'
-import { FigmaBill100, FigmaPerson, IconBack, IconBallPlus, IconBill, IconCoin, IconCalendar, IconHomeSolid, IconMapSolid, IconPin, IconWalkie } from './Icons'
+import { FigmaBill100, FigmaPerson, IconBack, IconBill, IconCoin, IconCalendar, IconHomeSolid, IconMapSolid, IconPin, IconWalkie } from './Icons'
 
 /* ---------- Brand ---------- */
 
@@ -201,8 +201,7 @@ export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
   const items = [
     { to: '/', label: '主頁', icon: <IconHomeSolid width={30} height={30} />, end: true },
     { to: '/explore', label: '球局地圖', icon: <IconMapSolid width={32} height={32} /> },
-    { to: '/create', label: '發起球局', icon: <IconBallPlus width={36} height={31} /> },
-    { to: '/chats', label: '聊天室', aria: unread ? `聊天室，${unread} 則未讀` : undefined, icon: <IconWalkie width={20} height={31} />, wideOnly: true, badge: unread },
+    { to: '/chats', label: '訊息', aria: unread ? `訊息，${unread} 則未讀` : undefined, icon: <IconWalkie width={20} height={31} />, badge: unread },
   ]
   // One glass pill that slides to whichever item is active, instead of each item drawing its own.
   const { pathname } = useLocation()
@@ -257,7 +256,7 @@ export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
       <div className="app-nav-items" ref={listRef}>
         <span className="nav-pill" ref={pillRef} aria-hidden />
         {items.map((it) => (
-          <NavLink key={it.to} to={it.to} end={it.end} aria-label={it.aria ?? it.label} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '') + (it.wideOnly ? ' wide-only' : '')}>
+          <NavLink key={it.to} to={it.to} end={it.end} aria-label={it.aria ?? it.label} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
             {it.icon}
             <span className="nav-label">{it.label}</span>
             {!!it.badge && <span className="nav-badge" aria-hidden>{it.badge > 9 ? '9+' : it.badge}</span>}

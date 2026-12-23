@@ -5,7 +5,7 @@ import { PRESET_LOCATIONS, useMe, useStore, useUser, useUserSearch } from '../li
 import type { UserLocation } from '../lib/store'
 import { friendsOf, friendStatus, incomingRequests, recruitingHostedBy, statsOf } from '../lib/selectors'
 import { GENDER_LABEL, INTENSITY_EN, INTENSITY_LABEL } from '../lib/utils'
-import { useUnreadCount } from '../lib/unread'
+import { NotiButton } from '../components/NotiButton'
 import { pushSupport } from '../lib/push'
 import { isAdmin } from '../lib/admin'
 import type { Gender, Intensity, Position, Shoe, User } from '../types'
@@ -84,11 +84,10 @@ export function PlayerCard({ user, location, linkable = false, own = linkable, d
 /* ---------- my profile ---------- */
 
 export function MyProfile() {
-  const { db, logout, deleteAccount, location } = useStore()
+  const { logout, deleteAccount, location } = useStore()
   const me = useMe()
   const nav = useNavigate()
   const { confirm, toast } = useUI()
-  const unread = useUnreadCount(db, me.id)
   const [deleting, setDeleting] = useState(false)
 
   const onLogout = async () => {
@@ -128,12 +127,7 @@ export function MyProfile() {
       <PageHead
         lines={['HOOPER.', 'PROFILE.']}
         label="個人檔案"
-        right={
-          <Link to="/chats" className="walkie phone-only" aria-label={unread ? `聊天室，${unread} 則未讀` : '聊天室'}>
-            <IconWalkie />
-            {unread > 0 && <span className="walkie-badge">{unread > 9 ? '9+' : unread}</span>}
-          </Link>
-        }
+        right={<NotiButton />}
       />
 
       <div className="me-layout">

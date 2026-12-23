@@ -2,17 +2,17 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import { upcomingOf } from '../lib/selectors'
-import { useUnreadCount } from '../lib/unread'
 import { gameChip } from '../lib/utils'
 import { MUSIC_SERVICE } from '../lib/playlists'
 import { PageHead } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
 import { InstallHint } from '../components/InstallHint'
+import { NotiButton } from '../components/NotiButton'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import courtImg from '../assets/court.webp'
 import dbjSvg from '../assets/DBJ.svg'
 import battleLaImg from '../assets/Battle LA.png'
-import { FigmaCourt, FigmaScoreboard, FigmaTactics, IconArrowUpRight, IconMusic, IconPlayerCard, IconRecord, IconStats, IconTeamSplit, IconVideoCam, IconWalkie } from '../components/Icons'
+import { FigmaCourt, FigmaScoreboard, FigmaTactics, IconArrowUpRight, IconMusic, IconPlayerCard, IconRecord, IconStats, IconTeamSplit, IconVideoCam } from '../components/Icons'
 
 /** Tournaments promoted on Home: each card links straight out to the tournament's own site. */
 const EVENTS = [
@@ -29,7 +29,6 @@ export function Home() {
   const { db } = useStore()
   const me = useMe()
   const next = upcomingOf(db, me.id)[0]
-  const unread = useUnreadCount(db, me.id)
   // The user's own 球局歌單 (default first, from the server's order); the built-in examples until they add one.
   // Home shows only the default 球局歌單; the rest live on /me/playlists.
   const playlist = db.playlists.find((p) => p.isDefault)
@@ -39,12 +38,7 @@ export function Home() {
       <PageHead
         lines={['HOOPER.', 'RALLY.']}
         label="HOOPERALLY."
-        right={
-          <Link to="/chats" className="walkie phone-only" aria-label={unread ? `訊息，${unread} 則未讀` : '訊息'}>
-            <IconWalkie />
-            {unread > 0 && <span className="walkie-badge">{unread > 9 ? '9+' : unread}</span>}
-          </Link>
-        }
+        right={<NotiButton />}
       />
 
       <InstallHint />
