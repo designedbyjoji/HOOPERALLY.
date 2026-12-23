@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import { courtOf, gamesOf } from '../lib/selectors'
@@ -14,6 +15,14 @@ export function Records() {
   const me = useMe()
   const { toast } = useUI()
   const [q, setQ] = useState('')
+  // 準備開始 / 已結束: each group folds; both start open
+  const [closed, setClosed] = useState<Set<string>>(() => new Set())
+  const toggle = (key: string) =>
+    setClosed((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
 
   const query = q.trim().toLowerCase()
   const mine = gamesOf(db, me.id).filter(
@@ -52,28 +61,42 @@ export function Records() {
       ) : (
         <>
           {upcoming.length > 0 && (
-            <section>
-              <h2 className="home-title">準備開始</h2>
-              <div className="ticket-list">
-                {upcoming.map((g) => (
-                  <GameTicket key={g.id} game={g} chip={gameChip(g)} side={<Countdown game={g} />} />
-                ))}
-              </div>
-            </section>
+            <FoldGroup title="準備開始" count={upcoming.length} open={!closed.has('upcoming')} onToggle={() => toggle('upcoming')}>
+              {upcoming.map((g) => (
+                <GameTicket key={g.id} game={g} chip={gameChip(g)} side={<Countdown game={g} />} />
+              ))}
+            </FoldGroup>
           )}
           {finished.length > 0 && (
-            <section>
-              <h2 className="home-title">已結束</h2>
-              <div className="ticket-list">
-                {finished.map((g) => (
-                  <GameTicket key={g.id} game={g} chip="已結束" side={<ResultPick result={resultOf(g.id)} onPick={(r) => report(g, r)} title={g.title} />} />
-                ))}
-              </div>
-            </section>
+            <FoldGroup title="已結束" count={finished.length} open={!closed.has('finished')} onToggle={() => toggle('finished')}>
+              {finished.map((g) => (
+                <GameTicket key={g.id} game={g} chip="已結束" side={<ResultPick result={resultOf(g.id)} onPick={(r) => report(g, r)} title={g.title} />} />
+              ))}
+            </FoldGroup>
           )}
         </>
       )}
     </div>
+  )
+}
+
+/** A section heading (title, count, chevron) that folds its tickets — same look as the 通知 groups. */
+function FoldGroup({ title, count, open, onToggle, children }: { title: string; count: number; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <section className={'noti-group rec-group' + (open ? ' open' : '')}>
+      <button type="button" className="noti-group-head rec-group-head" aria-expanded={open} onClick={onToggle}>
+        <h2>{title}</h2>
+        <span className="noti-group-count">{count} 場</span>
+        <span className="dmenu-chev noti-chev" aria-hidden>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+        </span>
+      </button>
+      <div className="dmenu-fold noti-fold">
+        <div className="dmenu-clip" inert={!open}>
+          <div className="ticket-list">{children}</div>
+        </div>
+      </div>
+    </section>
   )
 }
 

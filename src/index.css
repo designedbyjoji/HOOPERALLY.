@@ -114,6 +114,9 @@ body { background: var(--bg); }
 /* room inside the clip for the cards' shadows */
 .noti-fold .dmenu-clip { margin: -4px -16px 0; padding: 4px 16px 0; }
 .noti-group.open .noti-fold .dmenu-clip { padding-bottom: 18px; margin-bottom: -18px; }
+.rec-group-head { margin: 44px 0 26px; }
+/* game tickets cast a deeper shadow than notification cards */
+.rec-group.open .noti-fold .dmenu-clip { padding-bottom: 26px; margin-bottom: -26px; }
 .noti-list { display: flex; flex-direction: column; gap: 12px; }
 .noti-card {
   display: flex; align-items: center; gap: 12px;
