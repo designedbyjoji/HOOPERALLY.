@@ -47,6 +47,7 @@ export function useTransitionLocation(): Location {
   const [shown, setShown] = useState(location)
   const shownRef = useRef(location)
   const scrolls = useRef(new Map<string, number>())
+  const pendingStack = useRef<{ ghost: HTMLElement; dir: 'forward' | 'back'; top: number } | null>(null)
 
   useLayoutEffect(() => {
     const prev = shownRef.current
@@ -58,13 +59,109 @@ export function useTransitionLocation(): Location {
       return
     }
 
+    finishStack() // a slide still running ends here, so the page left is measured where it really is
     const back = navType === 'POP'
     scrolls.current.set(prev.key, window.scrollY)
-    if (back && !takeAppTraversal()) delete document.documentElement.dataset.pageNav // swipe: no slide
-    else document.documentElement.dataset.pageNav = back ? 'back' : 'forward'
+    const root = document.documentElement
+    const swipe = back && !takeAppTraversal()
+    if (swipe) delete root.dataset.pageNav // swipe: no slide
+    else root.dataset.pageNav = back ? 'back' : 'forward'
+    const ghost = !swipe && stackSlides() ? copyPage() : null
     flushSync(() => setShown(location))
-    window.scrollTo({ top: back ? (scrolls.current.get(location.key) ?? 0) : 0, behavior: 'instant' })
+    const top = back ? (scrolls.current.get(location.key) ?? 0) : 0
+    window.scrollTo({ top, behavior: 'instant' })
+    // flushSync can't render from inside an effect, so the new page is only in the DOM on the next commit
+    pendingStack.current = ghost && { ghost, dir: back ? 'back' : 'forward', top }
   }, [location, navType])
 
+  useLayoutEffect(() => {
+    const p = pendingStack.current
+    pendingStack.current = null
+    if (p) startStack(p.ghost, p.dir, p.top)
+  }, [shown])
+
   return shown
+}
+
+/* ---------- the stacked slide (phone) ----------
+ * Like a native navigation stack: going forward the new page slides in from the right edge over
+ * the old one, which drifts a little to the left and darkens; going back the page slides out to the
+ * right and uncovers the one before. The old page is gone from React the moment the route changes,
+ * so what slides away is a still copy of its DOM, taken just before (index.css, "stacked slide").
+ * While the slide runs, the new page is a viewport-high box scrolled to where the window will be,
+ * so its fixed and sticky bars sit where they belong instead of at the bottom of a tall page.
+ */
+
+const PAGE = '.shell-main > .page-enter'
+let finishStack = () => {}
+
+function stackSlides(): boolean {
+  return matchMedia('(max-width: 767px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** A still copy of the page on screen, laid over the viewport exactly where it is now. */
+function copyPage(): HTMLElement | null {
+  const page = document.querySelector<HTMLElement>(PAGE)
+  if (!page) return null
+  const rect = page.getBoundingClientRect()
+  const copy = page.cloneNode(true) as HTMLElement
+  copy.className = 'page-ghost-copy'
+  Object.assign(copy.style, { top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px` })
+  copy.querySelectorAll('video, audio, iframe').forEach((el) => el.remove())
+
+  // what a copy doesn't carry over: drawn canvases and scrolled boxes (chat, carousels)
+  const from = page.querySelectorAll<HTMLElement>('*')
+  const to = copy.querySelectorAll<HTMLElement>('*')
+  const scrolled: [HTMLElement, number, number][] = []
+  from.forEach((el, i) => {
+    const twin = to[i]
+    if (!twin) return
+    if (el instanceof HTMLCanvasElement && twin instanceof HTMLCanvasElement && el.width && el.height) {
+      try { twin.getContext('2d')?.drawImage(el, 0, 0) } catch { /* a tainted or WebGL canvas stays blank */ }
+    }
+    if (el.scrollTop || el.scrollLeft) scrolled.push([twin, el.scrollTop, el.scrollLeft])
+  })
+
+  const ghost = document.createElement('div')
+  ghost.className = 'page-ghost'
+  ghost.inert = true
+  ghost.setAttribute('aria-hidden', 'true')
+  const layer = document.createElement('div')
+  layer.className = 'page-ghost-layer'
+  layer.append(copy)
+  const shade = document.createElement('div')
+  shade.className = 'page-ghost-shade'
+  ghost.append(shade, layer)
+  ;(ghost as HTMLElement & { restoreScroll?: () => void }).restoreScroll = () =>
+    scrolled.forEach(([el, top, left]) => { el.scrollTop = top; el.scrollLeft = left })
+  return ghost
+}
+
+function startStack(ghost: HTMLElement, dir: 'forward' | 'back', top: number) {
+  const page = document.querySelector<HTMLElement>(PAGE)
+  const main = page?.parentElement
+  if (!page || !main) return
+  const root = document.documentElement
+  root.dataset.pageStack = dir
+  // forward: the copy lies under the new page; back: over it
+  if (dir === 'forward') main.prepend(ghost)
+  else main.append(ghost)
+  ;(ghost as HTMLElement & { restoreScroll?: () => void }).restoreScroll?.()
+  page.scrollTop = top
+
+  let done = false
+  const finish = () => {
+    if (done) return
+    done = true
+    clearTimeout(timer)
+    page.removeEventListener('animationend', onEnd)
+    ghost.remove()
+    delete root.dataset.pageStack
+    window.scrollTo({ top, behavior: 'instant' })
+    finishStack = () => {}
+  }
+  const onEnd = (e: AnimationEvent) => { if (e.target === page) finish() }
+  page.addEventListener('animationend', onEnd)
+  const timer = setTimeout(finish, 700) // in case the animation never runs (tab in the background)
+  finishStack = finish
 }

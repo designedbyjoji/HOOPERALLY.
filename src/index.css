@@ -3553,6 +3553,42 @@ span.gd-host-chip:hover { background-color: transparent; }
   :root[data-page-nav] .page-enter { animation: none; }
 }
 
+/* stacked slide (phone; lib/pageTransition.ts): the new page comes in from the right edge over a
+   still copy of the old one, which drifts left and darkens; going back the copy slides off to the
+   right and uncovers the previous page. The timing is close to iOS's own push. */
+.page-ghost {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+}
+.page-ghost-layer { position: absolute; inset: 0; overflow: hidden; }
+.page-ghost-copy { position: absolute; margin: 0; }
+/* the copy is a picture of the page as it was: nothing in it starts over */
+.page-ghost-copy, .page-ghost-copy * {
+  animation-delay: -60s !important; animation-play-state: paused !important; transition: none !important;
+}
+.page-ghost-shade { position: absolute; inset: 0; background: #000; opacity: 0; }
+
+:root[data-page-stack] .page-enter {
+  height: 100dvh; overflow: hidden; background: var(--bg);
+  animation-duration: .4s; animation-timing-function: cubic-bezier(.32, .72, 0, 1);
+}
+:root[data-page-stack="forward"] .page-enter { animation-name: stack-in; box-shadow: -10px 0 30px rgb(0 0 0 / .35); }
+:root[data-page-stack="forward"] .page-ghost-layer { animation: stack-under .4s cubic-bezier(.32, .72, 0, 1) forwards; }
+:root[data-page-stack="forward"] .page-ghost-shade { z-index: 1; animation: stack-dim .4s cubic-bezier(.32, .72, 0, 1) forwards; }
+
+:root[data-page-stack="back"] .page-enter { animation-name: stack-uncover; }
+:root[data-page-stack="back"] .page-ghost-layer {
+  background: var(--bg); box-shadow: -10px 0 30px rgb(0 0 0 / .35);
+  animation: stack-out .4s cubic-bezier(.32, .72, 0, 1) forwards;
+}
+:root[data-page-stack="back"] .page-ghost-shade { animation: stack-undim .4s cubic-bezier(.32, .72, 0, 1) forwards; }
+
+@keyframes stack-in      { from { transform: translate3d(100%, 0, 0); } }
+@keyframes stack-under   { to { transform: translate3d(-30%, 0, 0); } }
+@keyframes stack-dim     { to { opacity: .3; } }
+@keyframes stack-uncover { from { transform: translate3d(-30%, 0, 0); } }
+@keyframes stack-out     { to { transform: translate3d(100%, 0, 0); } }
+@keyframes stack-undim   { from { opacity: .3; } to { opacity: 0; } }
+
 /* ---------- 賽事錄影 (GameCam) ----------
    The canvas is the video: 16 : 9, as big as fits. Buttons over it are not recorded. */
 .gc-page {
