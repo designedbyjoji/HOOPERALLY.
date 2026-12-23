@@ -9,7 +9,7 @@
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>用來找出你附近的球場與球局。HOOPERALLY. 只在你使用 App 時讀取位置。</string>
 	<key>NSCameraUsageDescription</key>
-	<string>用來錄下比賽影片（賽事錄影），以及拍攝頭貼與球鞋照片。</string>
+	<string>用來錄下比賽影片（賽事錄影）、拍攝頭貼與球鞋照片，以及掃描球友的 QR code 互加好友。</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>賽事錄影時一併錄下現場聲音。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
