@@ -26,9 +26,18 @@ export function Notifications() {
     toast(r.ok ? `你和 ${n.user.displayName} 已成為好友` : r.error)
   }
 
+  // Today / yesterday / this week / earlier, like the list is read: newest first.
+  const groups: { title: string; items: Notification[] }[] = []
+  for (const n of list) {
+    const title = groupOf(n.at)
+    const last = groups[groups.length - 1]
+    if (last?.title === title) last.items.push(n)
+    else groups.push({ title, items: [n] })
+  }
+
   return (
     <div className="page">
-      <PageHead lines={['NOTICE.', 'BOARD.']} label="通知" />
+      <PageHead lines={['NOTIFICATIONS.']} label="通知" />
 
       {list.length === 0 ? (
         <p className="chat-empty">
@@ -37,36 +46,45 @@ export function Notifications() {
           有人加你好友、邀請你打球或加入你的球局，都會出現在這裡。
         </p>
       ) : (
-        <div className="thread-cards">
-          {list.map((n) => {
-            const fresh = n.at > seenBefore
-            return (
-              <div key={n.id} className={'thread-card noti-card' + (fresh ? ' unread' : '')}>
-                <Link to={n.kind === 'friend' ? `/user/${n.user.id}` : `/game/${n.game.id}`} className="noti-main">
-                  <Avatar user={n.user} size={56} />
-                  <div className="thread-text">
-                    <b>
-                      <span className="ellipsis">{n.user.displayName}</span>
-                      {fresh && <i className="unread-dot" aria-hidden />}
-                    </b>
-                    <span className="noti-line">{line(n)}</span>
+        groups.map((g) => (
+          <section key={g.title}>
+            <h2 className="home-title">{g.title}</h2>
+            <div className="noti-list">
+              {g.items.map((n) => {
+                const fresh = n.at > seenBefore
+                return (
+                  <div key={n.id} className={'noti-card' + (fresh ? ' unread' : '')}>
+                    <Link to={n.kind === 'friend' ? `/user/${n.user.id}` : `/game/${n.game.id}`} className="noti-main">
+                      <Avatar user={n.user} size={52} />
+                      <p className="noti-text">
+                        <b>{n.user.displayName}</b> {line(n)}
+                        {n.at > 0 && <time dateTime={new Date(n.at).toISOString()}>{timeAgo(n.at)}</time>}
+                      </p>
+                      {fresh && <i className="unread-dot" aria-label="新通知" />}
+                    </Link>
+                    {n.kind === 'friend' && (
+                      <button type="button" className="glass-chip noti-accept" disabled={busy === n.id} onClick={() => accept(n)}>
+                        接受
+                      </button>
+                    )}
                   </div>
-                </Link>
-                <div className="noti-side">
-                  {n.at > 0 && <time dateTime={new Date(n.at).toISOString()}>{timeAgo(n.at)}</time>}
-                  {n.kind === 'friend' && (
-                    <button type="button" className="glass-chip noti-accept" disabled={busy === n.id} onClick={() => accept(n)}>
-                      接受
-                    </button>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
+                )
+              })}
+            </div>
+          </section>
+        ))
       )}
     </div>
   )
+}
+
+function groupOf(at: number, now = new Date()): string {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const day = 24 * 60 * 60 * 1000
+  if (at >= today) return '今天'
+  if (at >= today - day) return '昨天'
+  if (at >= today - 6 * day) return '過去 7 天'
+  return '更早'
 }
 
 function line(n: Notification): string {

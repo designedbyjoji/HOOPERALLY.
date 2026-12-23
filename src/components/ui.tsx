@@ -339,7 +339,7 @@ function useLongPress(onStart: () => void, onLong: () => void) {
 }
 
 /** Two-line Dela Gothic heading, e.g. HOOPER. / RALLY. or CREATE. / GAME. */
-export function PageHead({ lines, label, right }: { lines: [string, string]; label?: string; right?: ReactNode }) {
+export function PageHead({ lines, label, right }: { lines: [string, string?]; label?: string; right?: ReactNode }) {
   // The fade under the heading only shows once content has scrolled under it.
   const [scrolled, setScrolled] = useState(() => window.scrollY > 0)
   useEffect(() => {
@@ -352,8 +352,12 @@ export function PageHead({ lines, label, right }: { lines: [string, string]; lab
     <header className={'page-head' + (scrolled ? ' scrolled' : '')}>
       <h1 className="wordmark" aria-label={label}>
         {lines[0]}
-        <br />
-        {lines[1]}
+        {lines[1] && (
+          <>
+            <br />
+            {lines[1]}
+          </>
+        )}
       </h1>
       {right}
     </header>

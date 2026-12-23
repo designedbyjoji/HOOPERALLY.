@@ -260,17 +260,31 @@ const actions: Record<string, Handler> = {
     const id = str(a, 'id')
     const sql = db()
     // Lock the game row so two people can't take the last spot at the same time.
-    const [, , [state]] = await sql.transaction([
+    const [, added, [state]] = await sql.transaction([
       sql`select id from games where id = ${id} for update`,
       sql`insert into game_players (game_id, user_id)
           select g.id, ${me} from games g
           where g.id = ${id} and (select count(*) from game_players p where p.game_id = g.id) < g.capacity
-          on conflict do nothing`,
+          on conflict do nothing
+          returning user_id`,
       sql`select exists(select 1 from games where id = ${id}) as found,
-                 exists(select 1 from game_players where game_id = ${id} and user_id = ${me}) as joined`,
+                 exists(select 1 from game_players where game_id = ${id} and user_id = ${me}) as joined,
+                 (select host_id from games where id = ${id}) as host,
+                 (select title from games where id = ${id}) as title,
+                 (select display_name from users where id = ${me}) as name`,
     ])
     if (!state.found) throw new Fail('找不到這個球局', 404)
     if (!state.joined) throw new Fail('球局已額滿')
+    // 通知 the host, only when this call is what added the player (not a repeat tap).
+    if (added.length && state.host !== me) {
+      // Awaited: a serverless function may be frozen as soon as it responds. pushIfAway never throws.
+      await pushIfAway(state.host, {
+        title: state.name ?? 'HOOPERALLY.',
+        body: `加入了你的球局：${state.title}`,
+        url: '/#/notifications',
+        tag: `join-${id}`,
+      })
+    }
   },
 
   async leaveGame(me, a) {

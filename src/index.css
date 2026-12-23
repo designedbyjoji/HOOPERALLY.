@@ -103,13 +103,23 @@ body { background: var(--bg); }
 .mt-4 { margin-top: 4px; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 通知: a thread card whose left side links on and whose right side can hold 接受 */
-.noti-card { grid-template-columns: minmax(0, 1fr) auto; }
-.noti-main { display: flex; align-items: center; gap: 18px; min-width: 0; color: #fff; }
-.noti-line { font-size: 14.5px; font-weight: 500; line-height: 1.45; color: rgb(255 255 255 / .5); }
-.noti-card.unread .noti-line { color: #fff; }
-.noti-side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-.noti-accept { padding: 6px 14px; font-size: 14px; cursor: pointer; }
+/* 通知: one paragraph per notification (name, what happened, when), wrapping as long as it needs */
+.noti-list { display: flex; flex-direction: column; gap: 12px; }
+.noti-card {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 16px 14px 18px; border-radius: 10px;
+  background: var(--surface); box-shadow: 0 8px 16px rgb(0 0 0 / .35);
+}
+.noti-main { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; color: #fff; }
+.noti-main:active { opacity: .8; }
+.noti-text {
+  flex: 1; min-width: 0; margin: 0;
+  font-size: 15px; font-weight: 500; line-height: 1.5; color: rgb(255 255 255 / .72); overflow-wrap: anywhere;
+}
+.noti-text b { font-weight: 700; color: #fff; }
+.noti-text time { margin-left: 6px; font-size: 13.5px; color: rgb(255 255 255 / .45); white-space: nowrap; }
+.noti-card.unread .noti-text { color: #fff; }
+.noti-accept { flex: none; padding: 7px 14px; font-size: 14px; cursor: pointer; }
 .noti-accept:disabled { opacity: .5; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .stack-8 { display: flex; flex-direction: column; gap: 8px; }
