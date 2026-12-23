@@ -104,6 +104,16 @@ body { background: var(--bg); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 通知: one paragraph per notification (name, what happened, when), wrapping as long as it needs */
+/* 今天 / 昨天 / …: a heading that folds its group (the fold and chevron come from .dmenu-*) */
+.noti-group-head { display: flex; align-items: center; gap: 10px; width: 100%; margin: 40px 0 18px; padding: 4px 0; text-align: left; color: #fff; }
+.noti-group-head h2 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: .03em; }
+.noti-group-count { margin-left: auto; font-size: 13px; font-weight: 500; color: rgb(255 255 255 / .55); }
+.noti-chev { rotate: 0deg; }
+.noti-group.open .noti-chev { rotate: 90deg; }
+.noti-group.open .noti-fold { grid-template-rows: 1fr; }
+/* room inside the clip for the cards' shadows */
+.noti-fold .dmenu-clip { margin: -4px -16px 0; padding: 4px 16px 0; }
+.noti-group.open .noti-fold .dmenu-clip { padding-bottom: 18px; margin-bottom: -18px; }
 .noti-list { display: flex; flex-direction: column; gap: 12px; }
 .noti-card {
   display: flex; align-items: center; gap: 12px;

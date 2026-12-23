@@ -18,6 +18,15 @@ export function Notifications() {
     if (newest) markNotificationsSeen(me.id, newest)
   }, [me.id, newest])
 
+  // 今天 / 昨天 / …: each group folds; all start open
+  const [closed, setClosed] = useState<Set<string>>(() => new Set())
+  const toggle = (title: string) =>
+    setClosed((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(title)) next.add(title)
+      return next
+    })
+
   const [busy, setBusy] = useState<string | null>(null)
   const accept = async (n: Notification) => {
     setBusy(n.id)
@@ -46,33 +55,46 @@ export function Notifications() {
           有人加你好友、接受你的好友邀請、邀請你打球或加入你的球局，都會出現在這裡。
         </p>
       ) : (
-        groups.map((g) => (
-          <section key={g.title}>
-            <h2 className="home-title">{g.title}</h2>
-            <div className="noti-list">
-              {g.items.map((n) => {
-                const fresh = n.at > seenBefore
-                return (
-                  <div key={n.id} className={'noti-card' + (fresh ? ' unread' : '')}>
-                    <Link to={n.kind === 'friend' || n.kind === 'accepted' ? `/user/${n.user.id}` : `/game/${n.game.id}`} className="noti-main">
-                      <Avatar user={n.user} size={52} />
-                      <p className="noti-text">
-                        <b>{n.user.displayName}</b> {line(n)}
-                        {n.at > 0 && <time dateTime={new Date(n.at).toISOString()}>{timeAgo(n.at)}</time>}
-                      </p>
-                      {fresh && <i className="unread-dot" aria-label="新通知" />}
-                    </Link>
-                    {n.kind === 'friend' && (
-                      <button type="button" className="glass-chip noti-accept" disabled={busy === n.id} onClick={() => accept(n)}>
-                        接受
-                      </button>
-                    )}
+        groups.map((g) => {
+          const open = !closed.has(g.title)
+          return (
+            <section key={g.title} className={'noti-group' + (open ? ' open' : '')}>
+              <button type="button" className="noti-group-head" aria-expanded={open} onClick={() => toggle(g.title)}>
+                <h2>{g.title}</h2>
+                <span className="noti-group-count">{g.items.length} 則</span>
+                <span className="dmenu-chev noti-chev" aria-hidden>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 5 7 7-7 7" /></svg>
+                </span>
+              </button>
+              <div className="dmenu-fold noti-fold">
+                <div className="dmenu-clip" inert={!open}>
+                  <div className="noti-list">
+                    {g.items.map((n) => {
+                      const fresh = n.at > seenBefore
+                      return (
+                        <div key={n.id} className={'noti-card' + (fresh ? ' unread' : '')}>
+                          <Link to={n.kind === 'friend' || n.kind === 'accepted' ? `/user/${n.user.id}` : `/game/${n.game.id}`} className="noti-main">
+                            <Avatar user={n.user} size={52} />
+                            <p className="noti-text">
+                              <b>{n.user.displayName}</b> {line(n)}
+                              {n.at > 0 && <time dateTime={new Date(n.at).toISOString()}>{timeAgo(n.at)}</time>}
+                            </p>
+                            {fresh && <i className="unread-dot" aria-label="新通知" />}
+                          </Link>
+                          {n.kind === 'friend' && (
+                            <button type="button" className="glass-chip noti-accept" disabled={busy === n.id} onClick={() => accept(n)}>
+                              接受
+                            </button>
+                          )}
+                        </div>
+                      )
+                    })}
                   </div>
-                )
-              })}
-            </div>
-          </section>
-        ))
+                </div>
+              </div>
+            </section>
+          )
+        })
       )}
     </div>
   )
