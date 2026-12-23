@@ -512,6 +512,7 @@ export function Friends() {
   const { db, acceptFriend } = useStore()
   const me = useMe()
   const { toast } = useUI()
+  const nav = useNavigate()
   const [q, setQ] = useState('')
   const friends = friendsOf(db, me.id)
   const requests = incomingRequests(db, me.id)
@@ -522,51 +523,63 @@ export function Friends() {
   const others = (found ?? []).filter((u) => u.id !== me.id && friendStatus(db, me.id, u.id) === 'none')
 
   return (
-    <div className="screen narrow">
-      <TopBar title={<>好友<div className="muted small">{friends.length} 位</div></>} />
-      <label className="search">
-        <IconSearch width={16} height={16} />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋名稱或帳號" aria-label="搜尋好友" />
-      </label>
+    <div className="set-page">
+      <header className="gmap-head set-head">
+        <button type="button" className="gmap-back" onClick={() => (history.length > 1 ? nav(-1) : nav('/me'))} aria-label="返回">
+          <IconBack width={26} height={26} />
+        </button>
+        <h1 className="gmap-title">
+          <span className="wordmark">FRIENDS</span>
+          <span className="gmap-sub">好友</span>
+        </h1>
+        <span className="fr-count" aria-label={`${friends.length} 位好友`}>{friends.length}</span>
+      </header>
 
-      {requests.length > 0 && (
-        <section className="section">
-          <h2 className="section-title">好友邀請</h2>
-          {requests.map((u) => (
-            <div className="person-row" key={u.id}>
-              <Link to={`/user/${u.id}`} className="person-main"><Avatar user={u} size={42} /><div><b>{u.displayName}</b><div className="muted small">@{u.handle}</div></div></Link>
-              <button className="btn btn-small btn-primary" onClick={async () => {
-                const r = await acceptFriend(u.id)
-                if (!r.ok) toast(r.error)
-              }}>接受</button>
-            </div>
-          ))}
-        </section>
-      )}
+      <div className="page fr-body">
+        <label className="glass-search">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜尋名稱或帳號" aria-label="搜尋好友" type="search" />
+          <IconSearch width={26} height={26} strokeWidth={2.2} />
+        </label>
 
-      <section className="section">
-        {friends.filter(match).length === 0 ? (
-          <Empty>{q ? '沒有符合的好友' : '還沒有好友，參加球局認識新球友吧！'}</Empty>
-        ) : (
-          friends.filter(match).map((u) => (
-            <div className="person-row" key={u.id}>
-              <Link to={`/user/${u.id}`} className="person-main"><Avatar user={u} size={42} /><div><b>{u.displayName}</b><div className="muted small">@{u.handle}</div></div></Link>
-              <Link to={`/chat/${u.id}`} className="icon-btn friend-chat" aria-label={`私訊 ${u.displayName}`}><IconWalkie width={14} height={22} /></Link>
-            </div>
-          ))
+        {requests.length > 0 && (
+          <section className="section">
+            <h2 className="section-title">好友邀請</h2>
+            {requests.map((u) => (
+              <div className="person-row" key={u.id}>
+                <Link to={`/user/${u.id}`} className="person-main"><Avatar user={u} size={42} /><div><b>{u.displayName}</b><div className="muted small">@{u.handle}</div></div></Link>
+                <button className="btn btn-small btn-primary" onClick={async () => {
+                  const r = await acceptFriend(u.id)
+                  if (!r.ok) toast(r.error)
+                }}>接受</button>
+              </div>
+            ))}
+          </section>
         )}
-      </section>
 
-      {others.length > 0 && (
         <section className="section">
-          <h2 className="section-title">其他球友</h2>
-          {others.map((u) => (
-            <div className="person-row" key={u.id}>
-              <Link to={`/user/${u.id}`} className="person-main"><Avatar user={u} size={42} /><div><b>{u.displayName}</b><div className="muted small">@{u.handle}</div></div></Link>
-            </div>
-          ))}
+          {friends.filter(match).length === 0 ? (
+            <Empty>{q ? '沒有符合的好友' : '還沒有好友，參加球局認識新球友吧！'}</Empty>
+          ) : (
+            friends.filter(match).map((u) => (
+              <div className="person-row" key={u.id}>
+                <Link to={`/user/${u.id}`} className="person-main"><Avatar user={u} size={42} /><div><b>{u.displayName}</b><div className="muted small">@{u.handle}</div></div></Link>
+                <Link to={`/chat/${u.id}`} className="icon-btn friend-chat" aria-label={`私訊 ${u.displayName}`}><IconWalkie width={14} height={22} /></Link>
+              </div>
+            ))
+          )}
         </section>
-      )}
+
+        {others.length > 0 && (
+          <section className="section">
+            <h2 className="section-title">其他球友</h2>
+            {others.map((u) => (
+              <div className="person-row" key={u.id}>
+                <Link to={`/user/${u.id}`} className="person-main"><Avatar user={u} size={42} /><div><b>{u.displayName}</b><div className="muted small">@{u.handle}</div></div></Link>
+              </div>
+            ))}
+          </section>
+        )}
+      </div>
     </div>
   )
 }

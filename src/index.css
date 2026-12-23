@@ -2882,6 +2882,9 @@ html.sideways .cb-team, html.sideways .cb-pill.t2 .cb-team { margin: -4px 0 2px;
 html.sideways .cb-pen { top: calc(100% + 12px); }
 
 /* friends list: walkie in place of the 私訊 button; cut-outs match the button fill */
+.fr-body { max-width: 640px; margin: 0 auto; }
+.fr-body .glass-search { margin: 26px 0 22px; }
+.fr-count { grid-column: 3; justify-self: end; padding-right: 4px; font: 700 15px var(--font-num); letter-spacing: .02em; color: rgb(255 255 255 / .8); white-space: nowrap; }
 .friend-chat { --icon-cut: var(--surface-2); color: #fff; flex: none; }
 .friend-chat:hover { --icon-cut: #353535; }
 
