@@ -84,6 +84,8 @@ export interface Friendship {
   status: 'pending' | 'accepted'
   /** When the request was sent. */
   at?: number
+  /** When it was accepted (null for friendships accepted before this was recorded). */
+  acceptedAt?: number | null
 }
 
 export type MessageKind = 'text' | 'game'

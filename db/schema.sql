@@ -67,6 +67,8 @@ create table if not exists friendships (
   status     text not null check (status in ('pending', 'accepted')),
   created_at timestamptz not null default now()
 );
+-- when the request was accepted, for 通知 (null for friendships accepted before this column existed)
+alter table friendships add column if not exists accepted_at timestamptz;
 create index if not exists friendships_from on friendships (from_id);
 create index if not exists friendships_to on friendships (to_id);
 

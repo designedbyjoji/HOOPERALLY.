@@ -146,7 +146,7 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
       [me, since],
     ),
     sql.query(
-      `select pair_key as key, from_id as "from", to_id as "to", status, ${MS('created_at')} as at
+      `select pair_key as key, from_id as "from", to_id as "to", status, ${MS('created_at')} as at, ${MS('accepted_at')} as "acceptedAt"
        from friendships where from_id = $1 or to_id = $1`,
       [me],
     ),

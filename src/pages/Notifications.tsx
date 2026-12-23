@@ -43,7 +43,7 @@ export function Notifications() {
         <p className="chat-empty">
           還沒有通知。
           <br />
-          有人加你好友、邀請你打球或加入你的球局，都會出現在這裡。
+          有人加你好友、接受你的好友邀請、邀請你打球或加入你的球局，都會出現在這裡。
         </p>
       ) : (
         groups.map((g) => (
@@ -54,7 +54,7 @@ export function Notifications() {
                 const fresh = n.at > seenBefore
                 return (
                   <div key={n.id} className={'noti-card' + (fresh ? ' unread' : '')}>
-                    <Link to={n.kind === 'friend' ? `/user/${n.user.id}` : `/game/${n.game.id}`} className="noti-main">
+                    <Link to={n.kind === 'friend' || n.kind === 'accepted' ? `/user/${n.user.id}` : `/game/${n.game.id}`} className="noti-main">
                       <Avatar user={n.user} size={52} />
                       <p className="noti-text">
                         <b>{n.user.displayName}</b> {line(n)}
@@ -91,6 +91,8 @@ function line(n: Notification): string {
   switch (n.kind) {
     case 'friend':
       return '想加你為好友'
+    case 'accepted':
+      return '接受了你的好友邀請，你們現在是好友了'
     case 'invite':
       return `邀請你加入球局：${n.game.title}`
     case 'joined':

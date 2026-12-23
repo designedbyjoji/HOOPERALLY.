@@ -332,11 +332,20 @@ const actions: Record<string, Handler> = {
 
   async acceptFriend(me, a) {
     const from = str(a, 'fromId')
-    const rows = await db()`
-      update friendships set status = 'accepted'
+    const sql = db()
+    const rows = await sql`
+      update friendships set status = 'accepted', accepted_at = now()
       where pair_key = ${threadKeyOf(me, from)} and to_id = ${me} and status = 'pending'
       returning pair_key`
     if (!rows.length) throw new Fail('找不到這個好友邀請', 404)
+    const [accepter] = (await sql`select display_name from users where id = ${me}`) as { display_name: string }[]
+    // Awaited: a serverless function may be frozen as soon as it responds. pushIfAway never throws.
+    await pushIfAway(from, {
+      title: accepter?.display_name ?? 'HOOPERALLY.',
+      body: '接受了你的好友邀請',
+      url: '/#/notifications',
+      tag: `friend-${me}`,
+    })
   },
 
   async removeFriend(me, a) {

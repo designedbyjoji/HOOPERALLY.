@@ -1,6 +1,7 @@
 /**
  * 通知: what happened to the user, worked out from the state the app already has (no table of its own):
  * - someone sent a friend request (still pending)
+ * - someone accepted the user's friend request
  * - a host sent a game to the user in chat (邀請加入球局)
  * - someone joined a game the user hosts
  * Whether they were seen is remembered per device, as the newest time the user has looked at the list
@@ -12,6 +13,7 @@ import { userOf } from './selectors'
 
 export type Notification =
   | { kind: 'friend'; id: string; at: number; user: User }
+  | { kind: 'accepted'; id: string; at: number; user: User }
   | { kind: 'invite'; id: string; at: number; user: User; game: Game }
   | { kind: 'joined'; id: string; at: number; user: User; game: Game }
 
@@ -22,9 +24,13 @@ const MAX = 60
 export function notificationsOf(db: DB, meId: string, now = Date.now()): Notification[] {
   const out: Notification[] = []
   for (const f of db.friendships) {
-    if (f.status !== 'pending' || f.to !== meId) continue
-    const user = userOf(db, f.from)
-    if (user) out.push({ kind: 'friend', id: `f:${f.key}`, at: f.at ?? 0, user })
+    if (f.status === 'pending' && f.to === meId) {
+      const user = userOf(db, f.from)
+      if (user) out.push({ kind: 'friend', id: `f:${f.key}`, at: f.at ?? 0, user })
+    } else if (f.status === 'accepted' && f.from === meId && f.acceptedAt) {
+      const user = userOf(db, f.to)
+      if (user) out.push({ kind: 'accepted', id: `a:${f.key}`, at: f.acceptedAt, user })
+    }
   }
   for (const m of db.messages) {
     if (m.kind !== 'game' || m.fromId === meId || !m.threadKey.split('|').includes(meId)) continue
