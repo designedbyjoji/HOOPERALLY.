@@ -256,7 +256,13 @@ export function AppNav({ hideOnPhone }: { hideOnPhone: boolean }) {
       <div className="app-nav-items" ref={listRef}>
         <span className="nav-pill" ref={pillRef} aria-hidden />
         {items.map((it) => (
-          <NavLink key={it.to} to={it.to} end={it.end} aria-label={it.aria ?? it.label} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}>
+          <NavLink key={it.to} to={it.to} end={it.end} aria-label={it.aria ?? it.label} className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}
+            onClick={(e) => {
+              // already on this page (e.g. 主頁 scrolled down): tapping it again goes back to the top, like iOS tab bars
+              if (pathname !== it.to) return
+              e.preventDefault()
+              window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+            }}>
             {it.icon}
             <span className="nav-label">{it.label}</span>
             {!!it.badge && <span className="nav-badge" aria-hidden>{it.badge > 9 ? '9+' : it.badge}</span>}
