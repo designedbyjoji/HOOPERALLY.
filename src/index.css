@@ -3568,7 +3568,7 @@ span.gd-host-chip:hover { background-color: transparent; }
 .page-ghost-shade { position: absolute; inset: 0; background: #000; opacity: 0; }
 
 :root[data-page-stack] .page-enter {
-  height: 100dvh; overflow: hidden; background: var(--bg);
+  position: relative; height: 100dvh; overflow: hidden; /* top and margin-bottom set from pageTransition.ts */ background: var(--bg);
   animation-duration: .4s; animation-timing-function: cubic-bezier(.32, .72, 0, 1);
 }
 :root[data-page-stack="forward"] .page-enter { animation-name: stack-in; box-shadow: -10px 0 30px rgb(0 0 0 / .35); }

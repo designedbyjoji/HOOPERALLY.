@@ -67,11 +67,19 @@ export function useTransitionLocation(): Location {
     // Home is the bottom of the stack: reaching it any way (tab bar, logo, a page sending you home)
     // slides it in from the left, as going back does
     const dir = back || location.pathname === '/' ? 'back' : 'forward'
+    const top = back ? (scrolls.current.get(location.key) ?? 0) : 0
+    // Until the new page is in and locked (startStack), the document must stay tall enough for the
+    // scroll it will have: emptied for a moment, it would let the browser clamp the window to the top,
+    // and Safari can keep that clamp, so the page slid in from the top and jumped down when it ended.
+    const stack = !swipe && stackSlides()
+    if (stack) document.body.style.minHeight = `${Math.max(root.scrollHeight, top + window.innerHeight)}px`
+    // copied before the direction is set: that mark gives every .page-enter, the one being left too,
+    // the plain slide-in, which would first shift it 24px and the copy with it (a jump as the slide starts)
+    const ghost = stack ? copyPage() : null
+    if (!ghost) document.body.style.minHeight = ''
     if (swipe) delete root.dataset.pageNav // swipe: no slide
     else root.dataset.pageNav = dir
-    const ghost = !swipe && stackSlides() ? copyPage() : null
     flushSync(() => setShown(location))
-    const top = back ? (scrolls.current.get(location.key) ?? 0) : 0
     window.scrollTo({ top, behavior: 'instant' })
     // flushSync can't render from inside an effect, so the new page is only in the DOM on the next commit
     pendingStack.current = ghost && { ghost, dir, top }
@@ -90,9 +98,12 @@ export function useTransitionLocation(): Location {
  * Like a native navigation stack: going forward the new page slides in from the right edge over
  * the old one, which drifts a little to the left and darkens; going back the page slides out to the
  * right and uncovers the one before. The old page is gone from React the moment the route changes,
- * so what slides away is a still copy of its DOM, taken just before (index.css, "stacked slide").
+ * so what slides away is its DOM, taken out of the page box just before (index.css, "stacked slide").
  * While the slide runs, the new page is a viewport-high box scrolled to where the window will be,
- * so its fixed and sticky bars sit where they belong instead of at the bottom of a tall page.
+ * so its fixed and sticky bars sit where they belong instead of at the bottom of a tall page. The
+ * window itself is scrolled there too, with the box moved down to meet it and the rest of the
+ * page's height kept below it: whatever reads the window's scroll (the heading's fade, About's
+ * scroll motion) sees the real value from the first frame, and nothing changes when the box lets go.
  */
 
 const PAGE = '.shell-main > .page-enter'
@@ -102,28 +113,28 @@ function stackSlides(): boolean {
   return matchMedia('(max-width: 767px)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** A still copy of the page on screen, laid over the viewport exactly where it is now. */
+/**
+ * The page on screen, moved into a layer over the viewport exactly where it is now. Its real nodes
+ * move, not a copy: React drops the emptied page box on the next commit anyway, and a copy would
+ * lose what only the live page holds (a map drawn with WebGL, decoded pictures, running video).
+ * The layer goes in at once, so the page never leaves the screen even for a frame.
+ */
 function copyPage(): HTMLElement | null {
   const page = document.querySelector<HTMLElement>(PAGE)
-  if (!page) return null
+  const main = page?.parentElement
+  if (!page || !main) return null
   const rect = page.getBoundingClientRect()
-  const copy = page.cloneNode(true) as HTMLElement
+  // scroll offsets don't survive a move: note them first (chat, carousels)
+  const scrolled: [HTMLElement, number, number][] = []
+  page.querySelectorAll<HTMLElement>('*').forEach((el) => {
+    if (el.scrollTop || el.scrollLeft) scrolled.push([el, el.scrollTop, el.scrollLeft])
+  })
+
+  const copy = document.createElement('div')
   copy.className = 'page-ghost-copy'
   Object.assign(copy.style, { top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px` })
-  copy.querySelectorAll('video, audio, iframe').forEach((el) => el.remove())
-
-  // what a copy doesn't carry over: drawn canvases and scrolled boxes (chat, carousels)
-  const from = page.querySelectorAll<HTMLElement>('*')
-  const to = copy.querySelectorAll<HTMLElement>('*')
-  const scrolled: [HTMLElement, number, number][] = []
-  from.forEach((el, i) => {
-    const twin = to[i]
-    if (!twin) return
-    if (el instanceof HTMLCanvasElement && twin instanceof HTMLCanvasElement && el.width && el.height) {
-      try { twin.getContext('2d')?.drawImage(el, 0, 0) } catch { /* a tainted or WebGL canvas stays blank */ }
-    }
-    if (el.scrollTop || el.scrollLeft) scrolled.push([twin, el.scrollTop, el.scrollLeft])
-  })
+  copy.append(...page.childNodes)
+  copy.querySelectorAll('video, audio').forEach((el) => (el as HTMLMediaElement).pause())
 
   const ghost = document.createElement('div')
   ghost.className = 'page-ghost'
@@ -135,21 +146,33 @@ function copyPage(): HTMLElement | null {
   const shade = document.createElement('div')
   shade.className = 'page-ghost-shade'
   ghost.append(shade, layer)
-  ;(ghost as HTMLElement & { restoreScroll?: () => void }).restoreScroll = () =>
-    scrolled.forEach(([el, top, left]) => { el.scrollTop = top; el.scrollLeft = left })
+  main.append(ghost)
+  scrolled.forEach(([el, top, left]) => { el.scrollTop = top; el.scrollLeft = left })
   return ghost
 }
 
 function startStack(ghost: HTMLElement, dir: 'forward' | 'back', top: number) {
   const page = document.querySelector<HTMLElement>(PAGE)
   const main = page?.parentElement
-  if (!page || !main) return
+  if (!page || !main || ghost.parentElement !== main) {
+    ghost.remove() // the new page isn't one of the shell's (full-screen camera, sign-in)
+    document.body.style.minHeight = ''
+    return
+  }
   const root = document.documentElement
-  root.dataset.pageStack = dir
-  // forward: the copy lies under the new page; back: over it
+  // forward: the old page lies under the new one; back: over it
+  // (moving it resets scroll offsets inside, so they're carried over)
+  const scrolled = [...ghost.querySelectorAll<HTMLElement>('*')].filter((el) => el.scrollTop || el.scrollLeft).map((el) => [el, el.scrollTop, el.scrollLeft] as const)
   if (dir === 'forward') main.prepend(ghost)
   else main.append(ghost)
-  ;(ghost as HTMLElement & { restoreScroll?: () => void }).restoreScroll?.()
+  scrolled.forEach(([el, top, left]) => { el.scrollTop = top; el.scrollLeft = left })
+  const full = page.offsetHeight // measured before the box is locked to one screen
+  root.dataset.pageStack = dir
+  const screen = page.clientHeight
+  page.style.top = `${top}px`
+  page.style.marginBottom = `${Math.max(0, full - top - screen)}px`
+  document.body.style.minHeight = '' // the margin below the locked page holds the height from here
+  window.scrollTo({ top, behavior: 'instant' })
   page.scrollTop = top
 
   let done = false
@@ -163,7 +186,9 @@ function startStack(ghost: HTMLElement, dir: 'forward' | 'back', top: number) {
     // take over the page's animation and play again from transparent, a flash at the end of every slide
     delete root.dataset.pageStack
     delete root.dataset.pageNav
-    window.scrollTo({ top, behavior: 'instant' })
+    page.style.top = ''
+    page.style.marginBottom = ''
+    if (window.scrollY !== top) window.scrollTo({ top, behavior: 'instant' })
     finishStack = () => {}
   }
   const onEnd = (e: AnimationEvent) => { if (e.target === page) finish() }
