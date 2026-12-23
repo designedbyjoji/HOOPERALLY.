@@ -5,6 +5,7 @@
  * Writes: POST /api/action, whose response carries the fresh state.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { rememberLastAccount } from './lastAccount'
 import type { ReactNode } from 'react'
 import type { CardReportReason, DB, Game, Gender, Intensity, Message, Position, Result, User } from '../types'
 import { forgetProvider, providerSignOut } from './auth'
@@ -319,6 +320,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const me = useMemo(() => db.users.find((u) => u.id === meId) ?? null, [db.users, meId])
+  // 上次登入的帳號 on the login page (lib/lastAccount.ts)
+  useEffect(() => {
+    if (me) rememberLastAccount(me)
+  }, [me])
 
   // Notifications: after signing in, tie this browser's subscription (if it has one) to the account.
   const [pushOn, setPushOn] = useState(false)

@@ -114,21 +114,25 @@ export async function renderGoogleButton(
   el: HTMLElement,
   onSignIn: () => void,
   onError: (message: string) => void,
+  /** 'icon': Google's round G-only button (for the round login icons) instead of the wide one. */
+  kind: 'standard' | 'icon' = 'standard',
 ): Promise<void> {
   googleHandler = onSignIn
   googleErrorHandler = onError
   const api = await loadGoogle()
   el.innerHTML = ''
-  api.renderButton(el, {
-    type: 'standard',
-    theme: 'outline',
-    shape: 'pill',
-    size: 'large',
-    text: 'signin_with',
-    logo_alignment: 'left',
-    locale: 'zh-TW',
-    width: Math.min(400, Math.max(200, Math.floor(el.getBoundingClientRect().width))),
-  })
+  api.renderButton(el, kind === 'icon'
+    ? { type: 'icon', theme: 'outline', shape: 'circle', size: 'large', locale: 'zh-TW' }
+    : {
+        type: 'standard',
+        theme: 'outline',
+        shape: 'pill',
+        size: 'large',
+        text: 'signin_with',
+        logo_alignment: 'left',
+        locale: 'zh-TW',
+        width: Math.min(400, Math.max(200, Math.floor(el.getBoundingClientRect().width))),
+      })
 }
 
 /* ---------------- LINE (LIFF) ---------------- */
