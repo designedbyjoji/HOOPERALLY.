@@ -1,0 +1,5 @@
+# The website build needs none of the native app projects (Capacitor iOS / Android),
+# whose Xcode / Gradle build folders alone are thousands of files.
+/ios
+/android
+node_modules
