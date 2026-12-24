@@ -184,7 +184,8 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
     sql.query(
       `select id, title, subtitle, tagline1, tagline2, image, url, organizer, contact,
               to_char(starts_on, 'YYYY-MM-DD') as "startsOn", to_char(ends_on, 'YYYY-MM-DD') as "endsOn",
-              note, status, admin_note as "adminNote", ${MS('created_at')} as "createdAt"
+              note, status, admin_note as "adminNote", ${MS('created_at')} as "createdAt",
+              ${MS('reviewed_at')} as "reviewedAt"
        from event_listings where user_id = $1 order by created_at desc`,
       [me],
     ),

@@ -195,6 +195,8 @@ export interface MyEventListing extends EventListing {
   /** the admin's reason, when rejected or taken down */
   adminNote: string
   createdAt: number
+  /** when an admin last approved, rejected or took it down (shown in 通知) */
+  reviewedAt: number | null
 }
 
 export interface DB {

@@ -132,6 +132,8 @@ body { background: var(--bg); }
 .noti-text b { font-weight: 700; color: #fff; }
 .noti-text time { margin-left: 6px; font-size: 13.5px; color: rgb(255 255 255 / .45); white-space: nowrap; }
 .noti-card.unread .noti-text { color: #fff; }
+.noti-event-pic { flex: none; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; }
+.noti-advice { display: block; margin-top: 4px; padding: 8px 10px; border-radius: 8px; background: rgb(255 255 255 / .08); font-size: 13.5px; line-height: 1.6; color: rgb(255 255 255 / .85); }
 .noti-accept { flex: none; padding: 7px 14px; font-size: 14px; cursor: pointer; }
 .noti-accept:disabled { opacity: .5; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
@@ -5036,20 +5038,15 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .login-saved-row .acct-name { font-size: 16px; }
 .login-saved-row .acct-sub { font-size: 13px; }
 
-/* ---------- 刊登賽事 (LIST YOUR GAME, /events/new) ---------- */
-.evs-body { max-width: 640px; }
-.evs-side, .evs-main { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
-.evs-intro { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-.evs-free { padding: 4px 12px; border-radius: 999px; background: var(--accent); color: #161616; font-size: 12.5px; font-weight: 900; letter-spacing: .12em; }
-.evs-head { margin: 4px 0 0; font-size: 24px; font-weight: 900; letter-spacing: .04em; line-height: 1.35; }
-.evs-lead { margin: 0; font-size: 15px; line-height: 1.8; letter-spacing: .02em; color: rgb(255 255 255 / .72); }
+/* ---------- 刊登賽事 (LIST YOUR GAME, /events/new): steps like 建立球局 ---------- */
+.evs-page { padding-top: 6px; }
+.evs-body { display: flex; flex-direction: column; gap: 28px; }
+.evs-lead { margin: 0 0 14px; font-size: 14px; line-height: 1.7; letter-spacing: .02em; color: rgb(255 255 255 / .72); }
 .evs-preview { display: flex; flex-direction: column; }
 /* no 主視覺 yet: a striped placeholder where it will go */
 .event-card.evs-noimg { background-image: repeating-linear-gradient(135deg, #1d1d1d 0 14px, #191919 14px 28px); }
 .event-card.evs-noimg::before { content: none; }
-.evs-card { gap: 24px; }
-.evs-card-title { margin: 0; font-size: 17px; font-weight: 900; letter-spacing: .08em; }
-.evs-card-title small { margin-left: 8px; font-size: 12.5px; font-weight: 500; letter-spacing: .02em; color: rgb(255 255 255 / .5); }
+.evs-card > .set-field + .set-field { margin-top: 24px; }
 .evs-small { margin-left: 6px; font-size: 11.5px; opacity: .8; }
 .evs-input {
   width: 100%; padding: 4px 0 8px; border: 0; border-bottom: 1.5px solid rgb(255 255 255 / .18); border-radius: 0; outline: 0; background: none;
@@ -5064,8 +5061,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .evs-input-display::placeholder { text-transform: none; }
 .evs-date { min-height: 38px; font-family: var(--font-num); color-scheme: dark; -webkit-appearance: none; appearance: none; }
 .evs-area { min-height: 84px; border-bottom-color: rgb(255 255 255 / .18); }
-.evs-hint { align-self: stretch; margin-top: 10px; text-align: left; font-size: 12.5px; line-height: 1.65; }
-.evs-card > .evs-hint { margin-top: -12px; }
+.evs-hint { margin-top: 10px; font-size: 12px; line-height: 1.65; color: var(--muted); }
 .evs-upload {
   display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px; border-radius: 12px;
   border: 1.5px dashed rgb(255 255 255 / .35); color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .04em; text-align: left;
@@ -5074,16 +5070,28 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .evs-upload.has { border-style: solid; border-color: rgb(255 255 255 / .18); }
 .evs-upload img { width: 96px; aspect-ratio: 8 / 7; border-radius: 8px; object-fit: cover; }
 .evs-upload:active { transform: scale(.99); }
-.evs-terms { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.7; color: rgb(255 255 255 / .82); }
+/* 確認資料 */
+.evs-summary { gap: 30px; }
+.evs-sum-card.event-card { margin-top: 4px; border-radius: 20px; box-shadow: none; padding: 20px 18px 16px; }
+.evs-sum-card .ev-title { font-size: 17px; }
+.evs-sum-card .ev-name, .evs-sum-card .mc-tagline { font-size: 13px; }
+.evs-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; margin: 4px 0 0; font-size: 14px; }
+.evs-facts dt { color: var(--muted); white-space: nowrap; }
+.evs-facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+/* 刊登授權 sheet */
+.evs-consent { max-width: 480px; max-height: 90dvh; overflow-y: auto; }
+.evs-consent-sub { margin: -6px 0 0; font-size: 13.5px; color: var(--muted); }
+.evs-terms { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.7; color: rgb(255 255 255 / .85); }
 .evs-privacy { margin: 0; font-size: 12.5px; line-height: 1.75; color: rgb(255 255 255 / .55); }
 .evs-privacy a { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
-.evs-check { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 700; letter-spacing: .02em; cursor: pointer; }
+.evs-check { display: flex; align-items: center; gap: 12px; margin: 4px 0; font-size: 15px; font-weight: 700; letter-spacing: .02em; cursor: pointer; }
 .evs-check input { position: absolute; opacity: 0; pointer-events: none; }
 .evs-check i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid rgb(255 255 255 / .85); color: #161616; transition: background .15s; }
 .evs-check.on i { background: #fff; }
 .evs-check input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* 我的刊登 */
 .evs-mine { display: flex; flex-direction: column; gap: 10px; }
-.evs-mine .evs-card-title { margin-bottom: 4px; }
+.evs-mine-title { margin: 0 0 4px; font-size: 17px; font-weight: 900; letter-spacing: .08em; }
 .evs-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface); }
 .evs-item > img { flex: none; width: 64px; aspect-ratio: 8 / 7; border-radius: 6px; object-fit: cover; }
 .evs-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -5096,9 +5104,12 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .evs-status.approved { background: rgb(95 210 122 / .18); color: #5fd27a; }
 .evs-status.rejected { background: rgb(255 143 134 / .18); color: #ff8f86; }
 @media (min-width: 1024px) {
-  .evs-body { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 48px; }
-  .evs-side { position: sticky; top: 110px; }
-  .evs-head { font-size: 30px; }
+  .evs-page { max-width: 1100px; }
+  /* 卡片內容: the preview beside the form */
+  .evs-step-0 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 32px 48px; align-items: start; }
+  .evs-step-0 .evs-preview { position: sticky; top: 110px; }
+  .evs-step-0 .evs-mine { grid-column: 1 / -1; }
+  .evs-step-1, .evs-step-2 { max-width: 640px; }
   .evs-lead { font-size: 16px; }
 }
 

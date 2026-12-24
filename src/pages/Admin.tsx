@@ -386,7 +386,7 @@ function EventListings({ items, reload }: { items: AdminEvent[]; reload: () => v
                     className="admin-event-note"
                     value={notes[e.id] ?? ''}
                     maxLength={300}
-                    placeholder={e.status === 'pending' ? '不通過的原因（選填，主辦方看得到）' : '下架原因（選填，主辦方看得到）'}
+                    placeholder={e.status === 'pending' ? '不通過的原因或調整建議（主辦方會在通知看到）' : '下架原因（選填，主辦方會在通知看到）'}
                     onChange={(ev) => setNotes((n) => ({ ...n, [e.id]: ev.target.value }))}
                   />
                 )}

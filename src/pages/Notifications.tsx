@@ -28,7 +28,7 @@ export function Notifications() {
     })
 
   const [busy, setBusy] = useState<string | null>(null)
-  const accept = async (n: Notification) => {
+  const accept = async (n: Extract<Notification, { kind: 'friend' }>) => {
     setBusy(n.id)
     const r = await acceptFriend(n.user.id)
     setBusy(null)
@@ -52,7 +52,7 @@ export function Notifications() {
         <p className="chat-empty">
           還沒有通知。
           <br />
-          有人加你好友、接受你的好友邀請、邀請你打球或加入你的球局，都會出現在這裡。
+          有人加你好友、接受你的好友邀請、邀請你打球或加入你的球局，或你刊登的賽事有審核結果，都會出現在這裡。
         </p>
       ) : (
         groups.map((g) => {
@@ -73,10 +73,14 @@ export function Notifications() {
                       const fresh = n.at > seenBefore
                       return (
                         <div key={n.id} className={'noti-card' + (fresh ? ' unread' : '')}>
-                          <Link to={n.kind === 'friend' || n.kind === 'accepted' ? `/user/${n.user.id}` : `/game/${n.game.id}`} className="noti-main">
-                            <Avatar user={n.user} size={52} />
+                          <Link to={linkOf(n)} className="noti-main">
+                            {n.kind === 'event' ? (
+                              <img className="noti-event-pic" src={n.event.image} alt="" />
+                            ) : (
+                              <Avatar user={n.user} size={52} />
+                            )}
                             <p className="noti-text">
-                              <b>{n.user.displayName}</b> {line(n)}
+                              {n.kind === 'event' ? <EventLine n={n} /> : <><b>{n.user.displayName}</b> {line(n)}</>}
                               {n.at > 0 && <time dateTime={new Date(n.at).toISOString()}>{timeAgo(n.at)}</time>}
                             </p>
                             {fresh && <i className="unread-dot" aria-label="新通知" />}
@@ -109,7 +113,32 @@ function groupOf(at: number, now = new Date()): string {
   return '更早'
 }
 
-function line(n: Notification): string {
+function linkOf(n: Notification): string {
+  if (n.kind === 'event') return '/events/new'
+  return n.kind === 'friend' || n.kind === 'accepted' ? `/user/${n.user.id}` : `/game/${n.game.id}`
+}
+
+/** 賽事刊登's review: 刊登成功, or 未通過 / 下架 with the admin's note (what to change). */
+function EventLine({ n }: { n: Extract<Notification, { kind: 'event' }> }) {
+  const { title, status, adminNote } = n.event
+  if (status === 'approved') return <><b>刊登成功</b> 你的賽事「{title}」已經刊登在首頁「打個比賽？」</>
+  if (status === 'rejected') {
+    return (
+      <>
+        <b>未通過審核</b> 「{title}」這次沒有通過
+        {adminNote ? <span className="noti-advice">調整建議：{adminNote}</span> : '，可以修改後重新送出'}
+      </>
+    )
+  }
+  return (
+    <>
+      <b>已下架</b> 「{title}」已從首頁下架
+      {adminNote && <span className="noti-advice">原因：{adminNote}</span>}
+    </>
+  )
+}
+
+function line(n: Exclude<Notification, { kind: 'event' }>): string {
   switch (n.kind) {
     case 'friend':
       return '想加你為好友'

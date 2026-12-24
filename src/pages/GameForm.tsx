@@ -588,7 +588,7 @@ function HistorySheet({ games, courts, onPick, onClose }: { games: Game[]; court
 }
 
 /** One item on the 確認資料 card: tap (or Enter / Space) to open the step that changes it. */
-function Editable({ label, onEdit, children }: { label: string; onEdit: () => void; children: ReactNode }) {
+export function Editable({ label, onEdit, children }: { label: string; onEdit: () => void; children: ReactNode }) {
   return (
     <div
       className="sum-edit"
@@ -609,12 +609,13 @@ function Editable({ label, onEdit, children }: { label: string; onEdit: () => vo
   )
 }
 
-function Stepper({ step, onBack }: { step: number; onBack: (s: number) => void }) {
-  const last = step === STEPS.length - 1
+/** The steps across the top (also 刊登賽事's). steps: their names, the last being 確認資料. */
+export function Stepper({ step, onBack, steps = STEPS }: { step: number; onBack: (s: number) => void; steps?: readonly string[] }) {
+  const last = step === steps.length - 1
   // The last step (確認資料) only appears once you reach it, as in the design.
-  const shown = last ? STEPS : STEPS.slice(0, -1)
+  const shown = last ? steps : steps.slice(0, -1)
   return (
-    <ol className={'stepper' + (last ? ' with-labels' : '')} aria-label={`第 ${step + 1} 步，共 ${STEPS.length} 步`}>
+    <ol className={'stepper' + (last ? ' with-labels' : '')} aria-label={`第 ${step + 1} 步，共 ${steps.length} 步`}>
       {shown.map((label, i) => (
         <li key={label} className={'stepper-item' + (i < step ? ' done' : i === step ? ' current' : '')} aria-current={i === step ? 'step' : undefined}>
           {i > 0 && <span className="stepper-line" aria-hidden />}
@@ -634,7 +635,7 @@ function Stepper({ step, onBack }: { step: number; onBack: (s: number) => void }
   )
 }
 
-function Card({
+export function Card({
   title,
   sub,
   toggle,
