@@ -208,7 +208,7 @@ export function EventSubmit() {
         </h1>
       </header>
 
-      <div className="page evs-page" style={{ '--evs-head': `${headH}px` } as CSSProperties}>
+      <div className={`page evs-page evs-at-${step}`} style={{ '--evs-head': `${headH}px` } as CSSProperties}>
         {/* phone: the steps (and on 卡片內容 the card) stay at the top while the fields scroll under them */}
         <div className={'evs-sticky' + (step === 0 ? ' with-preview' : '')}>
           <Stepper step={step} onBack={go} steps={STEPS} />
