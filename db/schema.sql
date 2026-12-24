@@ -225,7 +225,7 @@ create table if not exists feedback (
 create index if not exists feedback_user on feedback (user_id, created_at);
 
 -- 賽事刊登 (Home「打個比賽？」, /events/new): a tournament's organizer asks for a card on Home; an admin approves it in 管理後台.
--- title: 主標題 (e.g. 2026 臺大文學院籃球邀請賽). subtitle: 附標題 (e.g. Battle LA.). tagline1/2: the two-line Slogan.
+-- title: 主標題 (e.g. 2027 夏日街頭籃球賽). subtitle: 附標題 (e.g. Summer Hoops). tagline1/2: the two-line Slogan.
 -- image: the 主視覺 (its URL in Vercel Blob). url: where 了解更多 goes. contact / note: for the admin only, never sent to others.
 -- status: pending → approved (shown on Home) / rejected; approved → ended (taken down). consented_at: when the organizer agreed to
 -- let us show the title, Slogan and 主視覺 on Home (see public/privacy.html 第五條).

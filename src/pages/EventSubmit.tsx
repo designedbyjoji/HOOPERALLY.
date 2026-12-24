@@ -170,16 +170,16 @@ export function EventSubmit() {
 
             <label className="set-field">
               <span>主標題 *</span>
-              <input className="evs-input evs-input-big" value={f.title} maxLength={EVENT_LIMITS.title} placeholder="2026 臺大文學院籃球邀請賽" onChange={(e) => set('title', e.target.value)} />
+              <input className="evs-input evs-input-big" value={f.title} maxLength={EVENT_LIMITS.title} placeholder="2027 夏日街頭籃球賽" onChange={(e) => set('title', e.target.value)} />
             </label>
             <label className="set-field">
               <span>附標題</span>
-              <input className="evs-input" value={f.subtitle} maxLength={EVENT_LIMITS.subtitle} placeholder="Battle LA." onChange={(e) => set('subtitle', e.target.value)} />
+              <input className="evs-input" value={f.subtitle} maxLength={EVENT_LIMITS.subtitle} placeholder="Summer Hoops" onChange={(e) => set('subtitle', e.target.value)} />
             </label>
             <div className="set-field">
               <span>Slogan <small className="evs-small">兩行，英文大寫最好看</small></span>
-              <input className="evs-input evs-input-display" value={f.tagline1} maxLength={EVENT_LIMITS.tagline} placeholder="ONE CUP," aria-label="Slogan 第一行" onChange={(e) => set('tagline1', e.target.value)} />
-              <input className="evs-input evs-input-display" value={f.tagline2} maxLength={EVENT_LIMITS.tagline} placeholder="ONE CHAMP." aria-label="Slogan 第二行" onChange={(e) => set('tagline2', e.target.value)} />
+              <input className="evs-input evs-input-display" value={f.tagline1} maxLength={EVENT_LIMITS.tagline} placeholder="HOT COURT," aria-label="Slogan 第一行" onChange={(e) => set('tagline1', e.target.value)} />
+              <input className="evs-input evs-input-display" value={f.tagline2} maxLength={EVENT_LIMITS.tagline} placeholder="COLD BLOOD." aria-label="Slogan 第二行" onChange={(e) => set('tagline2', e.target.value)} />
             </div>
             <label className="set-field">
               <span>賽事連結 *</span>
@@ -192,7 +192,7 @@ export function EventSubmit() {
             <h3 className="evs-card-title">賽事資訊 <small>只有審核人員看得到</small></h3>
             <label className="set-field">
               <span>主辦單位 *</span>
-              <input className="evs-input" value={f.organizer} maxLength={EVENT_LIMITS.organizer} placeholder="例：臺大文學院學生會" onChange={(e) => set('organizer', e.target.value)} />
+              <input className="evs-input" value={f.organizer} maxLength={EVENT_LIMITS.organizer} placeholder="例：夏日街頭籃球協會" onChange={(e) => set('organizer', e.target.value)} />
             </label>
             <label className="set-field">
               <span>聯絡方式 *</span>
