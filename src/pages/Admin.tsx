@@ -330,29 +330,32 @@ function UserFeedback({ items, reload }: { items: FeedbackItem[]; reload: () => 
   )
 }
 
-const EVENT_STATUS: Record<EventStatus, string> = { pending: '待審核', approved: '刊登中', rejected: '未通過', ended: '已下架' }
+const EVENT_STATUS: Record<EventStatus, string> = { pending: '待審核', approved: '刊登中', rejected: '已退回修改', ended: '已下架' }
 
 /**
  * 賽事刊登: what organizers sent from /events/new, waiting ones first. Each shows the card as Home would.
- * 通過 puts it on Home's「打個比賽？」; 不通過 / 下架 can carry a reason, which the organizer sees (and gets as a push).
+ * 通過 puts it on Home's「打個比賽？」. 退回修改 asks for the 修改建議 (what to change): the organizer gets it as a push
+ * and a 通知, and edits what they sent from there. 下架 can carry a reason, shown the same way.
  */
 function EventListings({ items, reload }: { items: AdminEvent[]; reload: () => void }) {
   const { confirm, toast } = useUI()
   const [notes, setNotes] = useState<Record<string, string>>({})
+  const [returning, setReturning] = useState<AdminEvent | null>(null)
   const pending = items.filter((e) => e.status === 'pending').length
   const live = items.filter((e) => e.status === 'approved').length
 
-  const act = async (type: 'approveEvent' | 'rejectEvent' | 'endEvent' | 'deleteEvent', e: AdminEvent) => {
+  const act = async (type: 'approveEvent' | 'rejectEvent' | 'endEvent' | 'deleteEvent', e: AdminEvent, note = notes[e.id] ?? '') => {
     if (type === 'deleteEvent' && !(await confirm({ title: `刪除「${e.title}」？`, message: '刊登與主視覺會永久刪除，主辦方的「我的刊登」也看不到。', confirmText: '刪除', danger: true }))) return
     if (type === 'endEvent' && !(await confirm({ title: `把「${e.title}」從首頁下架？`, confirmText: '下架', danger: true }))) return
     const res = await fetch(apiUrl('/api/admin'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       credentials: 'same-origin',
-      body: JSON.stringify({ type, id: e.id, note: notes[e.id] ?? '' }),
+      body: JSON.stringify({ type, id: e.id, note }),
     }).catch(() => null)
     if (!res?.ok) return toast('操作失敗，請稍後再試')
-    toast({ approveEvent: '已刊登到首頁', rejectEvent: '已退回', endEvent: '已下架', deleteEvent: '已刪除' }[type])
+    toast({ approveEvent: '已刊登到首頁', rejectEvent: '已退回，已通知主辦方修改', endEvent: '已下架', deleteEvent: '已刪除' }[type])
+    setReturning(null)
     reload()
   }
 
@@ -379,14 +382,14 @@ function EventListings({ items, reload }: { items: AdminEvent[]; reload: () => v
                   <dt>賽事連結</dt><dd><a href={e.url} target="_blank" rel="noopener noreferrer">{e.url}</a></dd>
                   <dt>刊登授權</dt><dd>已同意・{joinedAt.format(new Date(e.consentedAt))}</dd>
                   {e.note && (<><dt>備註</dt><dd className="admin-fb-body">{e.note}</dd></>)}
-                  {e.adminNote && (<><dt>審核說明</dt><dd>{e.adminNote}</dd></>)}
+                  {e.adminNote && (<><dt>{e.status === 'pending' ? '上次的建議' : '審核說明'}</dt><dd className="admin-fb-body">{e.adminNote}</dd></>)}
                 </dl>
-                {(e.status === 'pending' || e.status === 'approved') && (
+                {e.status === 'approved' && (
                   <input
                     className="admin-event-note"
                     value={notes[e.id] ?? ''}
                     maxLength={300}
-                    placeholder={e.status === 'pending' ? '不通過的原因或調整建議（主辦方會在通知看到）' : '下架原因（選填，主辦方會在通知看到）'}
+                    placeholder="下架原因（選填，主辦方會在通知看到）"
                     onChange={(ev) => setNotes((n) => ({ ...n, [e.id]: ev.target.value }))}
                   />
                 )}
@@ -394,11 +397,11 @@ function EventListings({ items, reload }: { items: AdminEvent[]; reload: () => v
                   {e.status === 'pending' && (
                     <>
                       <button type="button" className="primary" onClick={() => act('approveEvent', e)}>通過・刊登</button>
-                      <button type="button" className="danger" onClick={() => act('rejectEvent', e)}>不通過</button>
+                      <button type="button" className="danger" onClick={() => setReturning(e)}>退回修改</button>
                     </>
                   )}
                   {e.status === 'approved' && <button type="button" className="danger" onClick={() => act('endEvent', e)}>下架</button>}
-                  {(e.status === 'rejected' || e.status === 'ended') && <button type="button" onClick={() => act('approveEvent', e)}>重新刊登</button>}
+                  {e.status === 'ended' && <button type="button" onClick={() => act('approveEvent', e)}>重新刊登</button>}
                   <button type="button" onClick={() => act('deleteEvent', e)}>刪除</button>
                 </div>
               </div>
@@ -406,7 +409,40 @@ function EventListings({ items, reload }: { items: AdminEvent[]; reload: () => v
           ))}
         </div>
       )}
+      {returning && <ReturnSheet event={returning} onSend={(note) => act('rejectEvent', returning, note)} onClose={() => setReturning(null)} />}
     </section>
+  )
+}
+
+/** 退回修改: write what the organizer should change; they get it as a push and a 通知, and edit from there. */
+function ReturnSheet({ event, onSend, onClose }: { event: AdminEvent; onSend: (note: string) => Promise<void>; onClose: () => void }) {
+  const [note, setNote] = useState(event.adminNote)
+  const [busy, setBusy] = useState(false)
+  const send = async () => {
+    setBusy(true)
+    await onSend(note.trim())
+    setBusy(false)
+  }
+  return (
+    <div className="sheet-backdrop" onClick={busy ? undefined : onClose}>
+      <div className="sheet admin-return" role="dialog" aria-modal="true" aria-labelledby="admin-return-title" onClick={(ev) => ev.stopPropagation()}>
+        <h2 id="admin-return-title">退回修改・{event.title}</h2>
+        <p className="admin-return-sub">寫下需要修改的地方，主辦方會收到推播與通知，並可直接從原本的內容修改後重新送出。</p>
+        <textarea
+          className="admin-return-area"
+          rows={5}
+          autoFocus
+          value={note}
+          maxLength={500}
+          placeholder="例：主視覺解析度太低，請換一張橫式的圖；Slogan 請改成英文。"
+          onChange={(ev) => setNote(ev.target.value)}
+        />
+        <div className="btn-pair">
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>取消</button>
+          <button type="button" className="btn btn-primary" onClick={send} disabled={busy || !note.trim()}>{busy ? '送出中…' : '送出建議'}</button>
+        </div>
+      </div>
+    </div>
   )
 }
 

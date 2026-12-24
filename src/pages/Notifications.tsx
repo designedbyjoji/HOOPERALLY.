@@ -114,19 +114,20 @@ function groupOf(at: number, now = new Date()): string {
 }
 
 function linkOf(n: Notification): string {
-  if (n.kind === 'event') return '/events/new'
+  // 退回修改 opens the form filled in with what they sent; the rest, their listings
+  if (n.kind === 'event') return n.event.status === 'rejected' ? `/me/events/${n.event.id}/edit` : '/me/events'
   return n.kind === 'friend' || n.kind === 'accepted' ? `/user/${n.user.id}` : `/game/${n.game.id}`
 }
 
-/** 賽事刊登's review: 刊登成功, or 未通過 / 下架 with the admin's note (what to change). */
+/** 賽事刊登's review: 刊登成功, 需要修改 with the admin's 修改建議, or 下架 with the reason. */
 function EventLine({ n }: { n: Extract<Notification, { kind: 'event' }> }) {
   const { title, status, adminNote } = n.event
   if (status === 'approved') return <><b>刊登成功</b> 你的賽事「{title}」已經刊登在首頁「打個比賽？」</>
   if (status === 'rejected') {
     return (
       <>
-        <b>未通過審核</b> 「{title}」這次沒有通過
-        {adminNote ? <span className="noti-advice">調整建議：{adminNote}</span> : '，可以修改後重新送出'}
+        <b>需要修改</b> 「{title}」修改後就能重新送出審核，點這裡直接修改
+        {adminNote && <span className="noti-advice">修改建議：{adminNote}</span>}
       </>
     )
   }

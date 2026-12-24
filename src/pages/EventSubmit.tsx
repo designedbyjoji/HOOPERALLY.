@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import type { ChangeEvent, CSSProperties, FormEvent } from 'react'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import type { EventSubmission } from '../lib/store'
 import { useUI } from '../components/ui'
 import { IconBack, IconCheck, IconPlus } from '../components/Icons'
 import { EventCard } from '../components/EventCard'
 import { Card, Editable, Stepper } from './GameForm'
+import { lessMotion, RALLY_MS, RallyOverlay, wait } from '../components/Loader'
+import type { RallyPhase } from '../components/Loader'
 import { EVENT_LIMITS, prepareEventImage, shortDate } from '../lib/events'
-import type { EventStatus, MyEventListing } from '../types'
+import type { MyEventListing } from '../types'
 
 type Form = Omit<EventSubmission, 'consent'>
 
@@ -29,27 +31,48 @@ const CONSENTS = [
   '了解送出後需經審核，HOOPERALLY. 可決定是否刊登，並在比賽結束或內容不適當時下架。',
 ]
 
-const STATUS: Record<EventStatus, string> = { pending: '審核中', approved: '已刊登', rejected: '未通過', ended: '已下架' }
+/** A listing as the form's fields: its 主視覺 stays its URL until a new one is picked. */
+const formOf = (ev: MyEventListing): Form => ({
+  title: ev.title, subtitle: ev.subtitle, tagline1: ev.tagline1, tagline2: ev.tagline2, image: ev.image, url: ev.url,
+  organizer: ev.organizer, contact: ev.contact, startsOn: ev.startsOn ?? '', endsOn: ev.endsOn ?? '', note: ev.note,
+})
 
 /**
  * 刊登賽事 (/events/new): an organizer asks for a card on Home's「打個比賽？」, in steps like 建立球局:
  * 卡片內容 (with the card previewed live), 賽事資訊 (for the admin only), 確認資料. 送出審核 then asks
- * them to agree to the 刊登授權. An admin approves it in 管理後台. Their earlier ones are listed on the first step.
+ * them to agree to the 刊登授權, and the court draws itself while it is sent. An admin approves it in 管理後台.
+ *
+ * /me/events/:id/edit: the same form for one of their own waiting for review or 退回修改, filled in with
+ * what they sent and opening on 確認資料 (tap what to change), with the admin's 修改建議 on top.
+ * Sending it puts it back in review. Their listings are at /me/events (Profile → 刊登賽事).
  */
 export function EventSubmit() {
-  const { db, submitEvent, withdrawEvent } = useStore()
+  const { id } = useParams()
+  const { db, submitEvent, updateEvent } = useStore()
   const nav = useNavigate()
   const { toast, confirm } = useUI()
-  const [f, setF] = useState<Form>(EMPTY)
-  const [step, setStep] = useState(0)
+  const editing = id ? (db.myEvents ?? []).find((e) => e.id === id) : undefined
+  const [initial] = useState<Form>(() => (editing ? formOf(editing) : EMPTY))
+  const [f, setF] = useState<Form>(initial)
+  const [step, setStep] = useState(editing ? STEPS.length - 1 : 0)
+  const [print, setPrint] = useState<RallyPhase | null>(null)
   const [fromSummary, setFromSummary] = useState(false)
   const [consenting, setConsenting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [reading, setReading] = useState(false)
   const [error, setError] = useState('')
   const file = useRef<HTMLInputElement>(null)
-  const mine = db.myEvents ?? []
-  const touched = Object.values(f).some((v) => v)
+  // the header's height, so the steps and the preview stick just under it (phone)
+  const head = useRef<HTMLElement>(null)
+  const [headH, setHeadH] = useState(0)
+  useEffect(() => {
+    const el = head.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setHeadH(el.offsetHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const touched = JSON.stringify(f) !== JSON.stringify(initial)
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -116,38 +139,49 @@ export function EventSubmit() {
     setConsenting(true)
   }
 
+  /**
+   * After 同意並送出: the court draws itself (RallyOverlay, as when creating a game) for at least
+   * RALLY_MS.min, then 我的刊登. A failure says so and returns to 確認資料 with the reason.
+   */
   const send = async () => {
     setBusy(true)
-    const r = await submitEvent({ ...f, url: f.url.trim(), consent: true })
-    setBusy(false)
     setConsenting(false)
-    if (!r.ok) return setError(r.error)
-    setF(EMPTY)
-    go(0)
-    toast('已送出！審核結果會用推播通知你')
-  }
-
-  const withdraw = async (ev: MyEventListing) => {
-    const live = ev.status === 'approved'
-    const ok = await confirm({
-      title: live ? `把「${ev.title}」從首頁撤下？` : ev.status === 'pending' ? `撤回「${ev.title}」？` : `刪除「${ev.title}」？`,
-      message: '這則刊登與它的主視覺會一併刪除，無法復原。',
-      confirmText: live ? '撤下' : ev.status === 'pending' ? '撤回' : '刪除',
-      danger: true,
-    })
-    if (!ok) return
-    const r = await withdrawEvent(ev.id)
-    toast(r.ok ? '已刪除' : r.error)
+    setError('')
+    const still = lessMotion()
+    const ms = (n: number) => (still ? Math.min(n, 150) : n)
+    setPrint('working')
+    const input = { ...f, url: f.url.trim(), consent: true }
+    const [r] = await Promise.all([
+      // an unchanged 主視覺 is still its URL: send only a new one
+      editing ? updateEvent(editing.id, { ...input, image: f.image.startsWith('data:') ? f.image : '' }) : submitEvent(input),
+      wait(ms(RALLY_MS.min)),
+    ])
+    if (!r.ok) {
+      setPrint('failed')
+      await wait(ms(RALLY_MS.fail))
+      setPrint(null)
+      setBusy(false)
+      return setError(r.error)
+    }
+    setPrint('done')
+    await wait(ms(RALLY_MS.done))
+    setPrint('leaving')
+    await wait(ms(RALLY_MS.leave))
+    toast('審核結果會出現在通知')
+    nav('/me/events', { replace: true })
   }
 
   const back = async () => {
     if (step > 0 && !fromSummary) return go(step - 1)
     if (fromSummary) return go(LAST)
-    if (!touched || (await confirm({ title: '放棄還沒送出的刊登？', confirmText: '放棄', cancelText: '繼續填', danger: true }))) {
+    if (!touched || (await confirm({ title: editing ? '放棄這次的修改？' : '放棄還沒送出的刊登？', confirmText: '放棄', cancelText: editing ? '繼續修改' : '繼續填', danger: true }))) {
       if (history.length > 1) nav(-1)
-      else nav('/')
+      else nav(editing ? '/me/events' : '/')
     }
   }
+
+  // a listing that is gone, or already reviewed (only those waiting or 退回修改 can change); not while it is being sent
+  if (id && !print && (!editing || (editing.status !== 'pending' && editing.status !== 'rejected'))) return <Navigate to="/me/events" replace />
 
   const preview = {
     title: f.title.trim() || '你的比賽主標題',
@@ -160,31 +194,42 @@ export function EventSubmit() {
 
   const action = (
     <button type="submit" className="pill-btn" disabled={busy || reading}>
-      {step < LAST ? (fromSummary ? '完成' : '下一步') : '送出審核'}
+      {step < LAST ? (fromSummary ? '完成' : '下一步') : editing ? '重新送出審核' : '送出審核'}
     </button>
   )
 
   return (
     <div className="set-page">
-      <header className="gmap-head set-head">
+      <header ref={head} className="gmap-head set-head">
         <button type="button" className="gmap-back" onClick={back} aria-label="返回"><IconBack width={26} height={26} /></button>
         <h1 className="gmap-title">
           <span className="wordmark">LIST YOUR GAME</span>
-          <span className="gmap-sub">刊登賽事</span>
+          <span className="gmap-sub">{editing ? '修改刊登' : '刊登賽事'}</span>
         </h1>
       </header>
 
-      <div className="page evs-page">
-        <Stepper step={step} onBack={go} steps={STEPS} />
+      <div className="page evs-page" style={{ '--evs-head': `${headH}px` } as CSSProperties}>
+        {/* phone: the steps (and on 卡片內容 the card) stay at the top while the fields scroll under them */}
+        <div className={'evs-sticky' + (step === 0 ? ' with-preview' : '')}>
+          <Stepper step={step} onBack={go} steps={STEPS} />
+          {step === 0 && (
+            <section className="evs-preview" aria-label="首頁卡片預覽">
+              <p className="evs-lead">審核通過後，我們會將你的比賽刊登於首頁，請事先預覽：</p>
+              <EventCard event={preview} preview className={f.image ? '' : 'evs-noimg'} />
+            </section>
+          )}
+        </div>
+
+        {editing?.status === 'rejected' && editing.adminNote && (
+          <section className="evs-advice" aria-label="修改建議">
+            <b>修改建議</b>
+            <p>{editing.adminNote}</p>
+          </section>
+        )}
 
         <form className={`evs-body evs-step-${step}`} onSubmit={next} noValidate>
           {step === 0 && (
             <>
-              <section className="evs-preview" aria-label="首頁卡片預覽">
-                <p className="evs-lead">審核通過後，你的比賽會出現在首頁「打個比賽？」，長這樣：</p>
-                <EventCard event={preview} preview className={f.image ? '' : 'evs-noimg'} />
-              </section>
-
               <Card title="卡片內容" sub="公開顯示在首頁" error={error} action={action} className="evs-card">
                 <div className="set-field">
                   <span>主視覺 *</span>
@@ -193,24 +238,22 @@ export function EventSubmit() {
                     <span>{reading ? '處理中…' : f.image ? '換一張' : '上傳主視覺'}</span>
                   </button>
                   <input ref={file} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif" hidden onChange={pick} />
-                  <span className="evs-hint">建議橫式或接近 8:7 的圖片，重點放中間偏下；字會壓在圖片上方。</span>
+                  <span className="evs-hint">建議橫式或接近 8:7 的圖片</span>
                 </div>
                 <label className="set-field">
                   <span>主標題 *</span>
                   <input className="evs-input evs-input-big" value={f.title} maxLength={EVENT_LIMITS.title} placeholder="2027 夏日街頭籃球賽" onChange={(e) => set('title', e.target.value)} />
                 </label>
                 <label className="set-field">
-                  <span>附標題</span>
+                  <span>附標題（選填）</span>
                   <input className="evs-input" value={f.subtitle} maxLength={EVENT_LIMITS.subtitle} placeholder="Summer Hoops" onChange={(e) => set('subtitle', e.target.value)} />
                 </label>
                 <div className="set-field">
-                  <span>Slogan <small className="evs-small">兩行，英文大寫最好看</small></span>
+                  <span>Slogan <small className="evs-small">請輸入賽事標語（選填）</small></span>
                   <input className="evs-input evs-input-display" value={f.tagline1} maxLength={EVENT_LIMITS.tagline} placeholder="HOT COURT," aria-label="Slogan 第一行" onChange={(e) => set('tagline1', e.target.value)} />
                   <input className="evs-input evs-input-display" value={f.tagline2} maxLength={EVENT_LIMITS.tagline} placeholder="COLD BLOOD." aria-label="Slogan 第二行" onChange={(e) => set('tagline2', e.target.value)} />
                 </div>
               </Card>
-
-              {mine.length > 0 && !fromSummary && <MyListings items={mine} onRemove={withdraw} />}
             </>
           )}
 
@@ -273,6 +316,8 @@ export function EventSubmit() {
       </div>
 
       {consenting && <ConsentSheet busy={busy} onAgree={send} onClose={() => setConsenting(false)} />}
+
+      {print && <RallyOverlay phase={print} working="送出審核中" done="已送出審核" failed="沒有送出成功" />}
     </div>
   )
 }
@@ -294,8 +339,8 @@ function ConsentSheet({ busy, onAgree, onClose }: { busy: boolean; onAgree: () =
           {CONSENTS.map((c) => <li key={c}>{c}</li>)}
         </ul>
         <p className="evs-privacy">
-          主視覺會存放在我們的雲端圖片空間（Vercel Blob），只用來顯示這張首頁卡片，不會用於其他宣傳、廣告或模型訓練；
-          聯絡方式只給審核人員聯繫你。撤回或刪除刊登時，圖片會一併刪除。詳見<a href="/privacy.html#events" target="_blank" rel="noreferrer">隱私權政策</a>第五條與<a href="/terms.html#events" target="_blank" rel="noreferrer">服務條款</a>第九條。
+          主視覺我們將只用來顯示於首頁，不會用於其他宣傳、廣告或模型訓練；
+          聯絡方式用於我們審核人員聯繫你。撤回或刪除刊登時，圖片會一併刪除。詳見<a href="/privacy.html#events" target="_blank" rel="noreferrer">隱私權政策</a>第五條與<a href="/terms.html#events" target="_blank" rel="noreferrer">服務條款</a>第九條。
         </p>
         <label className={'evs-check' + (agreed ? ' on' : '')}>
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
@@ -303,35 +348,10 @@ function ConsentSheet({ busy, onAgree, onClose }: { busy: boolean; onAgree: () =
           我已閱讀並同意以上刊登授權
         </label>
         <div className="btn-pair">
-          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>再看看</button>
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>取消</button>
           <button type="button" className="btn btn-primary" onClick={onAgree} disabled={!agreed || busy}>{busy ? '送出中…' : '同意並送出'}</button>
         </div>
       </div>
     </div>
-  )
-}
-
-/** 我的刊登: where each one stands, with the admin's reason when it was turned down or taken down. */
-function MyListings({ items, onRemove }: { items: MyEventListing[]; onRemove: (ev: MyEventListing) => void }) {
-  return (
-    <section className="evs-mine">
-      <h3 className="evs-mine-title">我的刊登</h3>
-      {items.map((ev) => (
-        <div key={ev.id} className="evs-item">
-          <img src={ev.image} alt="" />
-          <div className="evs-item-main">
-            <b>{ev.title}</b>
-            <span>
-              <em className={'evs-status ' + ev.status}>{STATUS[ev.status]}</em>
-              {ev.endsOn ? `刊登到 ${shortDate(ev.endsOn)}` : ev.subtitle}
-            </span>
-            {ev.adminNote && (ev.status === 'rejected' || ev.status === 'ended') && <span className="evs-note">{ev.adminNote}</span>}
-          </div>
-          <button type="button" className="evs-remove" onClick={() => onRemove(ev)}>
-            {ev.status === 'pending' ? '撤回' : ev.status === 'approved' ? '撤下' : '刪除'}
-          </button>
-        </div>
-      ))}
-    </section>
   )
 }

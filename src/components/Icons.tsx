@@ -122,6 +122,17 @@ export const IconFeedback = (p: P) => (
   </svg>
 )
 
+/** 刊登賽事: a cup */
+export const IconTrophy = (p: P) => (
+  <svg width={36} height={36} viewBox="0 0 36 36" aria-hidden {...p}>
+    <path d="M8 4h20v9a10 10 0 0 1-20 0V4Z" fill="currentColor" />
+    <path d="M8 7H4.5v3.5A6 6 0 0 0 9 16.3M28 7h3.5v3.5a6 6 0 0 1-4.5 5.8" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" />
+    <path d="M15.5 22.5h5l1 5h-7l1-5Z" fill="currentColor" />
+    <rect x="10" y="28" width="16" height="5" rx="1.5" fill="currentColor" />
+    <path d="M14 9.5v4" stroke="var(--icon-cut, #1c1c1c)" strokeWidth="2.4" strokeLinecap="round" />
+  </svg>
+)
+
 export const IconWalkie = (p: P) => (
   <svg width={26} height={40} viewBox="0 0 26 40" aria-hidden {...p}>
     <path d="M6 2v10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />

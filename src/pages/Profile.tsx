@@ -17,7 +17,7 @@ import { ShareProfileButton } from '../components/ShareProfile'
 import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { PlayerCards } from '../components/KeptCards'
-import { AppleLogo, FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconFeedback, IconPinSolid, IconPlayerCard, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
+import { AppleLogo, FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconFeedback, IconPinSolid, IconPlayerCard, IconTrophy, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 import { apiUrl, isNative } from '../lib/native'
 import { currentPosition } from '../lib/geo'
 import { ProfileSkeleton } from '../components/Loader'
@@ -156,6 +156,10 @@ export function MyProfile() {
           <Link to="/me/cards" className="me-item">
             <span className="me-item-icon"><IconPlayerCard width={30} height={40} /></span>
             球員卡收藏
+          </Link>
+          <Link to="/me/events" className="me-item">
+            <span className="me-item-icon"><IconTrophy /></span>
+            刊登賽事
           </Link>
           <NotificationsItem />
           <Link to="/me/feedback" className="me-item">

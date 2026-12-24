@@ -4,7 +4,7 @@
  * - someone accepted the user's friend request
  * - a host sent a game to the user in chat (邀請加入球局)
  * - someone joined a game the user hosts
- * - an admin reviewed one of the user's 賽事刊登: 刊登成功, 未通過 (with what to change), or 下架
+ * - an admin reviewed one of the user's 賽事刊登: 刊登成功, 退回修改 (with the 修改建議), or 下架
  * Whether they were seen is remembered per device, as the newest time the user has looked at the list
  * (the server keeps no read receipts, like chats: src/lib/unread.ts).
  */

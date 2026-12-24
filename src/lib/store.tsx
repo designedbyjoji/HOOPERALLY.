@@ -140,6 +140,8 @@ interface Store {
   sendFeedback: (kind: 'idea' | 'bug' | 'other', body: string) => Promise<Ok>
   /** 賽事刊登: ask for a card on Home (an admin reviews it). image is a JPEG data URL. Resolves to its id. */
   submitEvent: (input: EventSubmission) => Promise<Ok<string>>
+  /** Change one of your own 賽事刊登 (waiting for review, or 退回修改) and send it for review again. image: only a new one. */
+  updateEvent: (id: string, input: EventSubmission) => Promise<Ok>
   /** Take back one of your own 賽事刊登 (waiting for review, or on Home). */
   withdrawEvent: (id: string) => Promise<Ok>
   /** Chat notifications on this device (see lib/push.ts). */
@@ -160,7 +162,7 @@ export interface EventSubmission {
   subtitle: string
   tagline1: string
   tagline2: string
-  /** the 主視覺, a JPEG data URL (src/lib/events.ts) */
+  /** the 主視覺, a JPEG data URL (src/lib/events.ts); when editing, empty keeps the current one */
   image: string
   url: string
   organizer: string
@@ -518,6 +520,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     reportCard: (id, reason) => act('reportCard', { id, reason }),
     sendFeedback: (kind, body) => act('sendFeedback', { kind, body, device: navigator.userAgent }),
     submitEvent: (input) => act<string>('submitEvent', { ...input }),
+    updateEvent: (id, input) => act('updateEvent', { id, ...input }),
     withdrawEvent: (id) => act('withdrawEvent', { id }),
     pushOn,
     enablePush,

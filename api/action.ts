@@ -162,6 +162,48 @@ function eventDate(a: Args, k: string): string | null {
   return v
 }
 
+/** The fields of a 賽事刊登 (submitEvent, updateEvent), checked. Only with the organizer's consent (privacy.html 第五條). */
+function eventInput(a: Args) {
+  if (a.consent !== true) throw new Fail('請先閱讀並同意刊登授權')
+  const url = str(a, 'url', { min: 1, max: 500 })
+  let link: URL
+  try {
+    link = new URL(url)
+  } catch {
+    throw new Fail('賽事連結需為 https:// 開頭的網址')
+  }
+  if (link.protocol !== 'https:') throw new Fail('賽事連結需為 https:// 開頭的網址')
+  const startsOn = eventDate(a, 'startsOn')
+  const endsOn = eventDate(a, 'endsOn')
+  if (startsOn && endsOn && endsOn < startsOn) throw new Fail('結束日期不能早於開始日期')
+  return {
+    title: str(a, 'title', { min: 1, max: 30 }),
+    subtitle: str(a, 'subtitle', { max: 30 }),
+    tagline1: str(a, 'tagline1', { max: 24 }),
+    tagline2: str(a, 'tagline2', { max: 24 }),
+    organizer: str(a, 'organizer', { min: 1, max: 40 }),
+    contact: str(a, 'contact', { min: 1, max: 100 }),
+    note: str(a, 'note', { max: 500 }),
+    url: link.href,
+    startsOn,
+    endsOn,
+  }
+}
+
+/** A new 主視覺 as the app shrank it (a JPEG data URL), or null when none was sent. */
+function eventImage(v: unknown): string | null {
+  if (v === undefined || v === null || v === '') return null
+  if (typeof v !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) || v.length > MAX_EVENT_IMAGE) {
+    throw new Fail('主視覺格式不正確或檔案太大')
+  }
+  return v
+}
+
+/** Push to the admins (but not the sender) about a 賽事刊登. Awaited: a serverless function may be frozen once it responds; pushTo never throws. */
+async function notifyAdmins(me: string, title: string, body: string) {
+  await Promise.all(admins().filter((x) => x !== me).map((x) => pushTo(x, { title, body, url: '/#/admin', tag: 'event-listing' })))
+}
+
 function cardPicture(a: Args, k: 'front' | 'back'): string {
   const v = a[k]
   if (typeof v !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) || v.length > MAX_CARD_PICTURE) {
@@ -721,29 +763,9 @@ const actions: Record<string, Handler> = {
    * who gets a push. Only with the organizer's consent to show the title, Slogan and 主視覺 (privacy.html 第五條).
    */
   async submitEvent(me, a) {
-    if (a.consent !== true) throw new Fail('請先閱讀並同意刊登授權')
-    const title = str(a, 'title', { min: 1, max: 30 })
-    const subtitle = str(a, 'subtitle', { max: 30 })
-    const tagline1 = str(a, 'tagline1', { max: 24 })
-    const tagline2 = str(a, 'tagline2', { max: 24 })
-    const organizer = str(a, 'organizer', { min: 1, max: 40 })
-    const contact = str(a, 'contact', { min: 1, max: 100 })
-    const note = str(a, 'note', { max: 500 })
-    const url = str(a, 'url', { min: 1, max: 500 })
-    let link: URL
-    try {
-      link = new URL(url)
-    } catch {
-      throw new Fail('賽事連結需為 https:// 開頭的網址')
-    }
-    if (link.protocol !== 'https:') throw new Fail('賽事連結需為 https:// 開頭的網址')
-    const startsOn = eventDate(a, 'startsOn')
-    const endsOn = eventDate(a, 'endsOn')
-    if (startsOn && endsOn && endsOn < startsOn) throw new Fail('結束日期不能早於開始日期')
-    const image = a.image
-    if (typeof image !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > MAX_EVENT_IMAGE) {
-      throw new Fail('主視覺格式不正確或檔案太大')
-    }
+    const input = eventInput(a)
+    const image = eventImage(a.image)
+    if (!image) throw new Fail('請上傳比賽主視覺')
 
     const sql = db()
     const [recent] = (await sql`
@@ -755,22 +777,47 @@ const actions: Record<string, Handler> = {
 
     const stored = await storePhoto(image, 'events')
     const id = newId('ev')
+    const { title, subtitle, tagline1, tagline2, url, organizer, contact, startsOn, endsOn, note } = input
     try {
       await sql`
         insert into event_listings (id, user_id, title, subtitle, tagline1, tagline2, image, url, organizer, contact, starts_on, ends_on, note)
-        values (${id}, ${me}, ${title}, ${subtitle}, ${tagline1}, ${tagline2}, ${stored}, ${link.href}, ${organizer}, ${contact}, ${startsOn}, ${endsOn}, ${note})`
+        values (${id}, ${me}, ${title}, ${subtitle}, ${tagline1}, ${tagline2}, ${stored}, ${url}, ${organizer}, ${contact}, ${startsOn}, ${endsOn}, ${note})`
     } catch (e) {
       await removePhoto(stored)
       throw e
     }
-
-    // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
-    await Promise.all(
-      admins().filter((x) => x !== me).map((x) =>
-        pushTo(x, { title: '賽事刊登・待審核', body: `${organizer}：${title}`, url: '/#/admin', tag: 'event-listing' }),
-      ),
-    )
+    await notifyAdmins(me, '賽事刊登・待審核', `${organizer}：${title}`)
     return id
+  },
+
+  /**
+   * Change one's own 賽事刊登 that is waiting for review or was 退回修改, and send it for review again.
+   * image: a new 主視覺 (data URL), or left out to keep the current one.
+   */
+  async updateEvent(me, a) {
+    const id = str(a, 'id')
+    const input = eventInput(a)
+    const image = eventImage(a.image)
+    const sql = db()
+    const [ev] = (await sql`select status, image from event_listings where id = ${id} and user_id = ${me}`) as { status: string; image: string }[]
+    if (!ev) throw new Fail('找不到這則刊登', 404)
+    if (ev.status !== 'pending' && ev.status !== 'rejected') throw new Fail('這則刊登已經審核完成，不能再修改')
+
+    const stored = image ? await storePhoto(image, 'events') : ev.image
+    const { title, subtitle, tagline1, tagline2, url, organizer, contact, startsOn, endsOn, note } = input
+    try {
+      await sql`
+        update event_listings set
+          title = ${title}, subtitle = ${subtitle}, tagline1 = ${tagline1}, tagline2 = ${tagline2}, image = ${stored},
+          url = ${url}, organizer = ${organizer}, contact = ${contact}, starts_on = ${startsOn}, ends_on = ${endsOn}, note = ${note},
+          status = 'pending', consented_at = now()
+        where id = ${id} and user_id = ${me}`
+    } catch (e) {
+      if (image) await removePhoto(stored)
+      throw e
+    }
+    if (image) await removePhoto(ev.image)
+    if (ev.status === 'rejected') await notifyAdmins(me, '賽事刊登・已修改重送', `${organizer}：${title}`)
   },
 
   /** Take back a 賽事刊登 of one's own: one waiting for review, or one on Home (and its 主視覺 with it). */

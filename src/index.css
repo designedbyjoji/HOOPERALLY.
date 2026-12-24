@@ -5043,6 +5043,24 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .evs-body { display: flex; flex-direction: column; gap: 28px; }
 .evs-lead { margin: 0 0 14px; font-size: 14px; line-height: 1.7; letter-spacing: .02em; color: rgb(255 255 255 / .72); }
 .evs-preview { display: flex; flex-direction: column; }
+.evs-sticky { display: flex; flex-direction: column; }
+.evs-sticky .stepper { margin-bottom: 26px; }
+/* phone: the steps and the card stay under the header while the fields scroll; the card shrinks to fit */
+@media (max-width: 1023px) {
+  .evs-sticky {
+    position: sticky; top: var(--evs-head, 0px); z-index: 8;
+    margin: 0 calc(-1 * var(--pad)) 22px; padding: 2px var(--pad) 14px;
+    background: var(--bg);
+    box-shadow: 0 10px 14px -10px rgb(0 0 0 / .55);
+  }
+  .evs-sticky .stepper { margin: 12px 0 0; }
+  .evs-sticky .stepper.with-labels { margin-bottom: 22px; }
+  .evs-sticky.with-preview .stepper { margin-bottom: 14px; }
+  .evs-sticky .evs-lead { display: none; }
+  /* the whole card drawn at full width, then scaled to 56%: the box keeps only the scaled height (8:7 × .56) */
+  .evs-sticky .evs-preview { position: relative; aspect-ratio: 8 / 3.92; }
+  .evs-sticky .event-card { position: absolute; inset: 0 0 auto; transform: scale(.56); transform-origin: top center; border-radius: 40px; }
+}
 /* no 主視覺 yet: a striped placeholder where it will go */
 .event-card.evs-noimg { background-image: repeating-linear-gradient(135deg, #1d1d1d 0 14px, #191919 14px 28px); }
 .event-card.evs-noimg::before { content: none; }
@@ -5135,3 +5153,41 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 @media (min-width: 768px) {
   .admin-event { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: start; }
 }
+
+/* 修改建議 from the admin (退回修改): on the edit form and in 我的刊登 */
+.evs-advice { display: flex; flex-direction: column; gap: 6px; margin: 0 0 22px; padding: 14px 16px; border-radius: 12px; background: rgb(255 143 134 / .12); border: 1px solid rgb(255 143 134 / .35); }
+.evs-advice b { font-size: 13.5px; font-weight: 900; letter-spacing: .1em; color: #ff8f86; }
+.evs-advice p { margin: 0; font-size: 14.5px; line-height: 1.7; white-space: pre-line; color: #fff; }
+
+/* 刊登賽事 in the 休息室 (MY LISTINGS, /me/events) */
+.mye-body { display: flex; flex-direction: column; gap: 22px; padding-top: 26px; max-width: 980px; }
+.mye-new {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 999px;
+  background: #fff; color: #161616; font-size: 15px; font-weight: 900; letter-spacing: .08em; box-shadow: 0 6px 14px rgb(0 0 0 / .35);
+}
+.mye-new:active { transform: scale(.97); }
+.mye-empty { margin: 30px 0; text-align: center; font-size: 15px; line-height: 1.9; color: rgb(255 255 255 / .6); }
+.mye-list { display: flex; flex-direction: column; gap: 18px; }
+.mye-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 14px; border-radius: 20px; background: var(--surface); box-shadow: 0 10px 22px rgb(0 0 0 / .35); }
+.mye-item.rejected { border: 1px solid rgb(255 143 134 / .4); }
+.mye-item.ended { opacity: .7; }
+.mye-card.event-card { border-radius: 16px; box-shadow: none; padding: 20px 18px 16px; }
+.mye-card .ev-title { font-size: 17px; }
+.mye-card .ev-name, .mye-card .mc-tagline { font-size: 13px; }
+.mye-info { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 0 2px 2px; }
+.mye-info .evs-advice { margin: 0; }
+.mye-meta { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.mye-text { margin: 0; font-size: 14px; line-height: 1.7; color: rgb(255 255 255 / .75); }
+.mye-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.mye-acts a, .mye-acts button { padding: 8px 16px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 13.5px; font-weight: 700; }
+.mye-acts .primary { background: #fff; color: #161616; }
+.mye-acts .danger { background: rgb(255 143 134 / .16); color: #ff8f86; }
+@media (min-width: 768px) {
+  .mye-item { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); align-items: start; gap: 22px; }
+}
+
+/* 管理後台 → 退回修改 */
+.admin-return { max-width: 480px; }
+.admin-return-sub { margin: -6px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
+.admin-return-area { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px; line-height: 1.7; resize: vertical; outline: 0; }
+.admin-return-area:focus { border-color: rgb(255 255 255 / .4); }

@@ -2,7 +2,8 @@
  * GET /api/admin — site numbers for the owner only (src/pages/Admin.tsx), the 球員卡 that were 檢舉, and 用戶回饋.
  * POST /api/admin { type: 'hideCard' | 'restoreCard' | 'dismissCard', id } — act on a reported card;
  *                 { type: 'feedbackDone' | 'feedbackOpen', id } — mark a 用戶回饋 handled, or not;
- *                 { type: 'approveEvent' | 'rejectEvent' | 'endEvent', id, note? } — review a 賽事刊登 (the organizer gets a push);
+ *                 { type: 'approveEvent' | 'rejectEvent' | 'endEvent', id, note? } — review a 賽事刊登 (the organizer gets a push and
+ *                   a 通知); rejectEvent is 退回修改 and needs the note (what to change), which the organizer edits from;
  *                 { type: 'deleteEvent', id } — remove a 賽事刊登 and its 主視覺 for good.
  * Anyone else gets 404, as if the endpoint did not exist.
  * Admins: see api/_lib/admins.ts.
@@ -110,18 +111,19 @@ export async function POST(request: Request): Promise<Response> {
       await sql`update feedback set done = ${body.type === 'feedbackDone'} where id = ${id}`
     } else if (body.type === 'approveEvent' || body.type === 'rejectEvent' || body.type === 'endEvent') {
       const status = { approveEvent: 'approved', rejectEvent: 'rejected', endEvent: 'ended' }[body.type]
-      const note = typeof body.note === 'string' ? body.note.trim().slice(0, 300) : ''
+      const note = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : ''
+      if (body.type === 'rejectEvent' && !note) return json({ ok: false, error: '請寫下要修改的地方' }, { status: 400 })
       const [ev] = await sql`
         update event_listings set status = ${status}, admin_note = ${note}, reviewed_at = now()
         where id = ${id} returning user_id, title`
       if (!ev) return json({ ok: false, error: '找不到這則刊登' }, { status: 404 })
       const text = {
         approved: `「${ev.title}」已經刊登在首頁「打個比賽？」`,
-        rejected: `「${ev.title}」這次沒有通過審核` + (note ? `：${note}` : ''),
+        rejected: `「${ev.title}」需要修改後再送出` + (note ? `：${note}` : ''),
         ended: `「${ev.title}」已從首頁下架` + (note ? `：${note}` : ''),
       }[status]!
       // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
-      await pushTo(ev.user_id, { title: '賽事刊登', body: text, url: '/#/events/new', tag: 'event-listing' })
+      await pushTo(ev.user_id, { title: '賽事刊登', body: text, url: status === 'rejected' ? `/#/me/events/${id}/edit` : '/#/me/events', tag: 'event-listing' })
     } else if (body.type === 'deleteEvent') {
       const [ev] = await sql`delete from event_listings where id = ${id} returning image`
       if (ev) await removePhoto(ev.image)
