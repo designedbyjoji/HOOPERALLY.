@@ -224,6 +224,34 @@ create table if not exists feedback (
 );
 create index if not exists feedback_user on feedback (user_id, created_at);
 
+-- 賽事刊登 (Home「打個比賽？」, /events/new): a tournament's organizer asks for a card on Home; an admin approves it in 管理後台.
+-- title: 主標題 (e.g. 2026 臺大文學院籃球邀請賽). subtitle: 附標題 (e.g. Battle LA.). tagline1/2: the two-line Slogan.
+-- image: the 主視覺 (its URL in Vercel Blob). url: where 了解更多 goes. contact / note: for the admin only, never sent to others.
+-- status: pending → approved (shown on Home) / rejected; approved → ended (taken down). consented_at: when the organizer agreed to
+-- let us show the title, Slogan and 主視覺 on Home (see public/privacy.html 第五條).
+create table if not exists event_listings (
+  id           text primary key,
+  user_id      text not null references users (id) on delete cascade,
+  title        text not null,
+  subtitle     text not null default '',
+  tagline1     text not null default '',
+  tagline2     text not null default '',
+  image        text not null,
+  url          text not null,
+  organizer    text not null,
+  contact      text not null,
+  starts_on    date,
+  ends_on      date,
+  note         text not null default '',
+  status       text not null default 'pending',
+  admin_note   text not null default '',
+  consented_at timestamptz not null default now(),
+  reviewed_at  timestamptz,
+  created_at   timestamptz not null default now()
+);
+create index if not exists event_listings_user on event_listings (user_id, created_at);
+create index if not exists event_listings_status on event_listings (status, reviewed_at);
+
 -- Courts (Taipei). Update with: insert … on conflict (id) do update.
 insert into courts (id, name, address, lat, lng, indoor, hue) values
   ('c-daan', '大安運動中心', '台北市大安區辛亥路三段55號', 25.0207, 121.5456, true, 18),

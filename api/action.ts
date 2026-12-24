@@ -149,6 +149,19 @@ const FEEDBACK_LABEL: Record<(typeof FEEDBACK_KINDS)[number], string> = { idea: 
 /** 用戶回饋 a player may send in 24 hours. */
 const MAX_FEEDBACK_PER_DAY = 10
 
+/** 賽事刊登: a 主視覺 after the app shrank it (≤ 1600 px JPEG). Keep in step with src/lib/events.ts. */
+const MAX_EVENT_IMAGE = 2_000_000
+/** 賽事刊登 a player may send in 24 hours, and may have waiting for review at once. */
+const MAX_EVENTS_PER_DAY = 3
+const MAX_EVENTS_PENDING = 3
+
+function eventDate(a: Args, k: string): string | null {
+  const v = a[k]
+  if (v === null || v === undefined || v === '') return null
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) throw new Fail('日期格式不正確')
+  return v
+}
+
 function cardPicture(a: Args, k: 'front' | 'back'): string {
   const v = a[k]
   if (typeof v !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v) || v.length > MAX_CARD_PICTURE) {
@@ -701,6 +714,71 @@ const actions: Record<string, Handler> = {
         pushTo(id, { title: `用戶回饋・${FEEDBACK_LABEL[kind]}`, body: `${sender?.display_name ?? '有人'}：${text}`, url: '/#/admin', tag: 'feedback' }),
       ),
     )
+  },
+
+  /**
+   * 賽事刊登: an organizer asks for a card on Home's「打個比賽？」. Waits for an admin (管理後台 → 賽事刊登),
+   * who gets a push. Only with the organizer's consent to show the title, Slogan and 主視覺 (privacy.html 第五條).
+   */
+  async submitEvent(me, a) {
+    if (a.consent !== true) throw new Fail('請先閱讀並同意刊登授權')
+    const title = str(a, 'title', { min: 1, max: 30 })
+    const subtitle = str(a, 'subtitle', { max: 30 })
+    const tagline1 = str(a, 'tagline1', { max: 24 })
+    const tagline2 = str(a, 'tagline2', { max: 24 })
+    const organizer = str(a, 'organizer', { min: 1, max: 40 })
+    const contact = str(a, 'contact', { min: 1, max: 100 })
+    const note = str(a, 'note', { max: 500 })
+    const url = str(a, 'url', { min: 1, max: 500 })
+    let link: URL
+    try {
+      link = new URL(url)
+    } catch {
+      throw new Fail('賽事連結需為 https:// 開頭的網址')
+    }
+    if (link.protocol !== 'https:') throw new Fail('賽事連結需為 https:// 開頭的網址')
+    const startsOn = eventDate(a, 'startsOn')
+    const endsOn = eventDate(a, 'endsOn')
+    if (startsOn && endsOn && endsOn < startsOn) throw new Fail('結束日期不能早於開始日期')
+    const image = a.image
+    if (typeof image !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image) || image.length > MAX_EVENT_IMAGE) {
+      throw new Fail('主視覺格式不正確或檔案太大')
+    }
+
+    const sql = db()
+    const [recent] = (await sql`
+      select count(*) filter (where created_at > now() - interval '1 day')::int as day,
+             count(*) filter (where status = 'pending')::int as pending
+      from event_listings where user_id = ${me}`) as { day: number; pending: number }[]
+    if (recent.pending >= MAX_EVENTS_PENDING) throw new Fail(`你已經有 ${MAX_EVENTS_PENDING} 則刊登在審核中，等審核完再送吧`)
+    if (recent.day >= MAX_EVENTS_PER_DAY) throw new Fail('今天已經送出很多則了，明天再來吧')
+
+    const stored = await storePhoto(image, 'events')
+    const id = newId('ev')
+    try {
+      await sql`
+        insert into event_listings (id, user_id, title, subtitle, tagline1, tagline2, image, url, organizer, contact, starts_on, ends_on, note)
+        values (${id}, ${me}, ${title}, ${subtitle}, ${tagline1}, ${tagline2}, ${stored}, ${link.href}, ${organizer}, ${contact}, ${startsOn}, ${endsOn}, ${note})`
+    } catch (e) {
+      await removePhoto(stored)
+      throw e
+    }
+
+    // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
+    await Promise.all(
+      admins().filter((x) => x !== me).map((x) =>
+        pushTo(x, { title: '賽事刊登・待審核', body: `${organizer}：${title}`, url: '/#/admin', tag: 'event-listing' }),
+      ),
+    )
+    return id
+  },
+
+  /** Take back a 賽事刊登 of one's own: one waiting for review, or one on Home (and its 主視覺 with it). */
+  async withdrawEvent(me, a) {
+    const id = str(a, 'id')
+    const [ev] = await db()`delete from event_listings where id = ${id} and user_id = ${me} returning image`
+    if (!ev) throw new Fail('找不到這則刊登', 404)
+    await removePhoto(ev.image)
   },
 }
 

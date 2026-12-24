@@ -33,6 +33,7 @@ import { FavoriteCourts } from './pages/FavoriteCourts'
 import { ShoeCabinet } from './pages/ShoeCabinet'
 import { Admin } from './pages/Admin'
 import { Feedback } from './pages/Feedback'
+import { EventSubmit } from './pages/EventSubmit'
 import { useTransitionLocation } from './lib/pageTransition'
 import { showsTabBar } from './lib/tabBar'
 
@@ -180,6 +181,7 @@ function AppRoutes() {
           <Route path="/me/shoes" element={<ShoeCabinet />} />
           <Route path="/me/cards" element={<CardShelf />} />
           <Route path="/me/feedback" element={<Feedback />} />
+          <Route path="/events/new" element={<EventSubmit />} />
           <Route path="/user/:id" element={<UserProfile />} />
           <Route path="/chats" element={<ChatList />} />
           <Route path="/notifications" element={<Notifications />} />

@@ -59,7 +59,7 @@ export type GameInput = Omit<Game, 'id' | 'hostId' | 'playerIds' | 'createdAt'>
 
 export type Ok<T = undefined> = { ok: true; value: T } | { ok: false; error: string }
 
-const EMPTY_DB: DB = { users: [], courts: [], games: [], friendships: [], messages: [], results: [], playlists: [], favoriteCourts: [], shoes: [], shoeModels: [], cards: [] }
+const EMPTY_DB: DB = { users: [], courts: [], games: [], friendships: [], messages: [], results: [], playlists: [], favoriteCourts: [], shoes: [], shoeModels: [], cards: [], events: [], myEvents: [] }
 
 /**
  * How often to pull fresh data (new players, messages…) while the page is visible. Every open app polls,
@@ -138,6 +138,10 @@ interface Store {
   reportCard: (id: string, reason: CardReportReason) => Promise<Ok>
   /** 聯繫開發者: send a suggestion or bug report (read in 管理後台) */
   sendFeedback: (kind: 'idea' | 'bug' | 'other', body: string) => Promise<Ok>
+  /** 賽事刊登: ask for a card on Home (an admin reviews it). image is a JPEG data URL. Resolves to its id. */
+  submitEvent: (input: EventSubmission) => Promise<Ok<string>>
+  /** Take back one of your own 賽事刊登 (waiting for review, or on Home). */
+  withdrawEvent: (id: string) => Promise<Ok>
   /** Chat notifications on this device (see lib/push.ts). */
   pushOn: boolean
   enablePush: () => Promise<Ok>
@@ -148,6 +152,24 @@ export interface ShoeInput {
   brand: string
   model: string
   photo?: string
+}
+
+/** What the 賽事刊登 form sends (api/action.ts submitEvent). */
+export interface EventSubmission {
+  title: string
+  subtitle: string
+  tagline1: string
+  tagline2: string
+  /** the 主視覺, a JPEG data URL (src/lib/events.ts) */
+  image: string
+  url: string
+  organizer: string
+  contact: string
+  startsOn: string
+  endsOn: string
+  note: string
+  /** agreed to the 刊登授權 */
+  consent: boolean
 }
 
 interface ServerState extends Omit<DB, 'shoeModels'> {
@@ -495,6 +517,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     removeCard: (id) => act('removeCard', { id }),
     reportCard: (id, reason) => act('reportCard', { id, reason }),
     sendFeedback: (kind, body) => act('sendFeedback', { kind, body, device: navigator.userAgent }),
+    submitEvent: (input) => act<string>('submitEvent', { ...input }),
+    withdrawEvent: (id) => act('withdrawEvent', { id }),
     pushOn,
     enablePush,
     disablePush,

@@ -1,13 +1,17 @@
 /**
  * GET /api/admin — site numbers for the owner only (src/pages/Admin.tsx), the 球員卡 that were 檢舉, and 用戶回饋.
  * POST /api/admin { type: 'hideCard' | 'restoreCard' | 'dismissCard', id } — act on a reported card;
- *                 { type: 'feedbackDone' | 'feedbackOpen', id } — mark a 用戶回饋 handled, or not.
+ *                 { type: 'feedbackDone' | 'feedbackOpen', id } — mark a 用戶回饋 handled, or not;
+ *                 { type: 'approveEvent' | 'rejectEvent' | 'endEvent', id, note? } — review a 賽事刊登 (the organizer gets a push);
+ *                 { type: 'deleteEvent', id } — remove a 賽事刊登 and its 主視覺 for good.
  * Anyone else gets 404, as if the endpoint did not exist.
  * Admins: see api/_lib/admins.ts.
  */
 import { db } from './_lib/db.js'
 import { json, readSession } from './_lib/session.js'
 import { admins } from './_lib/admins.js'
+import { pushTo } from './_lib/push.js'
+import { removePhoto } from './_lib/photos.js'
 
 export async function GET(request: Request): Promise<Response> {
   const me = await readSession(request)
@@ -15,7 +19,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const sql = db()
     // Days and "today" are counted in Taiwan time.
-    const [totals, daily, users, reports, feedback] = await sql.transaction([
+    const [totals, daily, users, reports, feedback, events] = await sql.transaction([
       sql`select
             (select count(*)::int from users) as users,
             (select count(*)::int from users where provider = 'google') as google,
@@ -58,8 +62,17 @@ export async function GET(request: Request): Promise<Response> {
           join users u on u.id = f.user_id
           order by f.done, f.created_at desc
           limit 300`,
+      // 賽事刊登: waiting for review first, then those on Home, newest first
+      sql`select e.id, e.title, e.subtitle, e.tagline1, e.tagline2, e.image, e.url, e.organizer, e.contact,
+                 to_char(e.starts_on, 'YYYY-MM-DD') as "startsOn", to_char(e.ends_on, 'YYYY-MM-DD') as "endsOn",
+                 e.note, e.status, e.admin_note as "adminNote", e.created_at as "createdAt", e.consented_at as "consentedAt",
+                 u.id as "userId", u.display_name as "userName", u.handle
+          from event_listings e
+          join users u on u.id = e.user_id
+          order by case e.status when 'pending' then 0 when 'approved' then 1 else 2 end, e.created_at desc
+          limit 200`,
     ])
-    return json({ totals: totals[0], daily, users, reports, feedback })
+    return json({ totals: totals[0], daily, users, reports, feedback, events })
   } catch (e) {
     console.error(e)
     return json({ error: '讀取統計失敗' }, { status: 500 })
@@ -73,7 +86,7 @@ export async function GET(request: Request): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   const me = await readSession(request)
   if (!me || !admins().includes(me)) return json({ error: 'Not found' }, { status: 404 })
-  let body: { type?: unknown; id?: unknown }
+  let body: { type?: unknown; id?: unknown; note?: unknown }
   try {
     body = (await request.json()) as typeof body
   } catch {
@@ -95,6 +108,23 @@ export async function POST(request: Request): Promise<Response> {
       await sql`delete from card_reports where card_id = ${id}`
     } else if (body.type === 'feedbackDone' || body.type === 'feedbackOpen') {
       await sql`update feedback set done = ${body.type === 'feedbackDone'} where id = ${id}`
+    } else if (body.type === 'approveEvent' || body.type === 'rejectEvent' || body.type === 'endEvent') {
+      const status = { approveEvent: 'approved', rejectEvent: 'rejected', endEvent: 'ended' }[body.type]
+      const note = typeof body.note === 'string' ? body.note.trim().slice(0, 300) : ''
+      const [ev] = await sql`
+        update event_listings set status = ${status}, admin_note = ${note}, reviewed_at = now()
+        where id = ${id} returning user_id, title`
+      if (!ev) return json({ ok: false, error: '找不到這則刊登' }, { status: 404 })
+      const text = {
+        approved: `「${ev.title}」已經刊登在首頁「打個比賽？」`,
+        rejected: `「${ev.title}」這次沒有通過審核` + (note ? `：${note}` : ''),
+        ended: `「${ev.title}」已從首頁下架` + (note ? `：${note}` : ''),
+      }[status]!
+      // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
+      await pushTo(ev.user_id, { title: '賽事刊登', body: text, url: '/#/events/new', tag: 'event-listing' })
+    } else if (body.type === 'deleteEvent') {
+      const [ev] = await sql`delete from event_listings where id = ${id} returning image`
+      if (ev) await removePhoto(ev.image)
     } else {
       return json({ ok: false, error: '不支援的操作' }, { status: 400 })
     }

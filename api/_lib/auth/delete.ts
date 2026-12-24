@@ -4,7 +4,7 @@
  * 刪除帳號: removes the signed-in player for good (required for App Store apps that let people sign up).
  * Deleting the users row cascades to everything that points at it (db/schema.sql): their games
  * (including finished ones, with every player's signup and result in them), chat messages both ways,
- * friendships, shoes, cards, playlists, favourite courts, push subscriptions, results and feedback.
+ * friendships, shoes, cards, playlists, favourite courts, push subscriptions, results, feedback and 賽事刊登.
  * Courts they added stay for everyone, without an owner. The photos they uploaded to Blob storage are
  * deleted too. Then it is signed out here; other accounts on this device (多帳號) stay remembered.
  */
@@ -30,16 +30,18 @@ export async function POST(request: Request): Promise<Response> {
   let photos: unknown[]
   try {
     // Collect the photo URLs first: the cascade takes the rows that hold them.
-    const [users, shoes, cards] = await sql.transaction([
+    const [users, shoes, cards, events] = await sql.transaction([
       sql`select avatar_url from users where id = ${me}`,
       sql`select photo from shoes where user_id = ${me}`,
       sql`select front, back from player_cards where user_id = ${me}`,
+      sql`select image from event_listings where user_id = ${me}`,
       sql`delete from users where id = ${me}`,
     ])
     photos = [
       ...users.map((u) => u.avatar_url),
       ...shoes.map((s) => s.photo),
       ...cards.flatMap((c) => [c.front, c.back]),
+      ...events.map((e) => e.image),
     ]
   } catch (e) {
     console.error('deleteAccount failed', e)

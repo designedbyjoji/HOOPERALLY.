@@ -166,6 +166,37 @@ export interface KeptCard {
 
 export type CardReportReason = 'portrait' | 'inappropriate' | 'impersonation' | 'other'
 
+/** A tournament's card on Home's「打個比賽？」: 主標題, 附標題, the two-line Slogan, the 主視覺 and where 了解更多 goes. */
+export interface EventCardData {
+  title: string
+  subtitle: string
+  tagline1: string
+  tagline2: string
+  /** the 主視覺 (a Blob URL, or a bundled picture) */
+  image: string
+  url: string
+}
+
+/** A 賽事刊登 approved for Home (db.events). */
+export interface EventListing extends EventCardData {
+  id: string
+}
+
+export type EventStatus = 'pending' | 'approved' | 'rejected' | 'ended'
+
+/** One of the signed-in user's own 賽事刊登 (db.myEvents). */
+export interface MyEventListing extends EventListing {
+  organizer: string
+  contact: string
+  startsOn: string | null
+  endsOn: string | null
+  note: string
+  status: EventStatus
+  /** the admin's reason, when rejected or taken down */
+  adminNote: string
+  createdAt: number
+}
+
 export interface DB {
   users: User[]
   courts: Court[]
@@ -183,4 +214,8 @@ export interface DB {
   shoeModels: ShoeModel[]
   /** Only the signed-in user's own 球員卡收藏, newest first. */
   cards: KeptCard[]
+  /** 賽事刊登 approved for Home and not yet over. */
+  events: EventListing[]
+  /** The signed-in user's own 賽事刊登, any status, newest first. */
+  myEvents: MyEventListing[]
 }

@@ -1065,6 +1065,29 @@ button.quick-action { padding: 0; border: 0; background: none; font: inherit; cu
 .ev-title { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: .03em; }
 .ev-name { font-family: var(--font-sans); font-size: 15px; font-weight: 700; letter-spacing: .02em; }
 .event-card .mc-foot { margin-top: 0; }
+/* the carousel's last page: 刊登賽事, plain dark, no picture */
+.ev-invite::before { content: none; }
+.ev-invite .ev-name { font-family: inherit; letter-spacing: .06em; }
+
+/* 打個比賽？: one card a page, swiped sideways, with a page control under them.
+   The track runs out to the page's edges so the cards' shadows aren't cut. */
+.ev-carousel { display: flex; flex-direction: column; }
+.ev-track {
+  display: flex; gap: 14px;
+  margin: -12px calc(-1 * var(--pad)) 0; padding: 12px var(--pad) 30px;
+  overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory; scroll-padding-inline: var(--pad);
+  scrollbar-width: none;
+}
+.ev-track::-webkit-scrollbar { display: none; }
+.ev-page { flex: 0 0 100%; display: flex; flex-direction: column; scroll-snap-align: start; scroll-snap-stop: always; }
+.ev-page > .event-card { flex: 1 0 auto; }
+.ev-dots { display: flex; justify-content: center; gap: 14px; margin-top: 2px; }
+.ev-dot { width: 10px; height: 10px; padding: 0; border-radius: 50%; background: rgb(255 255 255 / .45); transition: background .2s, transform .2s; }
+.ev-dot.on { background: #fff; }
+/* a bigger target than the dot itself */
+.ev-dot { position: relative; }
+.ev-dot::after { content: ''; position: absolute; inset: -8px; }
 
 /* Home: copyright footer */
 .home-footer { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 64px 0 20px; text-align: center; }
@@ -1371,7 +1394,10 @@ img.svg-file { height: auto; }
   /* both columns run to the same bottom: the last card of each grows to fill */
   .home-layout { align-items: stretch; }
   .home-col, .home-aside { display: flex; flex-direction: column; }
-  .home-col > .about-card, .home-aside > .event-card:last-child { flex: 1 0 auto; aspect-ratio: auto; min-height: 360px; }
+  .home-col > .about-card { flex: 1 0 auto; aspect-ratio: auto; min-height: 360px; }
+  .home-aside > .ev-carousel { flex: 1 0 auto; }
+  .home-aside .ev-track { flex: 1 0 auto; margin-inline: -20px; padding-inline: 20px; scroll-padding-inline: 20px; }
+  .home-aside .ev-page > .event-card { aspect-ratio: auto; min-height: 360px; }
   .about-card, .event-card { border-radius: 34px; }
   .event-card { padding: 34px 32px 26px; }
   .ev-title { font-size: clamp(20px, 1.9vw, 30px); }
@@ -5009,3 +5035,92 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .login-saved-row:active:not(:disabled) { background: rgb(255 255 255 / .14); }
 .login-saved-row .acct-name { font-size: 16px; }
 .login-saved-row .acct-sub { font-size: 13px; }
+
+/* ---------- 刊登賽事 (LIST YOUR GAME, /events/new) ---------- */
+.evs-body { max-width: 640px; }
+.evs-side, .evs-main { display: flex; flex-direction: column; gap: 26px; min-width: 0; }
+.evs-intro { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.evs-free { padding: 4px 12px; border-radius: 999px; background: var(--accent); color: #161616; font-size: 12.5px; font-weight: 900; letter-spacing: .12em; }
+.evs-head { margin: 4px 0 0; font-size: 24px; font-weight: 900; letter-spacing: .04em; line-height: 1.35; }
+.evs-lead { margin: 0; font-size: 15px; line-height: 1.8; letter-spacing: .02em; color: rgb(255 255 255 / .72); }
+.evs-preview { display: flex; flex-direction: column; }
+/* no 主視覺 yet: a striped placeholder where it will go */
+.event-card.evs-noimg { background-image: repeating-linear-gradient(135deg, #1d1d1d 0 14px, #191919 14px 28px); }
+.event-card.evs-noimg::before { content: none; }
+.evs-card { gap: 24px; }
+.evs-card-title { margin: 0; font-size: 17px; font-weight: 900; letter-spacing: .08em; }
+.evs-card-title small { margin-left: 8px; font-size: 12.5px; font-weight: 500; letter-spacing: .02em; color: rgb(255 255 255 / .5); }
+.evs-small { margin-left: 6px; font-size: 11.5px; opacity: .8; }
+.evs-input {
+  width: 100%; padding: 4px 0 8px; border: 0; border-bottom: 1.5px solid rgb(255 255 255 / .18); border-radius: 0; outline: 0; background: none;
+  font: 700 18px/1.4 var(--font-sans); letter-spacing: .02em; color: #fff; caret-color: #fff;
+  transition: border-color .2s;
+}
+.evs-input + .evs-input { margin-top: 10px; }
+.evs-input:focus { border-bottom-color: rgb(255 255 255 / .7); }
+.evs-input::placeholder { color: rgb(255 255 255 / .22); }
+.evs-input-big { font-size: 22px; font-weight: 900; }
+.evs-input-display { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: .04em; }
+.evs-input-display::placeholder { text-transform: none; }
+.evs-date { min-height: 38px; font-family: var(--font-num); color-scheme: dark; -webkit-appearance: none; appearance: none; }
+.evs-area { min-height: 84px; border-bottom-color: rgb(255 255 255 / .18); }
+.evs-hint { align-self: stretch; margin-top: 10px; text-align: left; font-size: 12.5px; line-height: 1.65; }
+.evs-card > .evs-hint { margin-top: -12px; }
+.evs-upload {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px; border-radius: 12px;
+  border: 1.5px dashed rgb(255 255 255 / .35); color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .04em; text-align: left;
+}
+.evs-upload:not(.has) { justify-content: center; min-height: 92px; }
+.evs-upload.has { border-style: solid; border-color: rgb(255 255 255 / .18); }
+.evs-upload img { width: 96px; aspect-ratio: 8 / 7; border-radius: 8px; object-fit: cover; }
+.evs-upload:active { transform: scale(.99); }
+.evs-terms { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.7; color: rgb(255 255 255 / .82); }
+.evs-privacy { margin: 0; font-size: 12.5px; line-height: 1.75; color: rgb(255 255 255 / .55); }
+.evs-privacy a { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
+.evs-check { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 700; letter-spacing: .02em; cursor: pointer; }
+.evs-check input { position: absolute; opacity: 0; pointer-events: none; }
+.evs-check i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid rgb(255 255 255 / .85); color: #161616; transition: background .15s; }
+.evs-check.on i { background: #fff; }
+.evs-check input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+.evs-mine { display: flex; flex-direction: column; gap: 10px; }
+.evs-mine .evs-card-title { margin-bottom: 4px; }
+.evs-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--surface); }
+.evs-item > img { flex: none; width: 64px; aspect-ratio: 8 / 7; border-radius: 6px; object-fit: cover; }
+.evs-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.evs-item-main b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.evs-item-main span { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.evs-item-main .evs-note { display: block; color: rgb(255 255 255 / .75); line-height: 1.6; }
+.evs-remove { flex: none; padding: 6px 14px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 12.5px; font-weight: 700; }
+.evs-status { flex: none; padding: 1px 8px; border-radius: 999px; font-style: normal; font-size: 11.5px; font-weight: 700; background: var(--surface-2); color: var(--text); }
+.evs-status.pending { background: rgb(242 174 61 / .2); color: var(--accent); }
+.evs-status.approved { background: rgb(95 210 122 / .18); color: #5fd27a; }
+.evs-status.rejected { background: rgb(255 143 134 / .18); color: #ff8f86; }
+@media (min-width: 1024px) {
+  .evs-body { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 48px; }
+  .evs-side { position: sticky; top: 110px; }
+  .evs-head { font-size: 30px; }
+  .evs-lead { font-size: 16px; }
+}
+
+/* 管理後台: 賽事刊登, each with its card as Home shows it */
+.admin-events { display: flex; flex-direction: column; gap: 14px; padding-bottom: 20px; }
+.admin-event { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); }
+.admin-event.pending { border-color: rgb(242 174 61 / .55); }
+.admin-event.rejected, .admin-event.ended { opacity: .65; }
+.admin-event-card.event-card { border-radius: 18px; box-shadow: none; padding: 20px 18px 16px; }
+.admin-event-card .ev-title { font-size: 17px; }
+.admin-event-card .ev-name, .admin-event-card .mc-tagline { font-size: 13px; }
+.admin-event-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.admin-event-meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.admin-event dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13px; }
+.admin-event dt { color: var(--muted); white-space: nowrap; }
+.admin-event dd { margin: 0; overflow-wrap: anywhere; }
+.admin-event dd a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.admin-event-note { width: 100%; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; outline: 0; }
+.admin-event-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-event-acts button { padding: 7px 14px; border-radius: 999px; background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 700; }
+.admin-event-acts button.primary { background: #fff; color: #161616; }
+.admin-event-acts button.danger { background: rgb(255 143 134 / .18); color: #ff8f86; }
+@media (min-width: 768px) {
+  .admin-event { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: start; }
+}

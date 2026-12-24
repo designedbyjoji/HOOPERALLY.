@@ -124,6 +124,10 @@ export interface State {
   shoeModels?: unknown[]
   /** Only the signed-in user's own 球員卡收藏 (pictures are Blob storage URLs). */
   cards: unknown[]
+  /** 賽事刊登 approved for Home's「打個比賽？」and not yet over: only what the card shows, never who sent it or how to reach them. */
+  events: unknown[]
+  /** The signed-in user's own 賽事刊登, any status, newest first. */
+  myEvents: unknown[]
 }
 
 export async function loadState(me: string, opts: { shoeModels?: boolean } = {}): Promise<State | null> {
@@ -170,6 +174,20 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
     ),
     sql.query(SHOES_OF, [me]),
     sql.query(cardsOf(false), [me]),
+    // over once the day after ends_on starts in Taiwan; the longest-approved first
+    sql.query(
+      `select id, title, subtitle, tagline1, tagline2, image, url
+       from event_listings
+       where status = 'approved' and (ends_on is null or ends_on >= (now() at time zone 'Asia/Taipei')::date)
+       order by reviewed_at, created_at limit 20`,
+    ),
+    sql.query(
+      `select id, title, subtitle, tagline1, tagline2, image, url, organizer, contact,
+              to_char(starts_on, 'YYYY-MM-DD') as "startsOn", to_char(ends_on, 'YYYY-MM-DD') as "endsOn",
+              note, status, admin_note as "adminNote", ${MS('created_at')} as "createdAt"
+       from event_listings where user_id = $1 order by created_at desc`,
+      [me],
+    ),
   ]
   if (opts.shoeModels) {
     queries.push(
@@ -179,7 +197,7 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
       ),
     )
   }
-  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, shoeModels] =
+  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, shoeModels] =
     await sql.transaction(queries, { readOnly: true })
 
   if (!users.some((u) => (u as { id: string }).id === me)) return null // account no longer exists
@@ -188,5 +206,5 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
   for (const c of courts as { placeId: string | null }[]) if (c.placeId === null) delete (c as { placeId?: string }).placeId
   for (const p of playlists as { coverUrl: string | null }[]) if (p.coverUrl === null) delete (p as { coverUrl?: string }).coverUrl
   tidyShoes(shoes)
-  return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, ...(shoeModels ? { shoeModels } : {}) }
+  return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, ...(shoeModels ? { shoeModels } : {}) }
 }

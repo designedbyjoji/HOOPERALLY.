@@ -4,7 +4,9 @@ import { useMe } from '../lib/store'
 import { isAdmin } from '../lib/admin'
 import { PageHead, useUI } from '../components/ui'
 import { CardViewer, REPORT_REASONS } from '../components/KeptCards'
-import type { CardReportReason } from '../types'
+import type { CardReportReason, EventStatus } from '../types'
+import { EventCard } from '../components/EventCard'
+import { shortDate } from '../lib/events'
 import { apiUrl } from '../lib/native'
 
 interface Totals {
@@ -62,12 +64,36 @@ interface FeedbackItem {
   avatar: string | null
 }
 
+/** A 賽事刊登 waiting for review, on Home, or done with (api/admin.ts) */
+interface AdminEvent {
+  id: string
+  title: string
+  subtitle: string
+  tagline1: string
+  tagline2: string
+  image: string
+  url: string
+  organizer: string
+  contact: string
+  startsOn: string | null
+  endsOn: string | null
+  note: string
+  status: EventStatus
+  adminNote: string
+  createdAt: string
+  consentedAt: string
+  userId: string
+  userName: string
+  handle: string
+}
+
 interface Stats {
   totals: Totals
   daily: { day: string; n: number }[]
   users: AdminUser[]
   reports?: ReportedCard[]
   feedback?: FeedbackItem[]
+  events?: AdminEvent[]
 }
 
 const FEEDBACK_KIND: Record<FeedbackItem['kind'], string> = { idea: '功能建議', bug: '問題回報', other: '其他' }
@@ -140,6 +166,8 @@ export function Admin() {
           </div>
 
           <SignupChart daily={stats.daily} />
+
+          {stats.events && <EventListings items={stats.events} reload={load} />}
 
           {stats.feedback && <UserFeedback items={stats.feedback} reload={load} />}
 
@@ -295,6 +323,86 @@ function UserFeedback({ items, reload }: { items: FeedbackItem[]; reload: () => 
                 )}
               </div>
             </div>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+const EVENT_STATUS: Record<EventStatus, string> = { pending: '待審核', approved: '刊登中', rejected: '未通過', ended: '已下架' }
+
+/**
+ * 賽事刊登: what organizers sent from /events/new, waiting ones first. Each shows the card as Home would.
+ * 通過 puts it on Home's「打個比賽？」; 不通過 / 下架 can carry a reason, which the organizer sees (and gets as a push).
+ */
+function EventListings({ items, reload }: { items: AdminEvent[]; reload: () => void }) {
+  const { confirm, toast } = useUI()
+  const [notes, setNotes] = useState<Record<string, string>>({})
+  const pending = items.filter((e) => e.status === 'pending').length
+  const live = items.filter((e) => e.status === 'approved').length
+
+  const act = async (type: 'approveEvent' | 'rejectEvent' | 'endEvent' | 'deleteEvent', e: AdminEvent) => {
+    if (type === 'deleteEvent' && !(await confirm({ title: `刪除「${e.title}」？`, message: '刊登與主視覺會永久刪除，主辦方的「我的刊登」也看不到。', confirmText: '刪除', danger: true }))) return
+    if (type === 'endEvent' && !(await confirm({ title: `把「${e.title}」從首頁下架？`, confirmText: '下架', danger: true }))) return
+    const res = await fetch(apiUrl('/api/admin'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ type, id: e.id, note: notes[e.id] ?? '' }),
+    }).catch(() => null)
+    if (!res?.ok) return toast('操作失敗，請稍後再試')
+    toast({ approveEvent: '已刊登到首頁', rejectEvent: '已退回', endEvent: '已下架', deleteEvent: '已刪除' }[type])
+    reload()
+  }
+
+  return (
+    <section>
+      <h2 className="admin-title">賽事刊登 <small>{pending ? `${pending} 則待審核` : '沒有待審核'}・刊登中 {live} 則</small></h2>
+      {items.length === 0 ? (
+        <p className="admin-muted">還沒有人送出賽事刊登。</p>
+      ) : (
+        <div className="admin-events">
+          {items.map((e) => (
+            <article key={e.id} className={'admin-event ' + e.status}>
+              <EventCard event={e} preview className="admin-event-card" />
+              <div className="admin-event-info">
+                <span className="admin-event-meta">
+                  <em className={'evs-status ' + e.status}>{EVENT_STATUS[e.status]}</em>
+                  {joinedAt.format(new Date(e.createdAt))} 送出
+                </span>
+                <dl>
+                  <dt>主辦單位</dt><dd>{e.organizer}</dd>
+                  <dt>聯絡方式</dt><dd>{e.contact}</dd>
+                  <dt>送出帳號</dt><dd><Link to={`/user/${e.userId}`}>{e.userName}</Link> @{e.handle}</dd>
+                  <dt>比賽日期</dt><dd>{e.startsOn || e.endsOn ? `${e.startsOn ? shortDate(e.startsOn) : '?'} – ${e.endsOn ? shortDate(e.endsOn) : '?'}` : '未填'}</dd>
+                  <dt>賽事連結</dt><dd><a href={e.url} target="_blank" rel="noopener noreferrer">{e.url}</a></dd>
+                  <dt>刊登授權</dt><dd>已同意・{joinedAt.format(new Date(e.consentedAt))}</dd>
+                  {e.note && (<><dt>備註</dt><dd className="admin-fb-body">{e.note}</dd></>)}
+                  {e.adminNote && (<><dt>審核說明</dt><dd>{e.adminNote}</dd></>)}
+                </dl>
+                {(e.status === 'pending' || e.status === 'approved') && (
+                  <input
+                    className="admin-event-note"
+                    value={notes[e.id] ?? ''}
+                    maxLength={300}
+                    placeholder={e.status === 'pending' ? '不通過的原因（選填，主辦方看得到）' : '下架原因（選填，主辦方看得到）'}
+                    onChange={(ev) => setNotes((n) => ({ ...n, [e.id]: ev.target.value }))}
+                  />
+                )}
+                <div className="admin-event-acts">
+                  {e.status === 'pending' && (
+                    <>
+                      <button type="button" className="primary" onClick={() => act('approveEvent', e)}>通過・刊登</button>
+                      <button type="button" className="danger" onClick={() => act('rejectEvent', e)}>不通過</button>
+                    </>
+                  )}
+                  {e.status === 'approved' && <button type="button" className="danger" onClick={() => act('endEvent', e)}>下架</button>}
+                  {(e.status === 'rejected' || e.status === 'ended') && <button type="button" onClick={() => act('approveEvent', e)}>重新刊登</button>}
+                  <button type="button" onClick={() => act('deleteEvent', e)}>刪除</button>
+                </div>
+              </div>
+            </article>
           ))}
         </div>
       )}

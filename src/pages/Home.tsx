@@ -11,19 +11,9 @@ import { NotiButton } from '../components/NotiButton'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import courtImg from '../assets/court.webp'
 import dbjSvg from '../assets/DBJ.svg'
-import battleLaImg from '../assets/Battle LA.png'
+import { BUILTIN_EVENTS } from '../lib/events'
+import { EventCard, EventCarousel, EventInviteCard } from '../components/EventCard'
 import { FigmaCourt, FigmaScoreboard, FigmaTactics, IconArrowUpRight, IconMusic, IconPlayerCard, IconRecord, IconStats, IconTeamSplit, IconVideoCam } from '../components/Icons'
-
-/** Tournaments promoted on Home: each card links straight out to the tournament's own site. */
-const EVENTS = [
-  {
-    title: '2026 臺大文學院籃球邀請賽',
-    name: 'Battle LA.',
-    tagline: ['ONE CUP,', 'ONE CHAMP.'],
-    image: battleLaImg,
-    url: 'https://ntuclacup.ntulissa.com',
-  },
-]
 
 export function Home() {
   const { db } = useStore()
@@ -104,18 +94,14 @@ export function Home() {
       </section>
 
       <h2 className="home-title">打個比賽？</h2>
-      {EVENTS.map((e) => (
-        <a key={e.url} className="event-card" href={e.url} target="_blank" rel="noreferrer" style={{ backgroundImage: `url("${e.image}")` }}>
-          <div className="ev-top">
-            <h3 className="ev-title">{e.title}</h3>
-            <span className="ev-name">{e.name}</span>
-          </div>
-          <div className="mc-foot">
-            <p className="mc-tagline">{e.tagline[0]}<br />{e.tagline[1]}</p>
-            <span className="more-btn">了解更多</span>
-          </div>
-        </a>
-      ))}
+      {/* the built-in tournaments, those an admin approved (賽事刊登), then the invitation to 刊登賽事 */}
+      <EventCarousel
+        label="打個比賽？"
+        pages={[
+          ...[...BUILTIN_EVENTS, ...(db.events ?? [])].map((e) => <EventCard key={e.id} event={e} />),
+          <EventInviteCard key="invite" />,
+        ]}
+      />
       </div>
       </div>
 
