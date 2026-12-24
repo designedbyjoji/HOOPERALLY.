@@ -877,7 +877,7 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 /* ---------- home ---------- */
 
 /* 通知 in the page head: the 通知 icon in a glass circle */
-.noti-btn { flex: none; width: 56px; color: #fff; }
+.noti-btn { flex: none; width: 50px; color: #fff; }
 .noti-btn:active { transform: scale(.96); }
 /* something new: the same spinning colour stroke as a game in progress (.ticket-live) */
 .noti-btn.has-new::after {
