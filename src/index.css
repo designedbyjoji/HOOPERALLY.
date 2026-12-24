@@ -3559,7 +3559,7 @@ span.gd-host-chip:hover { background-color: transparent; }
 .page-ghost {
   position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
 }
-.page-ghost-layer { position: absolute; inset: 0; overflow: hidden; }
+.page-ghost-layer { position: absolute; inset: 0; } /* .page-ghost clips it to the screen */
 .page-ghost-copy { position: absolute; margin: 0; }
 /* the copy is a picture of the page as it was: nothing in it starts over */
 .page-ghost-copy, .page-ghost-copy * {
@@ -3577,8 +3577,15 @@ span.gd-host-chip:hover { background-color: transparent; }
 
 :root[data-page-stack="back"] .page-enter { animation-name: stack-uncover; }
 :root[data-page-stack="back"] .page-ghost-layer {
-  background: var(--bg); box-shadow: -10px 0 30px rgb(0 0 0 / .35);
+  background: var(--bg);
   animation: stack-out .4s cubic-bezier(.32, .72, 0, 1) forwards;
+}
+/* its shadow is a strip of its own that fades out over the slow end of the slide: a box-shadow
+   would sit at the screen's right edge while the page creeps the last few pixels off */
+:root[data-page-stack="back"] .page-ghost-layer::before {
+  content: ''; position: absolute; top: 0; bottom: 0; right: 100%; width: 30px; pointer-events: none;
+  background: linear-gradient(to left, rgb(0 0 0 / .3), rgb(0 0 0 / 0));
+  animation: stack-edge-out .4s linear forwards;
 }
 :root[data-page-stack="back"] .page-ghost-shade { animation: stack-undim .4s cubic-bezier(.32, .72, 0, 1) forwards; }
 
@@ -3588,6 +3595,7 @@ span.gd-host-chip:hover { background-color: transparent; }
 @keyframes stack-uncover { from { transform: translate3d(-30%, 0, 0); } }
 @keyframes stack-out     { to { transform: translate3d(100%, 0, 0); } }
 @keyframes stack-undim   { from { opacity: .3; } to { opacity: 0; } }
+@keyframes stack-edge-out { 20% { opacity: 1; } 50%, to { opacity: 0; } }
 
 /* ---------- 賽事錄影 (GameCam) ----------
    The canvas is the video: 16 : 9, as big as fits. Buttons over it are not recorded. */
