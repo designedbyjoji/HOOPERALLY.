@@ -1645,6 +1645,7 @@ img.svg-file { height: auto; }
 .mg-foot .intensity-tag { justify-self: start; height: 26px; padding: 0 8px; font-size: 11px; gap: 6px; }
 .mg-tags { justify-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .mg-tags .private-tag { height: 26px; }
+.mg-tags .intensity-tag { flex: none; white-space: nowrap; }
 .mg-toggle {
   position: relative; z-index: 2; display: grid; place-items: center;
   width: 36px; height: 28px; margin-bottom: -6px; border-radius: 8px; color: rgb(255 255 255 / .75);
