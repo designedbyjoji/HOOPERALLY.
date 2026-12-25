@@ -4690,20 +4690,24 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 /* A kept card, opened: frosted dark-red glass over the page, name in Dela over 隊名 #背號,
    the card, 公開, and one round button (刪除 / 檢舉) at the foot. */
 .cs-view {
+  /* at its tallest its top edge sits where 個人檔案's PROFILE. line starts (HOOPER. stays in view);
+     the card shrinks to fit rather than the sheet growing */
+  --cs-top: calc(var(--safe-t) + 66px);
   position: relative; align-items: center; gap: 0;
-  padding: 30px 30px calc(22px + var(--safe-b));
+  max-height: calc(100dvh - var(--cs-top)); overflow-y: auto; overscroll-behavior: contain;
+  padding: 22px 30px calc(18px + var(--safe-b));
   border-radius: 30px 30px 0 0; border-top: 1px solid rgb(255 255 255 / .26);
   background: rgb(40 22 22 / .74);
   -webkit-backdrop-filter: blur(26px) saturate(1.3); backdrop-filter: blur(26px) saturate(1.3);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 -10px 40px rgb(0 0 0 / .35);
 }
 .cs-close {
-  position: absolute; top: 22px; left: 18px; width: 44px; height: 44px; display: grid; place-items: center;
+  position: absolute; top: 14px; left: 18px; width: 44px; height: 44px; display: grid; place-items: center;
   color: rgb(255 255 255 / .72); -webkit-tap-highlight-color: transparent;
 }
 .cs-close svg { stroke-width: 1.4; }
 .cs-close:active { color: #fff; }
-.cs-head { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 34px 40px 0; text-align: center; }
+.cs-head { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 40px 0; text-align: center; }
 .cs-view .cs-head h2 { max-width: 100%; margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 23px; line-height: 1.2; letter-spacing: .1em; text-transform: uppercase; }
 /* a name with Chinese in it: Chiron (Chinese is never set in Dela) */
 .cs-view .cs-head h2.cjk { font-family: var(--font-sans); font-weight: 700; font-size: 22px; letter-spacing: .12em; }
@@ -4781,12 +4785,15 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .cs-info-pair > .glass-field:first-child { flex: 1; min-width: 0; }
 .cs-info-num { width: 96px; flex: none; padding: 0 16px; gap: 6px; }
 .cs-info-num > span { font-size: 16px; }
-.cs-flip { width: min(100%, 292px); margin: 34px auto 0; }
-.cs-flip .hc-face { box-shadow: 0 14px 30px rgb(0 0 0 / .5); }
-@media (max-height: 760px) { .cs-flip { width: min(100%, 236px); margin-top: 24px; } .cs-head { padding-top: 26px; } }
-.cs-view .hc-keep-public, .cs-view .cs-down { margin-top: 32px; }
-.cs-view .hc-keep-public { padding: 15px 16px 15px 18px; border-radius: 16px; background: rgb(0 0 0 / .32); }
-.cs-foot { margin-top: 34px; }
+.cs-flip {
+  /* 5 : 7, sized to the height the rest of the sheet leaves (~300px: name, 公開, 刪除, spacing) */
+  flex: none; width: min(100%, 280px, calc((100dvh - var(--cs-top) - var(--safe-b) - 300px) * 5 / 7));
+  margin: 22px auto 0;
+}
+.cs-flip .hc-face { box-shadow: 0 12px 26px rgb(0 0 0 / .5); }
+.cs-view .hc-keep-public, .cs-view .cs-down { flex: none; margin-top: 22px; }
+.cs-view .hc-keep-public { padding: 13px 16px 13px 18px; border-radius: 16px; background: rgb(0 0 0 / .32); }
+.cs-foot { flex: none; margin-top: 20px; }
 .cs-view > .btn-pair { align-self: stretch; margin-top: 24px; } /* 管理後台's 恢復 / 下架 */
 .cs-act { width: 50px; color: #e5523e; }
 .cs-act > svg { stroke-width: 1.6; }
