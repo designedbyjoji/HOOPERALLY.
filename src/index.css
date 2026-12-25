@@ -1041,7 +1041,7 @@ button.quick-action { padding: 0; border: 0; background: none; font: inherit; cu
 .mc-sub { font-size: 13px; font-weight: 700; letter-spacing: .04em; }
 .spotify-btn.mc-btn { margin-top: 10px; height: 30px; padding: 0 14px; font-size: 13px; }
 .mc-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 56px; }
-.mc-tagline { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 15px; line-height: 1.75; letter-spacing: .02em; color: #fff; }
+.mc-tagline { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 15px; line-height: 1.75; letter-spacing: .02em; color: #fff; text-transform: uppercase; }
 .mc-foot .more-btn { margin: 0; flex: none; }
 .spotify-btn {
   grid-area: btn; justify-self: end; align-self: end;
