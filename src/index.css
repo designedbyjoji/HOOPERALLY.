@@ -4648,6 +4648,17 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .cs-head { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 34px 40px 0; text-align: center; }
 .cs-view .cs-head h2 { max-width: 100%; margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 23px; line-height: 1.2; letter-spacing: .1em; text-transform: uppercase; }
 .cs-head p { max-width: 100%; margin: 0; font-size: 13.5px; font-weight: 700; letter-spacing: .1em; color: rgb(255 255 255 / .92); }
+.cs-meta-edit {
+  max-width: 100%; display: inline-flex; align-items: center; gap: 7px; margin: -6px; padding: 6px 8px;
+  border-radius: 8px; font-size: 13.5px; font-weight: 700; letter-spacing: .1em; color: rgb(255 255 255 / .92);
+}
+.cs-meta-edit svg { flex: none; color: rgb(255 255 255 / .45); }
+.cs-meta-edit.empty { font-weight: 500; letter-spacing: .04em; color: rgb(255 255 255 / .5); }
+.cs-meta-edit:active { background: rgb(255 255 255 / .08); }
+.cs-info-backdrop { z-index: 60; }
+.cs-info-fields { display: flex; gap: 10px; }
+.cs-info-fields .field:first-child { flex: 1; min-width: 0; }
+.cs-info-num { width: 84px; }
 .cs-flip { width: min(100%, 292px); margin: 34px auto 0; }
 .cs-flip .hc-face { box-shadow: 0 14px 30px rgb(0 0 0 / .5); }
 @media (max-height: 760px) { .cs-flip { width: min(100%, 236px); margin-top: 24px; } .cs-head { padding-top: 26px; } }

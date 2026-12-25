@@ -744,6 +744,15 @@ const actions: Record<string, Handler> = {
     return id
   },
 
+  /** Fill in or fix a kept card's 隊名 and 背號 (cards kept before these were saved have neither). */
+  async setCardInfo(me, a) {
+    const id = str(a, 'id')
+    const team = str(a, 'team', { max: 40 })
+    const number = str(a, 'number', { max: 6 })
+    const [card] = await db()`update player_cards set team = ${team}, number = ${number} where id = ${id} and user_id = ${me} returning id`
+    if (!card) throw new Fail('找不到這張卡片', 404)
+  },
+
   /** Show a card on your HOOPER 檔案, or stop showing it. A card taken down after a report stays private. */
   async setCardPublic(me, a) {
     const id = str(a, 'id')

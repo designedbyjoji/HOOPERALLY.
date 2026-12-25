@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { useUI } from './ui'
-import { FigmaTrash, IconClose, IconFlag } from './Icons'
+import { FigmaTrash, IconClose, IconEdit, IconFlag } from './Icons'
 import type { CardReportReason, KeptCard } from '../types'
 
 /** 檢舉 reasons, as the player picks them (the server keeps the key) */
@@ -17,7 +17,7 @@ export const REPORT_REASONS: { id: CardReportReason; label: string; hint: string
  * A 球員卡收藏 card, opened: its name and 隊名 #背號 over it, the card itself (tap to flip), then
  * `children` (公開) and one round `action` button at the foot (刪除, 檢舉).
  */
-export function CardViewer({ card, title, onClose, children, action }: { card: KeptCard; title?: string; onClose: () => void; children?: ReactNode; action?: ReactNode }) {
+export function CardViewer({ card, title, onClose, onEditInfo, children, action }: { card: KeptCard; title?: string; onClose: () => void; onEditInfo?: () => void; children?: ReactNode; action?: ReactNode }) {
   const [back, setBack] = useState(false)
   const meta = [card.team, card.number && '#' + card.number].filter(Boolean).join(' ')
 
@@ -35,7 +35,14 @@ export function CardViewer({ card, title, onClose, children, action }: { card: K
         </button>
         <header className="cs-head">
           <h2 id="cs-view-title" className="ellipsis">{title ?? (card.name || '未命名')}</h2>
-          {meta && <p className="ellipsis">{meta}</p>}
+          {onEditInfo ? (
+            <button type="button" className={'cs-meta-edit' + (meta ? '' : ' empty')} onClick={onEditInfo} aria-label={meta ? `${meta}，編輯隊名與背號` : '加上隊名與背號'}>
+              <span className="ellipsis">{meta || '加上隊名與背號'}</span>
+              <IconEdit width={14} height={14} />
+            </button>
+          ) : (
+            meta && <p className="ellipsis">{meta}</p>
+          )}
         </header>
         <button
           type="button"
@@ -102,6 +109,7 @@ export function OwnCardViewer({ cardId, onClose }: { cardId: string; onClose: ()
   const { db, setCardPublic, removeCard } = useStore()
   const { confirm, toast } = useUI()
   const [busy, setBusy] = useState(false)
+  const [editing, setEditing] = useState(false)
   const card = (db.cards ?? []).find((c) => c.id === cardId)
   if (!card) return null
 
@@ -124,9 +132,12 @@ export function OwnCardViewer({ cardId, onClose }: { cardId: string; onClose: ()
   }
 
   return (
+    <>
     <CardViewer
       card={card}
-      onClose={onClose}
+      // Escape closes the 隊名與背號 sheet first
+      onClose={() => (editing ? setEditing(false) : onClose())}
+      onEditInfo={() => setEditing(true)}
       action={<button type="button" className="glass-circle cs-act" onClick={remove} aria-label="刪除這張球員卡"><FigmaTrash width={22} height={26} /></button>}
     >
       {card.hidden ? (
@@ -135,6 +146,50 @@ export function OwnCardViewer({ cardId, onClose }: { cardId: string; onClose: ()
         <PublicSwitch on={card.isPublic} onToggle={togglePublic} disabled={busy} />
       )}
     </CardViewer>
+    {editing && <CardInfoSheet card={card} onClose={() => setEditing(false)} />}
+    </>
+  )
+}
+
+/** 隊名與背號 of one of your own kept cards: shown under its name when it's opened. */
+function CardInfoSheet({ card, onClose }: { card: KeptCard; onClose: () => void }) {
+  const { setCardInfo } = useStore()
+  const { toast } = useUI()
+  const [team, setTeam] = useState(card.team)
+  const [number, setNumber] = useState(card.number)
+  const [busy, setBusy] = useState(false)
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    setBusy(true)
+    const r = await setCardInfo(card.id, team.trim(), number.trim())
+    setBusy(false)
+    if (!r.ok) return toast(r.error)
+    onClose()
+  }
+
+  return (
+    <div className="sheet-backdrop cs-info-backdrop" onClick={() => !busy && onClose()}>
+      <form className="sheet" role="dialog" aria-modal="true" aria-labelledby="cs-info-title" onClick={(e) => e.stopPropagation()} onSubmit={save}>
+        <h2 id="cs-info-title">隊名與背號</h2>
+        <div className="cs-info-fields">
+          <label className="field">
+            隊名
+            <input autoFocus autoComplete="off" maxLength={30} placeholder="例如 NTU J-LIS" value={team} onChange={(e) => setTeam(e.target.value)} />
+          </label>
+          <label className="field cs-info-num">
+            背號
+            <input autoComplete="off" inputMode="numeric" maxLength={3} placeholder="23" value={number} onChange={(e) => setNumber(e.target.value.replace(/[^0-9]/g, ''))} />
+          </label>
+        </div>
+        <p className="cs-hint">只改點開卡片時名字下面那行，卡片圖上的字不會變。</p>
+        <div className="btn-pair">
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>取消</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? '儲存中…' : '儲存'}</button>
+        </div>
+      </form>
+    </div>
   )
 }
 
