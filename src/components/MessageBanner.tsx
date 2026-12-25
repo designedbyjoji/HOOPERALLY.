@@ -8,6 +8,8 @@ import type { Message } from '../types'
 import { Avatar } from './ui'
 
 const SHOW_MS = 4500
+/** Messages older than this when they show up are not banner news (the app polls every 15 s while open). */
+const FRESH_MS = 60_000
 
 /**
  * A banner across the top when someone messages you while the app is open (like Instagram's):
@@ -17,6 +19,8 @@ export function MessageBanner() {
   const { db, me, pushOn } = useStore()
   const nav = useNavigate()
   const known = useRef<Set<string> | null>(null)
+  /** The account `known` is about. */
+  const knownFor = useRef<string | null>(null)
   const [msg, setMsg] = useState<Message | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [dragY, setDragY] = useState(0)
@@ -27,12 +31,21 @@ export function MessageBanner() {
   useEffect(() => {
     if (!me) return
     const ids = db.messages.map((m) => m.id)
-    if (!known.current) {
-      known.current = new Set(ids) // what was there before: not news
+    // First load, or another account now (多帳號 switch, sign-in): what is there already is not news.
+    if (!known.current || knownFor.current !== me.id) {
+      known.current = new Set(ids)
+      knownFor.current = me.id
+      setMsg(null)
       return
     }
+    const now = Date.now()
     const fresh = db.messages.filter(
-      (m) => !known.current!.has(m.id) && m.fromId !== me.id && m.threadKey.split('|').includes(me.id),
+      (m) =>
+        !known.current!.has(m.id) &&
+        m.fromId !== me.id &&
+        m.threadKey.split('|').includes(me.id) &&
+        // Only just sent: older ones came while the app was in the background (already pushed) or were read elsewhere.
+        now - m.at < FRESH_MS,
     )
     for (const id of ids) known.current.add(id)
     const open = decodeURIComponent(location.hash.match(/^#\/chat\/([^?/]+)/)?.[1] ?? '')
