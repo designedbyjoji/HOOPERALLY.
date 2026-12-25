@@ -13,6 +13,9 @@ export const REPORT_REASONS: { id: CardReportReason; label: string; hint: string
   { id: 'other', label: '其他', hint: '侵權或其他違反服務條款的內容' },
 ]
 
+/** Chinese (or Japanese / Korean) characters: set in Chiron, never in Dela */
+const CJK = /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/
+
 /**
  * A 球員卡收藏 card, opened: its name and 隊名 #背號 over it, the card itself (tap to flip), then
  * `children` (公開) and one round `action` button at the foot (刪除, 檢舉).
@@ -34,7 +37,7 @@ export function CardViewer({ card, title, onClose, onEditInfo, children, action 
           <IconClose width={26} height={26} />
         </button>
         <header className="cs-head">
-          <h2 id="cs-view-title" className="ellipsis">
+          <h2 id="cs-view-title" className={'ellipsis' + (CJK.test(title ?? card.name) ? ' cjk' : '')}>
             {onEditInfo ? (
               <button type="button" className="cs-name-edit" onClick={onEditInfo}>{card.name || '未命名'}</button>
             ) : (
