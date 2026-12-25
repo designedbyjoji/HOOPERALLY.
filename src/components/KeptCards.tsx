@@ -34,9 +34,15 @@ export function CardViewer({ card, title, onClose, onEditInfo, children, action 
           <IconClose width={26} height={26} />
         </button>
         <header className="cs-head">
-          <h2 id="cs-view-title" className="ellipsis">{title ?? (card.name || '未命名')}</h2>
+          <h2 id="cs-view-title" className="ellipsis">
+            {onEditInfo ? (
+              <button type="button" className="cs-name-edit" onClick={onEditInfo}>{card.name || '未命名'}</button>
+            ) : (
+              title ?? (card.name || '未命名')
+            )}
+          </h2>
           {onEditInfo ? (
-            <button type="button" className={'cs-meta-edit' + (meta ? '' : ' empty')} onClick={onEditInfo} aria-label={meta ? `${meta}，編輯隊名與背號` : '加上隊名與背號'}>
+            <button type="button" className={'cs-meta-edit' + (meta ? '' : ' empty')} onClick={onEditInfo} aria-label={meta ? `${meta}，編輯名字、隊名與背號` : '加上隊名與背號'}>
               <span className="ellipsis">{meta || '加上隊名與背號'}</span>
               <IconEdit width={14} height={14} />
             </button>
@@ -151,10 +157,11 @@ export function OwnCardViewer({ cardId, onClose }: { cardId: string; onClose: ()
   )
 }
 
-/** 隊名與背號 of one of your own kept cards: shown under its name when it's opened. */
+/** 卡片資訊 of one of your own kept cards: its 名字, and the 隊名 and 背號 shown under it when it's opened. */
 function CardInfoSheet({ card, onClose }: { card: KeptCard; onClose: () => void }) {
   const { setCardInfo } = useStore()
   const { toast } = useUI()
+  const [name, setName] = useState(card.name)
   const [team, setTeam] = useState(card.team)
   const [number, setNumber] = useState(card.number)
   const [busy, setBusy] = useState(false)
@@ -163,7 +170,7 @@ function CardInfoSheet({ card, onClose }: { card: KeptCard; onClose: () => void 
     e.preventDefault()
     if (busy) return
     setBusy(true)
-    const r = await setCardInfo(card.id, team.trim(), number.trim())
+    const r = await setCardInfo(card.id, { name: name.trim(), team: team.trim(), number: number.trim() })
     setBusy(false)
     if (!r.ok) return toast(r.error)
     onClose()
@@ -172,18 +179,22 @@ function CardInfoSheet({ card, onClose }: { card: KeptCard; onClose: () => void 
   return (
     <div className="sheet-backdrop cs-info-backdrop" onClick={() => !busy && onClose()}>
       <form className="sheet" role="dialog" aria-modal="true" aria-labelledby="cs-info-title" onClick={(e) => e.stopPropagation()} onSubmit={save}>
-        <h2 id="cs-info-title">隊名與背號</h2>
+        <h2 id="cs-info-title">卡片資訊</h2>
+        <label className="field">
+          名字
+          <input autoFocus autoComplete="off" maxLength={24} placeholder="Hooper George" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
         <div className="cs-info-fields">
           <label className="field">
             隊名
-            <input autoFocus autoComplete="off" maxLength={30} placeholder="例如 NTU J-LIS" value={team} onChange={(e) => setTeam(e.target.value)} />
+            <input autoComplete="off" maxLength={30} placeholder="例如 NTU J-LIS" value={team} onChange={(e) => setTeam(e.target.value)} />
           </label>
           <label className="field cs-info-num">
             背號
             <input autoComplete="off" inputMode="numeric" maxLength={3} placeholder="23" value={number} onChange={(e) => setNumber(e.target.value.replace(/[^0-9]/g, ''))} />
           </label>
         </div>
-        <p className="cs-hint">只改點開卡片時名字下面那行，卡片圖上的字不會變。</p>
+        <p className="cs-hint">只改點開卡片時上方顯示的文字，卡片圖上的字不會變。</p>
         <div className="btn-pair">
           <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>取消</button>
           <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? '儲存中…' : '儲存'}</button>

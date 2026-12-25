@@ -744,12 +744,16 @@ const actions: Record<string, Handler> = {
     return id
   },
 
-  /** Fill in or fix a kept card's 隊名 and 背號 (cards kept before these were saved have neither). */
+  /** Fix a kept card's 名字, 隊名 and 背號 (cards kept before 隊名 / 背號 were saved have neither). */
   async setCardInfo(me, a) {
     const id = str(a, 'id')
+    // the first app versions with this send no name: keep it then
+    const name = a.name === undefined ? null : str(a, 'name', { max: 40 })
     const team = str(a, 'team', { max: 40 })
     const number = str(a, 'number', { max: 6 })
-    const [card] = await db()`update player_cards set team = ${team}, number = ${number} where id = ${id} and user_id = ${me} returning id`
+    const [card] = await db()`
+      update player_cards set name = coalesce(${name}, name), team = ${team}, number = ${number}
+      where id = ${id} and user_id = ${me} returning id`
     if (!card) throw new Fail('找不到這張卡片', 404)
   },
 

@@ -135,7 +135,7 @@ interface Store {
   /** 球員卡收藏: keep a finished card (its two pictures as JPEG data URLs). Resolves to its id. */
   addCard: (card: { name: string; team: string; number: string; front: string; back: string; isPublic: boolean }) => Promise<Ok<string>>
   setCardPublic: (id: string, isPublic: boolean) => Promise<Ok>
-  setCardInfo: (id: string, team: string, number: string) => Promise<Ok>
+  setCardInfo: (id: string, info: { name: string; team: string; number: string }) => Promise<Ok>
   removeCard: (id: string) => Promise<Ok>
   /** 檢舉 another player's public card */
   reportCard: (id: string, reason: CardReportReason) => Promise<Ok>
@@ -522,7 +522,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     removeShoe: (id) => act('removeShoe', { id }),
     addCard: (card) => act<string>('addCard', { ...card }),
     setCardPublic: (id, isPublic) => act('setCardPublic', { id, isPublic }),
-    setCardInfo: (id, team, number) => act('setCardInfo', { id, team, number }),
+    setCardInfo: (id, info) => act('setCardInfo', { id, ...info }),
     removeCard: (id) => act('removeCard', { id }),
     reportCard: (id, reason) => act('reportCard', { id, reason }),
     sendFeedback: (kind, body) => act('sendFeedback', { kind, body, device: navigator.userAgent }),

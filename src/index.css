@@ -4657,6 +4657,8 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .cs-head { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 34px 40px 0; text-align: center; }
 .cs-view .cs-head h2 { max-width: 100%; margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 23px; line-height: 1.2; letter-spacing: .1em; text-transform: uppercase; }
 .cs-head p { max-width: 100%; margin: 0; font-size: 13.5px; font-weight: 700; letter-spacing: .1em; color: rgb(255 255 255 / .92); }
+.cs-name-edit { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+.cs-name-edit:active { opacity: .7; }
 .cs-meta-edit {
   max-width: 100%; display: inline-flex; align-items: center; gap: 7px; margin: -6px; padding: 6px 8px;
   border-radius: 8px; font-size: 13.5px; font-weight: 700; letter-spacing: .1em; color: rgb(255 255 255 / .92);
