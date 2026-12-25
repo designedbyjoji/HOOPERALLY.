@@ -4699,7 +4699,6 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .cs-info-pair > .cs-glass-input:first-child { flex: 1; min-width: 0; }
 .cs-info-num { width: 96px; flex: none; padding: 0 16px; gap: 6px; }
 .cs-info-num > span { font-size: 16px; }
-.cs-info-note { margin: 2px 0 0; text-align: center; font-size: 11.5px; color: rgb(255 255 255 / .45); }
 .cs-flip { width: min(100%, 292px); margin: 34px auto 0; }
 .cs-flip .hc-face { box-shadow: 0 14px 30px rgb(0 0 0 / .5); }
 @media (max-height: 760px) { .cs-flip { width: min(100%, 236px); margin-top: 24px; } .cs-head { padding-top: 26px; } }

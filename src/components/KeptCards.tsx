@@ -202,7 +202,6 @@ function CardInfoSheet({ card, onClose }: { card: KeptCard; onClose: () => void 
             <input autoComplete="off" inputMode="numeric" maxLength={3} placeholder="23" aria-label="背號" value={number} onChange={(e) => setNumber(e.target.value.replace(/[^0-9]/g, ''))} />
           </label>
         </div>
-        <p className="cs-info-note">卡片圖上的字不會跟著改</p>
       </form>
     </div>
   )
