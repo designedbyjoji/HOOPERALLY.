@@ -5299,7 +5299,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   .evs-sticky .evs-lead { display: none; }
   /* the whole card drawn at full width, then scaled to 56%: the box keeps only the scaled height (8:7 × .56) */
   .evs-sticky .evs-preview { position: relative; aspect-ratio: 8 / 3.92; width: min(100%, 560px); align-self: center; }
-  .evs-sticky .event-card { position: absolute; inset: 0 0 auto; transform: scale(.56); transform-origin: top center; border-radius: 40px; }
+  .evs-sticky .event-card { position: absolute; top: 0; left: 0; width: 100%; transform: scale(.56); transform-origin: top center; border-radius: 40px; }
 }
 /* no 主視覺 yet: a striped placeholder where it will go */
 .event-card.evs-noimg { background-image: repeating-linear-gradient(135deg, #1d1d1d 0 14px, #191919 14px 28px); }
