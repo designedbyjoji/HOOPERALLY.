@@ -17,6 +17,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
 class HooperallyViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
+        bridge?.registerPluginInstance(InstagramStoriesPlugin())
         webView?.allowsBackForwardNavigationGestures = true
         webView?.allowsLinkPreview = false
     }

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMe, useStore, useUserSearch } from '../lib/store'
 import { courtOf, friendsOf, userOf } from '../lib/selectors'
 import { renderStory } from '../lib/storyImage'
+import { shareToIgStory } from '../lib/igStory'
+import { isNative } from '../lib/native'
 import { gameUrl } from '../lib/returnTo'
 import type { Game, User } from '../types'
 import { Avatar, useUI } from './ui'
@@ -239,8 +241,17 @@ export function ShareOutMenu({ heading, title, text, url = '', linkName = '連�
   }
   // the phone's own share menu, with the link
   const toSystem = () => (withImage ? sendImage(image, '已下載圖片') : hasShare ? void share({ title, text, url }) : void copyLink())
-  // Instagram → 限時動態: the story image alone, so Instagram offers 限時動態. Computers: download it.
-  const toStory = () => sendImage(story, '已下載限動圖片')
+  /**
+   * Instagram → 限時動態. In the app: straight into Instagram's story editor with the picture in it.
+   * Browsers (or the app without Instagram): the story image alone through the phone's share menu, so
+   * Instagram offers 限時動態. Computers: download it.
+   */
+  const toStory = async () => {
+    if (!story) return
+    // browsers: the share menu straight from the tap (it may not wait for anything first)
+    if (isNative && (await shareToIgStory(story))) return onClose()
+    sendImage(story, '已下載限動圖片')
+  }
   /**
    * Instagram → 訊息: the link through the phone's share menu. Picking Instagram there opens Instagram's
    * own "send to" list with the link attached: tick friends and send, nothing to paste.
