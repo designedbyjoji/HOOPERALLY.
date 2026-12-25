@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useMe, useStore, useUserSearch } from '../lib/store'
+import type { Ok } from '../lib/store'
 import { courtOf, friendsOf, userOf } from '../lib/selectors'
 import { renderStory } from '../lib/storyImage'
 import { shareToIgStory } from '../lib/igStory'
@@ -25,22 +27,55 @@ export function ShareButton({ game }: { game: Game }) {
       <button type="button" className="gmap-back share-btn" onClick={() => setOpen(true)} aria-label="分享球局">
         <IconSend width={26} height={26} />
       </button>
-      {open && <ShareSheet game={game} onClose={() => setOpen(false)} />}
+      {open && <GameShareSheet game={game} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-/** SHARE / 分享: pick friends and send them the game in chat, or hand the link to another app. */
-function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
-  const { db, shareGame } = useStore()
+/** SHARE / 分享 a game: send it to friends in chat, or hand the link to another app. */
+function GameShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
+  const { shareGame } = useStore()
+  // The story image is made as soon as the sheet opens: the phone's share menu must open straight from
+  // a tap, with no waiting in between, or the browser blocks it.
+  const story = useStoryFile(game)
+  return (
+    <ShareSheet
+      onSend={(ids) => shareGame(game.id, ids)}
+      emptyHint="搜尋球友的名字，或用「分享到…」把連結傳出去"
+      onClose={onClose}
+      out={(close) => (
+        <ShareOutMenu
+          heading="分享球局"
+          title={game.title}
+          text={`一起來打球！${game.title}`}
+          url={gameUrl(game.id)}
+          linkName="球局連結"
+          story={story}
+          onClose={close}
+        />
+      )}
+    />
+  )
+}
+
+/**
+ * SHARE / 分享: pick friends and send them something in chat (`onSend`), or 分享到… another app (`out`,
+ * given the function that closes it). Used for games and 球員卡.
+ */
+export function ShareSheet({ onSend, sentText = (n) => `已分享給 ${n} 位球友`, emptyHint, out, onClose }: {
+  onSend: (toIds: string[]) => Promise<Ok>
+  /** the toast once sent to `n` players */
+  sentText?: (n: number) => string
+  emptyHint: string
+  out: (close: () => void) => ReactNode
+  onClose: () => void
+}) {
+  const { db } = useStore()
   const me = useMe()
   const { toast } = useUI()
   const [q, setQ] = useState('')
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [menu, setMenu] = useState(false)
-  // The story image is made as soon as the sheet opens: the phone's share menu must open straight from
-  // a tap, with no waiting in between, or the browser blocks it.
-  const story = useStoryFile(game)
 
   useEffect(() => {
     if (menu) return
@@ -91,8 +126,8 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
     const n = picked.size
     onClose()
     toast('分享中…')
-    const r = await shareGame(game.id, [...picked])
-    toast(r.ok ? `已分享給 ${n} 位球友` : r.error)
+    const r = await onSend([...picked])
+    toast(r.ok ? sentText(n) : r.error)
   }
 
   return (
@@ -116,7 +151,7 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
         </label>
 
         {shown.length === 0 ? (
-          <p className="share-empty">{query ? `找不到「${q.trim()}」` : '搜尋球友的名字，或用「分享到…」把連結傳出去'}</p>
+          <p className="share-empty">{query ? `找不到「${q.trim()}」` : emptyHint}</p>
         ) : (
           <ul className="share-grid">
             {shown.map((u) => {
@@ -146,17 +181,7 @@ function ShareSheet({ game, onClose }: { game: Game; onClose: () => void }) {
         </footer>
       </div>
 
-      {menu && (
-        <ShareOutMenu
-          heading="分享球局"
-          title={game.title}
-          text={`一起來打球！${game.title}`}
-          url={gameUrl(game.id)}
-          linkName="球局連結"
-          story={story}
-          onClose={() => setMenu(false)}
-        />
-      )}
+      {menu && out(() => setMenu(false))}
     </div>
   )
 }

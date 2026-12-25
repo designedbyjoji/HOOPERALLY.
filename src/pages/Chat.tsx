@@ -1,15 +1,17 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMe, useStore, useUser } from '../lib/store'
 import { statsOf, userOf } from '../lib/selectors'
 import { formatTime, gameChip, threadKeyOf, timeAgo } from '../lib/utils'
 import { markThreadSeen, seenAt, useSeen } from '../lib/unread'
-import type { DB, Game, Message, User } from '../types'
+import type { DB, Game, Message, SharedCard, User } from '../types'
 import { Avatar, PageHead, useUI } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
 import { IconBack, IconSearch, IconSend } from '../components/Icons'
 import { ChatSkeleton } from '../components/Loader'
+import { CardViewer } from '../components/KeptCards'
 
 /**
  * 聊天室 (CHAT. ROOM.): the list of conversations, and one conversation.
@@ -72,9 +74,13 @@ function gameCaption(game: Game | undefined, mine: boolean, me: User, other: Use
   return game.hostId === other.id ? `${other.displayName} 邀請你加入球局` : `${other.displayName} 分享了一場球局`
 }
 
+/** "SHAI 分享了一張球員卡" */
+const cardCaption = (mine: boolean, other: User) => (mine ? '你分享了一張球員卡' : `${other.displayName} 分享了一張球員卡`)
+
 /** One line for a message: the chat list's preview, and the in-app message banner. */
 export function preview(db: DB, me: User, other: User, m: Message): string {
   if (m.kind === 'game') return gameCaption(db.games.find((g) => g.id === m.gameId), m.fromId === me.id, me, other)
+  if (m.kind === 'card') return cardCaption(m.fromId === me.id, other)
   return (m.fromId === me.id ? '你：' : '') + m.text
 }
 
@@ -285,6 +291,8 @@ function Conversation({ userId }: { userId: string }) {
               )}
               {m.kind === 'game' ? (
                 <GameMessage mine={mine} me={me} other={other} game={db.games.find((g) => g.id === m.gameId)} fresh={isFresh(m)} />
+              ) : m.kind === 'card' ? (
+                <CardMessage mine={mine} me={me} other={other} card={m.card} fresh={isFresh(m)} />
               ) : (
                 <>
                   {startsRun && <RunHead user={mine ? me : other} mine={mine} fresh={isFresh(m)} />}
@@ -332,6 +340,32 @@ function RunHead({ user, mine, fresh, children }: { user: User; mine: boolean; f
       <Avatar user={user} size={36} />
       {children}
     </div>
+  )
+}
+
+/**
+ * "SHAI 分享了一張球員卡" + the card's front, small (the picture comes from Blob storage, so a card
+ * shared many times is still one picture). Tap: the card opened, to flip. Gone once it's deleted.
+ */
+function CardMessage({ mine, me, other, card, fresh }: { mine: boolean; me: User; other: User; card: SharedCard | undefined; fresh?: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <RunHead user={mine ? me : other} mine={mine} fresh={fresh}>
+        <b className="cv-caption">{cardCaption(mine, other)}</b>
+      </RunHead>
+      <div className={'cv-msg cv-card ' + (mine ? 'mine' : 'theirs') + (fresh ? ' fresh' : '')}>
+        {card ? (
+          <button type="button" className="cv-card-pic" onClick={() => setOpen(true)} aria-label={`打開 ${card.name || '這張'} 球員卡`}>
+            <img src={card.front} alt="" loading="lazy" decoding="async" />
+          </button>
+        ) : (
+          <span className="cv-bubble cv-card-gone">這張球員卡已刪除</span>
+        )}
+      </div>
+      {/* on the page itself: the conversation's glass and animations would hold a fixed sheet inside them */}
+      {open && card && createPortal(<CardViewer card={card} onClose={() => setOpen(false)} />, document.body)}
+    </>
   )
 }
 

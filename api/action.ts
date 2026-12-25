@@ -516,6 +516,41 @@ const actions: Record<string, Handler> = {
   },
 
   /**
+   * 分享球員卡: send one of your own 球員卡收藏 cards to several players in chat. Public or not, they
+   * see it until it's deleted. A chat message, so pushed only to those away from the app.
+   */
+  async shareCard(me, a) {
+    const cardId = str(a, 'cardId', { min: 1 })
+    const raw = a.toIds
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_SHARE_TO || raw.some((x) => typeof x !== 'string' || x === me)) {
+      throw new Fail('請選擇要分享的球友')
+    }
+    const toIds = [...new Set(raw as string[])]
+    const sql = db()
+    const [cards, users, senders] = await sql.transaction([
+      sql`select hidden from player_cards where id = ${cardId} and user_id = ${me}`,
+      sql`select id from users where id = any(${toIds})`,
+      sql`select display_name from users where id = ${me}`,
+    ])
+    if (!cards.length) throw new Fail('找不到這張球員卡', 404)
+    if ((cards[0] as { hidden: boolean }).hidden) throw new Fail('這張卡因檢舉已被下架，無法分享', 403)
+    if (users.length !== toIds.length) throw new Fail('找不到這位球友', 404)
+    const blocked = await sql`
+      select 1 from blocks
+      where (blocker_id = ${me} and blocked_id = any(${toIds})) or (blocked_id = ${me} and blocker_id = any(${toIds})) limit 1`
+    if (blocked.length) throw new Fail('無法分享給其中幾位球友', 403)
+    const sender = (senders[0] as { display_name: string } | undefined)?.display_name ?? 'HOOPERALLY.'
+
+    await sql.transaction(
+      toIds.map((to) => sql`
+        insert into messages (id, thread_key, from_id, to_id, kind, text, card_id)
+        values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, 'card', '', ${cardId})`),
+    )
+    // Awaited: a serverless function may be frozen as soon as it responds.
+    await Promise.all(toIds.map((to) => pushIfAway(to, { title: sender, body: '分享了一張球員卡', url: `/#/chat/${me}`, tag: `chat-${me}` })))
+  },
+
+  /**
    * This browser / phone turned notifications on (or is confirming it still has them): it gets them for
    * every account signed in on it (多帳號), and stops getting those of accounts no longer signed in there.
    * `deviceAccounts` is set by POST below from the session cookie, never by the client.

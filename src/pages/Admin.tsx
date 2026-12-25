@@ -256,7 +256,7 @@ function CardReports({ reports, reload }: { reports: ReportedCard[]; reload: () 
       )}
       {viewing && (
         <CardViewer
-          card={{ team: '', number: '', ...viewing, createdAt: 0 }}
+          card={{ team: '', number: '', ...viewing }}
           title={`${viewing.name || '未命名'}・${viewing.ownerName}`}
           onClose={() => setViewing(null)}
         >

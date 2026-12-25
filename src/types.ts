@@ -91,7 +91,7 @@ export interface Friendship {
   acceptedAt?: number | null
 }
 
-export type MessageKind = 'text' | 'game'
+export type MessageKind = 'text' | 'game' | 'card'
 
 export interface Message {
   id: string
@@ -100,7 +100,19 @@ export interface Message {
   kind: MessageKind
   text: string
   gameId?: string
+  /** kind 'card': the shared card; missing once it's deleted or taken down */
+  card?: SharedCard
   at: number
+}
+
+/** 分享球員卡: what a chat message shows of a 球員卡收藏 card. */
+export interface SharedCard {
+  id: string
+  name: string
+  team: string
+  number: string
+  front: string
+  back: string
 }
 
 export interface GameResult {

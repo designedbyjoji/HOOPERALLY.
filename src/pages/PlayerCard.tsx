@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
+import type { Ok } from '../lib/store'
 import { useLightChrome, useUI } from '../components/ui'
 import { AvatarCropper } from '../components/AvatarCropper'
 import type { CropView } from '../components/AvatarCropper'
 import { IconBack, IconPlayerCard, IconSend } from '../components/Icons'
-import { ShareOutMenu } from '../components/ShareGame'
+import { ShareOutMenu, ShareSheet } from '../components/ShareGame'
 import {
   CARD_H, CARD_W, COLOR_PRESETS, PATCH_ASPECT, PHOTO_ASPECT, PORTRAIT_ASPECT, SAMPLE, SAMPLE_PICS, MAX_CARDS, SAMPLE_SIGNATURE_URL, STAT_COLUMNS, TEMPLATES,
   cardFile, cardFiles, cardPictures, clearCard, fabricPreview, renderCardStory, loadAssets, loadCard, loadCardFonts, readLogo, readPicture, renderSide, saveCard,
@@ -44,7 +45,7 @@ export function PlayerCard() {
   const [card, setCard] = useState<CardData>(SAMPLE)
   // 存到球員卡收藏: the sheet asking 公開 or not; then the card as it was kept, so it isn't kept twice unchanged
   const [keeping, setKeeping] = useState(false)
-  const [keptCard, setKeptCard] = useState<CardData | null>(null)
+  const [keptCard, setKeptCard] = useState<{ card: CardData; id: string } | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [side, setSide] = useState<Side>('front')
   const [editing, setEditing] = useState(false)
@@ -105,8 +106,10 @@ export function PlayerCard() {
     toast('已儲存卡片正反兩面')
   }
 
-  const kept = keptCard === card
   const { db } = useStore()
+  // the card as it was kept, while it's still in 球員卡收藏 (it may have been deleted there since)
+  const keptId = keptCard?.card === card && (db.cards ?? []).some((c) => c.id === keptCard.id) ? keptCard.id : null
+  const kept = keptId !== null
   const full = (db.cards?.length ?? 0) >= MAX_CARDS
 
   const sample = card.photo === null && card.portrait === null && card.name === SAMPLE.name
@@ -171,7 +174,7 @@ export function PlayerCard() {
 
         {sample && <p className="hc-note">這是範例卡：{wide ? '在右邊' : '按「編輯卡片」'}換上你的照片、球隊與數據。</p>}
         <p className="hc-note hc-privacy">
-          照片與資料只存在這台裝置；只有你按「存到球員卡收藏」時，才會把完成的卡片圖片存到你的帳號。我們不會把你的肖像或個人資料用在其他地方。
+          照片與資料只存在這台裝置；只有你按「存到球員卡收藏」或把卡片傳給球友時，才會把完成的卡片圖片存到你的帳號。我們不會把你的肖像或個人資料用在其他地方。
           <a href="/privacy.html" target="_blank" rel="noreferrer">隱私權政策</a>
         </p>
         </div>
@@ -179,9 +182,11 @@ export function PlayerCard() {
         {wide && <Editor inline card={card} setCard={setCard} assets={assets} onClose={() => undefined} />}
       </div>
 
-      {keeping && assets && <KeepSheet card={card} assets={assets} onDone={(ok) => { if (ok) setKeptCard(card); setKeeping(false) }} />}
+      {keeping && assets && <KeepSheet card={card} assets={assets} onDone={(id) => { if (id) setKeptCard({ card, id }); setKeeping(false) }} />}
 
-      {sharing && assets && <CardShareMenu card={card} assets={assets} side={sharing} onClose={() => setSharing(null)} />}
+      {sharing && assets && (
+        <CardShareSheet card={card} assets={assets} side={sharing} keptId={keptId} full={full} onKept={(id) => setKeptCard({ card, id })} onClose={() => setSharing(null)} />
+      )}
 
       {editing && !wide && <Editor card={card} setCard={setCard} assets={assets} onClose={() => setEditing(false)} />}
     </div>
@@ -190,9 +195,9 @@ export function PlayerCard() {
 
 /**
  * 存到球員卡收藏: says what is uploaded (the two finished pictures, not the photos) and asks whether to
- * show the card on the HOOPER 檔案. onDone(true) once it is kept.
+ * show the card on the HOOPER 檔案. onDone(the card's id) once it is kept, onDone(null) if not.
  */
-function KeepSheet({ card, assets, onDone }: { card: CardData; assets: CardAssets; onDone: (kept: boolean) => void }) {
+function KeepSheet({ card, assets, onDone }: { card: CardData; assets: CardAssets; onDone: (keptId: string | null) => void }) {
   const { addCard } = useStore()
   const { toast } = useUI()
   const [pics, setPics] = useState<{ front: string; back: string } | null>(null)
@@ -212,11 +217,11 @@ function KeepSheet({ card, assets, onDone }: { card: CardData; assets: CardAsset
     setBusy(false)
     if (!r.ok) return toast(r.error)
     toast(isPublic ? '已存到球員卡收藏，並公開在你的 HOOPER 檔案' : '已存到球員卡收藏')
-    onDone(true)
+    onDone(r.value)
   }
 
   return (
-    <div className="sheet-backdrop" onClick={() => !busy && onDone(false)}>
+    <div className="sheet-backdrop" onClick={() => !busy && onDone(null)}>
       <div className="sheet hc-keep-sheet" role="dialog" aria-modal="true" aria-labelledby="hc-keep-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="hc-keep-title">存到球員卡收藏</h2>
         <div className="hc-keep-pics" aria-hidden>
@@ -235,7 +240,7 @@ function KeepSheet({ card, assets, onDone }: { card: CardData; assets: CardAsset
           </button>
         </label>
         <div className="btn-pair">
-          <button type="button" className="btn btn-ghost" onClick={() => onDone(false)} disabled={busy}>取消</button>
+          <button type="button" className="btn btn-ghost" onClick={() => onDone(null)} disabled={busy}>取消</button>
           <button type="button" className="btn btn-primary" onClick={submit} disabled={!pics || busy}>{busy ? <><Bounce />上傳中</> : '存到收藏'}</button>
         </div>
       </div>
@@ -272,7 +277,47 @@ function CardCanvas({ side, card, assets, scale, className }: { side: Side; card
 }
 
 /**
- * 分享球員卡: the side that was showing, as a picture (LINE, Instagram 訊息, 分享到…) or as a
+ * 分享球員卡 (the same sheet as a 球員卡收藏 card's, ShareCard.tsx): send it to friends in chat, or the side
+ * that was showing as a picture (LINE, Instagram 訊息, 分享到…) or a 限時動態.
+ * Chat needs the card's pictures on the server: a card not kept yet is kept first (not public), once.
+ */
+function CardShareSheet({ card, assets, side, keptId, full, onKept, onClose }: {
+  card: CardData
+  assets: CardAssets
+  side: Side
+  /** the card's id in 球員卡收藏, if it's kept as it is now */
+  keptId: string | null
+  full: boolean
+  onKept: (id: string) => void
+  onClose: () => void
+}) {
+  const { addCard, shareCard } = useStore()
+  const send = async (toIds: string[]): Promise<Ok> => {
+    let id = keptId
+    if (!id) {
+      if (full) return { ok: false, error: `球員卡收藏最多 ${MAX_CARDS} 張，先到收藏刪掉幾張再傳` }
+      const pics = await cardPictures(card, assets).catch(() => null)
+      if (!pics) return { ok: false, error: '無法產生卡片圖片' }
+      const r = await addCard({ name: card.name.trim().slice(0, 40), team: card.team.trim().slice(0, 40), number: card.number.trim().slice(0, 6), ...pics, isPublic: false })
+      if (!r.ok) return r
+      id = r.value
+      onKept(id)
+    }
+    return shareCard(id, toIds)
+  }
+  return (
+    <ShareSheet
+      onSend={send}
+      sentText={(n) => (keptId ? `已分享給 ${n} 位球友` : `已分享給 ${n} 位球友，卡片也存到球員卡收藏（未公開）`)}
+      emptyHint={keptId ? '搜尋球友的名字，或用「分享到…」傳出去' : '搜尋球友的名字傳到聊天室（卡片會存到球員卡收藏，不公開），或用「分享到…」傳出去'}
+      onClose={onClose}
+      out={(close) => <CardShareMenu card={card} assets={assets} side={side} onClose={close} />}
+    />
+  )
+}
+
+/**
+ * 分享到…: the side that was showing, as a picture (LINE, Instagram 訊息, 分享到…) or as a
  * 限時動態 image. Both are made when the menu opens: the phone's share menu must open straight from a tap.
  */
 function CardShareMenu({ card, assets, side, onClose }: { card: CardData; assets: CardAssets; side: Side; onClose: () => void }) {

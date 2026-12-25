@@ -180,11 +180,16 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
       [me],
     ),
     sql.query(
-      `select id, thread_key as "threadKey", from_id as "fromId", kind, text, game_id as "gameId",
-              ${MS('created_at')} as at
-       from messages where (from_id = $1 or to_id = $1)
-         and (case when from_id = $1 then to_id else from_id end) not in (${BLOCKED})
-       order by created_at`,
+      // a shared card comes with its pictures (URLs), unless it was deleted or taken down since
+      `select m.id, m.thread_key as "threadKey", m.from_id as "fromId", m.kind, m.text, m.game_id as "gameId",
+              case when c.id is not null and not c.hidden then
+                json_build_object('id', c.id, 'name', c.name, 'team', c.team, 'number', c.number, 'front', c.front, 'back', c.back)
+              end as card,
+              ${MS('m.created_at')} as at
+       from messages m left join player_cards c on c.id = m.card_id
+       where (m.from_id = $1 or m.to_id = $1)
+         and (case when m.from_id = $1 then m.to_id else m.from_id end) not in (${BLOCKED})
+       order by m.created_at`,
       [me],
     ),
     sql.query(`select user_id as "userId", game_id as "gameId", result from results where user_id = $1`, [me]),
@@ -232,7 +237,10 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
 
   if (!users.some((u) => (u as { id: string }).id === me)) return null // account no longer exists
   tidyUsers(users)
-  for (const m of messages as { gameId: string | null }[]) if (m.gameId === null) delete (m as { gameId?: string }).gameId
+  for (const m of messages as { gameId: string | null; card: unknown }[]) {
+    if (m.gameId === null) delete (m as { gameId?: string }).gameId
+    if (m.card === null) delete (m as { card?: unknown }).card
+  }
   for (const c of courts as { placeId: string | null }[]) if (c.placeId === null) delete (c as { placeId?: string }).placeId
   tidyPlaylists(playlists)
   tidyShoes(shoes)

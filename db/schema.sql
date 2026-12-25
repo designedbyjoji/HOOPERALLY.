@@ -235,6 +235,11 @@ create table if not exists card_reports (
   created_at  timestamptz not null default now(),
   primary key (card_id, reporter_id)
 );
+-- 分享球員卡: a 球員卡收藏 card sent in a chat (kind 'card'). The friend sees it whether or not it's public,
+-- until it's deleted (card_id becomes null) or taken down after a 檢舉 (hidden): then it shows as 已刪除.
+alter table messages add column if not exists card_id text references player_cards (id) on delete set null;
+alter table messages drop constraint if exists messages_kind_check;
+alter table messages add constraint messages_kind_check check (kind in ('text', 'game', 'card'));
 
 -- 用戶回饋 (聯繫開發者, /me/feedback): what players tell the developer; read in 管理後台.
 -- kind: idea (功能建議) / bug (問題回報) / other. device: the browser's user agent, to reproduce bugs.

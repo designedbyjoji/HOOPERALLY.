@@ -1348,14 +1348,41 @@ function fadeCourt(img: HTMLImageElement): HTMLCanvasElement {
 
 /** The side shown, as an Instagram story: on white with faint courts, YOU. UP NEXT. and HOOPERALLY. | joji below. */
 export async function renderCardStory(card: CardData, a: CardAssets, side: 'front' | 'back'): Promise<File> {
+  await loadCardFonts(card).catch(() => undefined)
+  const k = STORY_CARD.w / CARD_W
+  const card3 = document.createElement('canvas')
+  renderSide(card3, side, card, a, k)
+  return cardStory(card3, card3.width, card3.height, `${fileBase(card)}-story.png`)
+}
+
+/**
+ * The same story for a 球員卡收藏 card: drawn from its saved picture (`url`, in Blob storage), since the
+ * photos it was made from stay on the phone that made it.
+ */
+export async function renderKeptCardStory(url: string, name: string): Promise<File> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const i = new Image()
+    // the picture must allow cross-origin use, or the canvas could not be saved
+    i.crossOrigin = 'anonymous'
+    i.onload = () => resolve(i)
+    i.onerror = reject
+    i.src = url
+  })
+  const w = STORY_CARD.w
+  return cardStory(img, w, w * (img.naturalHeight / img.naturalWidth), `${name}-story.png`)
+}
+
+/** The story around a card picture drawn `w` × `h` at the card's place. */
+async function cardStory(card3: CanvasImageSource, cw: number, ch: number, name: string): Promise<File> {
   await Promise.all([
-    loadCardFonts(card),
     document.fonts?.load(`400 32px ${DISPLAY}`, 'YOU.UPNEXT'),
     document.fonts?.load(`700 26px ${SANS}`, SITE_LABEL),
   ]).catch(() => undefined)
-  const [court, qr] = await Promise.all([
+  const [court, qr, wordmark, credit] = await Promise.all([
     cached(courtBlack),
     QRCode.toDataURL(SITE_URL, { margin: 0, width: STORY_QR * 4, errorCorrectionLevel: 'M', color: { dark: '#161616ff', light: '#ffffffff' } }).then(cached, () => null),
+    cached(svgUrl(wordmarkSvg, '#161616')),
+    cached(svgUrl(dbjSvg, '#161616')),
   ])
 
   const c = document.createElement('canvas')
@@ -1376,17 +1403,14 @@ export async function renderCardStory(card: CardData, a: CardAssets, side: 'fron
   }
 
   // the card, with its shadow
-  const { x, y, w } = STORY_CARD
-  const k = w / CARD_W
-  const card3 = document.createElement('canvas')
-  renderSide(card3, side, card, a, k)
+  const { x, y } = STORY_CARD
   // on its own layer: the card is the sticker of the Instagram story (storyLayers.ts)
   const cardLayer = layerLike(c)
   const cardCtx = cardLayer.getContext('2d')!
   cardCtx.shadowColor = 'rgb(0 0 0 / .4)'
   cardCtx.shadowBlur = 30
   cardCtx.shadowOffsetY = 14
-  cardCtx.drawImage(card3, x, y)
+  cardCtx.drawImage(card3, x, y, cw, ch)
 
   // under it: YOU. UP NEXT.    HOOPERALLY. | joji
   //           hooperally.com                    [QR]
@@ -1397,9 +1421,9 @@ export async function renderCardStory(card: CardData, a: CardAssets, side: 'fron
   spacing(ctx, 5)
   ctx.fillText('YOU. UP NEXT.', 66, 1687)
   spacing(ctx, 0)
-  if (a.wordmark) ctx.drawImage(a.wordmark, 632, 1668, 198, 198 * (25 / 332))
+  if (wordmark) ctx.drawImage(wordmark, 632, 1668, 198, 198 * (25 / 332))
   ctx.fillRect(850, 1650, 5, 50)
-  if (a.credit) ctx.drawImage(a.credit, 873, 1652, DBJ_STORY_H * DBJ_ASPECT, DBJ_STORY_H)
+  if (credit) ctx.drawImage(credit, 873, 1652, DBJ_STORY_H * DBJ_ASPECT, DBJ_STORY_H)
   ctx.font = `700 26px ${SANS}`
   ctx.fillText(SITE_LABEL, 68, 1788)
   if (qr) {
@@ -1411,5 +1435,5 @@ export async function renderCardStory(card: CardData, a: CardAssets, side: 'fron
   }
 
   // the sticker: the card with room for its shadow (blur 30, 14 down)
-  return finishStory(c, cardLayer, { x: x - 34, y: y - 22, w: card3.width + 68, h: card3.height + 72 }, `${fileBase(card)}-story.png`)
+  return finishStory(c, cardLayer, { x: x - 34, y: y - 22, w: cw + 68, h: ch + 72 }, name)
 }

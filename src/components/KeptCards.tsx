@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { useUI } from './ui'
-import { FigmaCheck, FigmaTrash, IconClose, IconEdit, IconFlag } from './Icons'
-import type { CardReportReason, KeptCard } from '../types'
+import { FigmaCheck, FigmaTrash, IconClose, IconEdit, IconFlag, IconSend } from './Icons'
+import { KeptCardShareSheet } from './ShareCard'
+import type { CardReportReason, KeptCard, SharedCard } from '../types'
 
 /** 檢舉 reasons, as the player picks them (the server keeps the key) */
 export const REPORT_REASONS: { id: CardReportReason; label: string; hint: string }[] = [
@@ -19,8 +20,17 @@ const CJK = /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF]/
 /**
  * A 球員卡收藏 card, opened: its name and 隊名 #背號 over it, the card itself (tap to flip), then
  * `children` (公開) and one round `action` button at the foot (刪除, 檢舉).
+ * `onShare`: the paper plane top right, given the side showing.
  */
-export function CardViewer({ card, title, onClose, onEditInfo, children, action }: { card: KeptCard; title?: string; onClose: () => void; onEditInfo?: () => void; children?: ReactNode; action?: ReactNode }) {
+export function CardViewer({ card, title, onClose, onEditInfo, onShare, children, action }: {
+  card: SharedCard
+  title?: string
+  onClose: () => void
+  onEditInfo?: () => void
+  onShare?: (side: 'front' | 'back') => void
+  children?: ReactNode
+  action?: ReactNode
+}) {
   const [back, setBack] = useState(false)
   const meta = [card.team, card.number && '#' + card.number].filter(Boolean).join(' ')
 
@@ -36,6 +46,11 @@ export function CardViewer({ card, title, onClose, onEditInfo, children, action 
         <button type="button" className="cs-close" onClick={onClose} aria-label="關閉">
           <IconClose width={26} height={26} />
         </button>
+        {onShare && (
+          <button type="button" className="cs-close cs-share" onClick={() => onShare(back ? 'back' : 'front')} aria-label="分享這張球員卡">
+            <IconSend width={26} height={26} />
+          </button>
+        )}
         <header className="cs-head">
           <h2 id="cs-view-title" className={'ellipsis' + (CJK.test(title ?? card.name) ? ' cjk' : '')}>
             {onEditInfo ? (
@@ -119,6 +134,8 @@ export function OwnCardViewer({ cardId, onClose }: { cardId: string; onClose: ()
   const { confirm, toast } = useUI()
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
+  // 分享: the side showing when the paper plane was tapped
+  const [sharing, setSharing] = useState<'front' | 'back' | null>(null)
   const card = (db.cards ?? []).find((c) => c.id === cardId)
   if (!card) return null
 
@@ -144,9 +161,11 @@ export function OwnCardViewer({ cardId, onClose }: { cardId: string; onClose: ()
     <>
     <CardViewer
       card={card}
-      // Escape closes the 隊名與背號 sheet first
-      onClose={() => (editing ? setEditing(false) : onClose())}
+      // Escape closes the 隊名與背號 sheet or the share sheet first
+      onClose={() => (editing ? setEditing(false) : sharing ? setSharing(null) : onClose())}
       onEditInfo={() => setEditing(true)}
+      // a card taken down after a 檢舉 can't be shared
+      onShare={card.hidden ? undefined : setSharing}
       action={<button type="button" className="glass-circle cs-act" onClick={remove} aria-label="刪除這張球員卡"><FigmaTrash width={22} height={26} /></button>}
     >
       {card.hidden ? (
@@ -156,6 +175,7 @@ export function OwnCardViewer({ cardId, onClose }: { cardId: string; onClose: ()
       )}
     </CardViewer>
     {editing && <CardInfoSheet card={card} onClose={() => setEditing(false)} />}
+    {sharing && <KeptCardShareSheet card={card} side={sharing} onClose={() => setSharing(null)} />}
     </>
   )
 }

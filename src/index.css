@@ -2217,6 +2217,12 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .cv-unread { margin: 22px 0 6px; border-top: 2px dashed rgb(255 255 255 / .3); text-align: center; }
 .cv-unread span { display: block; padding-top: 14px; font-size: 14px; font-weight: 700; letter-spacing: .08em; color: rgb(255 255 255 / .45); }
 .cv-game { margin-top: 4px; }
+/* 分享球員卡: the card's front, small; tap to open it */
+.cv-card { margin-top: 4px; }
+.cv-card-pic { display: block; width: 132px; -webkit-tap-highlight-color: transparent; }
+.cv-card-pic img { display: block; width: 100%; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 3px; background: rgb(255 255 255 / .06); box-shadow: 0 6px 14px rgb(0 0 0 / .45); }
+.cv-card-pic:active { transform: scale(.97); }
+.cv-card-gone { color: rgb(255 255 255 / .55); font-style: normal; }
 .ticket-chat { width: min(100%, 330px); padding: 18px 16px 12px; gap: 14px 8px; }
 .ticket-chat .ticket-main { gap: 10px; }
 .ticket-chat .ticket-title { font-size: 19px; }
@@ -4747,6 +4753,8 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 }
 .cs-close svg { stroke-width: 1.4; }
 .cs-close:active { color: #fff; }
+/* 分享 (the paper plane), across from 關閉 */
+.cs-share { left: auto; right: 18px; }
 .cs-head { align-self: stretch; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px 40px 0; text-align: center; }
 .cs-view .cs-head h2 { max-width: 100%; margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 23px; line-height: 1.2; letter-spacing: .1em; text-transform: uppercase; }
 /* a name with Chinese in it: Chiron (Chinese is never set in Dela) */

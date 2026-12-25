@@ -117,6 +117,8 @@ interface Store {
   unblockUser: (userId: string) => Promise<Ok>
   sendMessage: (toId: string, msg: Pick<Message, 'kind' | 'text' | 'gameId'>) => Promise<Ok>
   shareGame: (gameId: string, toIds: string[]) => Promise<Ok>
+  /** 分享球員卡: one of your own kept cards, to several players in chat */
+  shareCard: (cardId: string, toIds: string[]) => Promise<Ok>
   /** Import a Spotify / Apple Music / YouTube Music playlist or album from its link. Resolves to the new playlist's id. */
   addPlaylist: (url: string, isPublic: boolean) => Promise<Ok<string>>
   setPlaylistPublic: (id: string, isPublic: boolean) => Promise<Ok>
@@ -511,6 +513,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     unblockUser: (userId) => act('unblockUser', { userId }),
     sendMessage: (toId, msg) => act('sendMessage', { toId, ...msg }),
     shareGame: (gameId, toIds) => act('shareGame', { gameId, toIds }),
+    shareCard: (cardId, toIds) => act('shareCard', { cardId, toIds }),
     addPlaylist: (url, isPublic) => act<string>('addPlaylist', { url, isPublic }),
     setPlaylistPublic: (id, isPublic) => act('setPlaylistPublic', { id, isPublic }),
     setDefaultPlaylist: (id) => act('setDefaultPlaylist', { id }),
