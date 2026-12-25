@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { useUI } from './ui'
 import type { CardReportReason, KeptCard } from '../types'
-import { apiUrl } from '../lib/native'
 
 /** 檢舉 reasons, as the player picks them (the server keeps the key) */
 export const REPORT_REASONS: { id: CardReportReason; label: string; hint: string }[] = [
@@ -85,45 +84,74 @@ export function ReportCardSheet({ card, onClose }: { card: KeptCard; onClose: ()
 }
 
 /**
- * The cards another player shows on their HOOPER 檔案, fetched when the profile opens; each can be
- * opened (both sides) and 檢舉. Nothing shows if they show none.
+ * One of your own 球員卡收藏 cards, opened: 公開在我的 HOOPER 檔案 and 刪除. Used by 球員卡收藏 and the
+ * HOOPER 檔案's 球員卡 tab. `cardId` is looked up in the store, so 公開 shows its new state once saved.
  */
-export function PlayerCards({ userId }: { userId: string }) {
-  // tagged with whose they are, so moving to another profile never shows the previous player's cards
-  const [loaded, setLoaded] = useState<{ userId: string; cards: KeptCard[] } | null>(null)
-  const [viewing, setViewing] = useState<KeptCard | null>(null)
-  const [reporting, setReporting] = useState<KeptCard | null>(null)
-  const cards = loaded?.userId === userId ? loaded.cards : null
+export function OwnCardViewer({ cardId, onClose }: { cardId: string; onClose: () => void }) {
+  const { db, setCardPublic, removeCard } = useStore()
+  const { confirm, toast } = useUI()
+  const [busy, setBusy] = useState(false)
+  const card = (db.cards ?? []).find((c) => c.id === cardId)
+  if (!card) return null
 
-  useEffect(() => {
-    let live = true
-    fetch(apiUrl(`/api/cards?user=${encodeURIComponent(userId)}`), { credentials: 'same-origin' })
-      .then((r) => (r.ok ? (r.json() as Promise<{ cards: KeptCard[] }>) : { cards: [] }))
-      .then((d) => live && setLoaded({ userId, cards: d.cards }))
-      .catch(() => live && setLoaded({ userId, cards: [] }))
-    return () => { live = false }
-  }, [userId])
+  const togglePublic = async () => {
+    if (busy) return
+    setBusy(true)
+    const r = await setCardPublic(card.id, !card.isPublic)
+    setBusy(false)
+    if (!r.ok) return toast(r.error)
+    toast(card.isPublic ? '已從 HOOPER 檔案隱藏' : '已公開在你的 HOOPER 檔案')
+  }
 
-  if (!cards?.length) return null
+  const remove = async () => {
+    const ok = await confirm({ title: `刪除「${card.name || '未命名'}」？`, message: '卡片圖片會從你的帳號刪除，無法復原。', confirmText: '刪除', danger: true })
+    if (!ok) return
+    const r = await removeCard(card.id)
+    if (!r.ok) return toast(r.error)
+    onClose()
+    toast('已刪除')
+  }
+
   return (
-    <section className="up-panel up-cards" aria-labelledby="up-cards-title">
-      <h2 id="up-cards-title" className="up-panel-title">球員卡收藏</h2>
-      <div className="up-cards-row">
-        {cards.map((c) => (
-          <button key={c.id} type="button" className="cs-card" onClick={() => setViewing(c)} aria-label={`${c.name || '未命名'}，查看球員卡`}>
-            <img src={c.front} alt="" loading="lazy" />
-          </button>
-        ))}
-      </div>
-      {viewing && (
-        <CardViewer card={viewing} onClose={() => setViewing(null)}>
-          <div className="btn-pair">
-            <button type="button" className="btn btn-ghost" onClick={() => { setReporting(viewing); setViewing(null) }}><span className="pl-danger">檢舉</span></button>
-            <button type="button" className="btn btn-primary" onClick={() => setViewing(null)}>關閉</button>
-          </div>
-        </CardViewer>
+    <CardViewer card={card} onClose={onClose}>
+      {card.hidden ? (
+        <p className="cs-down">這張卡因檢舉已被下架，只有你看得到，無法再公開。</p>
+      ) : (
+        <PublicSwitch on={card.isPublic} onToggle={togglePublic} disabled={busy} />
       )}
-      {reporting && <ReportCardSheet card={reporting} onClose={() => setReporting(null)} />}
-    </section>
+      <div className="btn-pair">
+        <button type="button" className="btn btn-ghost" onClick={remove}><span className="pl-danger">刪除</span></button>
+        <button type="button" className="btn btn-primary" onClick={onClose}>關閉</button>
+      </div>
+    </CardViewer>
+  )
+}
+
+/** Someone else's card, opened from their HOOPER 檔案: 關閉, or 檢舉 it. */
+export function OtherCardViewer({ card, onClose }: { card: KeptCard; onClose: () => void }) {
+  const [reporting, setReporting] = useState(false)
+  if (reporting) return <ReportCardSheet card={card} onClose={onClose} />
+  return (
+    <CardViewer card={card} onClose={onClose}>
+      <div className="btn-pair">
+        <button type="button" className="btn btn-ghost" onClick={() => setReporting(true)}><span className="pl-danger">檢舉</span></button>
+        <button type="button" className="btn btn-primary" onClick={onClose}>關閉</button>
+      </div>
+    </CardViewer>
+  )
+}
+
+/** 公開在我的 HOOPER 檔案: the switch on a card, a pair of shoes or a playlist of your own. */
+export function PublicSwitch({ on, onToggle, disabled = false, hint = '球友可以在你的檔案看到' }: { on: boolean; onToggle: () => void; disabled?: boolean; hint?: string }) {
+  return (
+    <label className="hc-keep-public">
+      <span>
+        <b>公開在我的 HOOPER 檔案</b>
+        <small>{hint}</small>
+      </span>
+      <button type="button" role="switch" aria-checked={on} className={'toggle' + (on ? ' on' : '')} onClick={onToggle} disabled={disabled}>
+        <i />
+      </button>
+    </label>
   )
 }

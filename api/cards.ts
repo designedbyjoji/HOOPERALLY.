@@ -1,6 +1,7 @@
 /**
  * GET /api/cards?user=… — another player's 球員卡收藏 cards that they show on their HOOPER 檔案
- * (public and not taken down after a report). Signed-in players only.
+ * (public and not taken down after a report). Signed-in players only. Kept for app versions from before
+ * /api/profile, which the app now uses.
  * Fetched when a profile is opened rather than sent in /api/state, which would carry every player's cards on every poll.
  */
 import { db } from './_lib/db.js'

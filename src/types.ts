@@ -23,8 +23,6 @@ export interface User {
   positions: Position[]
   intensity: Intensity
   showBasicInfo: boolean
-  /** Whether other players see the 實戰球鞋櫃 on this player's profile. */
-  showShoes: boolean
   avatarHue: number
   createdAt: number
   /**
@@ -118,6 +116,8 @@ export interface Playlist {
   title: string
   coverUrl?: string
   isDefault: boolean
+  /** shown on the player's HOOPER 檔案 */
+  isPublic: boolean
   createdAt: number
 }
 
@@ -141,6 +141,8 @@ export interface Shoe {
   photoCut?: boolean
   /** The 主戰球鞋, shown first. */
   isDefault: boolean
+  /** shown on the player's HOOPER 檔案 */
+  isPublic: boolean
   createdAt: number
 }
 

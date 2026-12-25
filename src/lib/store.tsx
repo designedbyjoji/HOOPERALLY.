@@ -116,7 +116,8 @@ interface Store {
   sendMessage: (toId: string, msg: Pick<Message, 'kind' | 'text' | 'gameId'>) => Promise<Ok>
   shareGame: (gameId: string, toIds: string[]) => Promise<Ok>
   /** Import a Spotify / Apple Music / YouTube Music playlist or album from its link. Resolves to the new playlist's id. */
-  addPlaylist: (url: string) => Promise<Ok<string>>
+  addPlaylist: (url: string, isPublic: boolean) => Promise<Ok<string>>
+  setPlaylistPublic: (id: string, isPublic: boolean) => Promise<Ok>
   setDefaultPlaylist: (id: string) => Promise<Ok>
   removePlaylist: (id: string) => Promise<Ok>
   /** Save a Google Maps place as a court (or find the one already saved). Resolves to its court id. */
@@ -129,6 +130,7 @@ interface Store {
   /** photo: a new data URL, null to remove it, or left out to keep it. */
   updateShoe: (id: string, shoe: { brand: string; model: string; photo?: string | null }) => Promise<Ok>
   setDefaultShoe: (id: string) => Promise<Ok>
+  setShoePublic: (id: string, isPublic: boolean) => Promise<Ok>
   removeShoe: (id: string) => Promise<Ok>
   /** 球員卡收藏: keep a finished card (its two pictures as JPEG data URLs). Resolves to its id. */
   addCard: (card: { name: string; front: string; back: string; isPublic: boolean }) => Promise<Ok<string>>
@@ -154,6 +156,7 @@ export interface ShoeInput {
   brand: string
   model: string
   photo?: string
+  isPublic: boolean
 }
 
 /** What the 賽事刊登 form sends (api/action.ts submitEvent). */
@@ -503,7 +506,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     removeFriend: (otherId) => act('removeFriend', { otherId }),
     sendMessage: (toId, msg) => act('sendMessage', { toId, ...msg }),
     shareGame: (gameId, toIds) => act('shareGame', { gameId, toIds }),
-    addPlaylist: (url) => act<string>('addPlaylist', { url }),
+    addPlaylist: (url, isPublic) => act<string>('addPlaylist', { url, isPublic }),
+    setPlaylistPublic: (id, isPublic) => act('setPlaylistPublic', { id, isPublic }),
     setDefaultPlaylist: (id) => act('setDefaultPlaylist', { id }),
     removePlaylist: (id) => act('removePlaylist', { id }),
     addPlace: (place) => act<string>('addPlace', { ...place }),
@@ -513,6 +517,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     addShoe: (shoe) => act<string>('addShoe', { ...shoe }),
     updateShoe: (id, shoe) => act('updateShoe', { id, ...shoe }),
     setDefaultShoe: (id) => act('setDefaultShoe', { id }),
+    setShoePublic: (id, isPublic) => act('setShoePublic', { id, isPublic }),
     removeShoe: (id) => act('removeShoe', { id }),
     addCard: (card) => act<string>('addCard', { ...card }),
     setCardPublic: (id, isPublic) => act('setCardPublic', { id, isPublic }),

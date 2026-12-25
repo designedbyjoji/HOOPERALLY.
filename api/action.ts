@@ -38,6 +38,14 @@ function str(a: Args, k: string, { min = 0, max = 200, trim = true } = {}): stri
   return s
 }
 
+/** A yes/no the app may leave out (older app versions): false when missing. */
+function optBool(a: Args, k: string): boolean {
+  const v = a[k]
+  if (v === undefined) return false
+  if (typeof v !== 'boolean') throw new Fail(`${k} 不正確`)
+  return v
+}
+
 function int(a: Args, k: string, min: number, max: number, message: string): number {
   const v = a[k]
   if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) throw new Fail(message)
@@ -105,6 +113,7 @@ const PROFILE_FIELDS: Record<string, (a: Args) => [string, unknown]> = {
     }
     return ['avatar_url', v]
   },
+  // the old whole-cabinet switch, still sent by app versions from before shoes.is_public; no longer read
   showShoes: (a) => {
     if (typeof a.showShoes !== 'boolean') throw new Fail('showShoes 不正確')
     return ['show_shoes', a.showShoes]
@@ -503,6 +512,7 @@ const actions: Record<string, Handler> = {
   /** 球局歌單: import a Spotify / Apple Music / YouTube Music playlist or album from its link. The first one becomes the default. */
   async addPlaylist(me, a) {
     const link = str(a, 'url', { min: 1, max: 500 })
+    const isPublic = optBool(a, 'isPublic')
     let item
     try {
       item = await resolveMusicLink(link)
@@ -516,14 +526,22 @@ const actions: Record<string, Handler> = {
     const id = newId('pl')
     try {
       await sql`
-        insert into playlists (id, user_id, service, kind, external_id, url, title, cover_url, is_default)
+        insert into playlists (id, user_id, service, kind, external_id, url, title, cover_url, is_default, is_public)
         values (${id}, ${me}, ${item.service}, ${item.kind}, ${item.id}, ${item.url}, ${item.title}, ${item.cover ?? null},
-                not exists(select 1 from playlists where user_id = ${me} and is_default))`
+                not exists(select 1 from playlists where user_id = ${me} and is_default), ${isPublic})`
     } catch (e) {
       if (isUniqueViolation(e, 'playlists_user_item')) throw new Fail('這個歌單已經在你的列表裡了')
       throw e
     }
     return id
+  },
+
+  /** Show a playlist on your HOOPER 檔案, or stop showing it. */
+  async setPlaylistPublic(me, a) {
+    const id = str(a, 'id')
+    if (typeof a.isPublic !== 'boolean') throw new Fail('isPublic 不正確')
+    const rows = await db()`update playlists set is_public = ${a.isPublic} where id = ${id} and user_id = ${me} returning id`
+    if (!rows.length) throw new Fail('找不到這個歌單', 404)
   },
 
   async setDefaultPlaylist(me, a) {
@@ -621,6 +639,7 @@ const actions: Record<string, Handler> = {
     const brand = tidy(str(a, 'brand', { min: 1, max: 24 }))
     const model = tidy(str(a, 'model', { min: 1, max: 40 }))
     const photo = a.photo == null ? null : shoePhoto(a)
+    const isPublic = optBool(a, 'isPublic')
     const sql = db()
     const [{ count }] = await sql`select count(*)::int as count from shoes where user_id = ${me}`
     if (count >= MAX_SHOES) throw new Fail(`球鞋櫃最多放 ${MAX_SHOES} 雙鞋`)
@@ -629,9 +648,9 @@ const actions: Record<string, Handler> = {
     const url = photo ? await storePhoto(photo, 'shoes') : null
     try {
       await sql`
-        insert into shoes (id, user_id, brand, model, photo, photo_v, is_default)
+        insert into shoes (id, user_id, brand, model, photo, photo_v, is_default, is_public)
         values (${id}, ${me}, ${brand}, ${model}, ${url}, ${photoVersion(photo)},
-                not exists(select 1 from shoes where user_id = ${me} and is_default))`
+                not exists(select 1 from shoes where user_id = ${me} and is_default), ${isPublic})`
     } catch (e) {
       await removePhoto(url)
       throw e
@@ -663,6 +682,14 @@ const actions: Record<string, Handler> = {
       throw new Fail('找不到這雙鞋', 404)
     }
     await removePhoto(old.photo)
+  },
+
+  /** Show a pair on your HOOPER 檔案, or stop showing it. */
+  async setShoePublic(me, a) {
+    const id = str(a, 'id')
+    if (typeof a.isPublic !== 'boolean') throw new Fail('isPublic 不正確')
+    const rows = await db()`update shoes set is_public = ${a.isPublic} where id = ${id} and user_id = ${me} returning id`
+    if (!rows.length) throw new Fail('找不到這雙鞋', 404)
   },
 
   async setDefaultShoe(me, a) {

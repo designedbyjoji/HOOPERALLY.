@@ -22,14 +22,26 @@ import { db } from './db.js'
 const MS = (col: string) => `(extract(epoch from ${col}) * 1000)::float8`
 
 /**
- * One player's shoes (實戰球鞋櫃), the 主戰球鞋 first. $1 is the player's id.
- * photo is the photo's URL in Blob storage (see photos.ts).
+ * One player's shoes (實戰球鞋櫃), the 主戰球鞋 first. $1 is the player's id. With `publicOnly`, only the
+ * pairs shown on their HOOPER 檔案, for other players. photo is the photo's URL in Blob storage (see photos.ts).
  */
-export const SHOES_OF = `
+export const shoesOf = (publicOnly: boolean) => `
   select id, brand, model, photo as "photoUrl",
          photo is not null and photo_v like 'cut-%' as "photoCut",
-         is_default as "isDefault", ${MS('created_at')} as "createdAt"
-  from shoes where user_id = $1 order by is_default desc, created_at`
+         is_default as "isDefault", is_public as "isPublic", ${MS('created_at')} as "createdAt"
+  from shoes where user_id = $1 ${publicOnly ? 'and is_public' : ''} order by is_default desc, created_at`
+
+/** One player's 球局歌單, the default first. $1 is the player's id. With `publicOnly`, only those shown on their HOOPER 檔案. */
+export const playlistsOf = (publicOnly: boolean) => `
+  select id, service, kind, url, title, cover_url as "coverUrl", is_default as "isDefault", is_public as "isPublic",
+         ${MS('created_at')} as "createdAt"
+  from playlists where user_id = $1 ${publicOnly ? 'and is_public' : ''} order by is_default desc, created_at`
+
+/** Drop empty fields from playlistsOf rows, to match the client's Playlist type. */
+export function tidyPlaylists(playlists: unknown[]): unknown[] {
+  for (const p of playlists as { coverUrl: string | null }[]) if (p.coverUrl === null) delete (p as { coverUrl?: string }).coverUrl
+  return playlists
+}
 
 /**
  * One player's 球員卡收藏, newest first. $1 is the player's id. With `publicOnly`, only the cards shown
@@ -40,7 +52,7 @@ export const cardsOf = (publicOnly: boolean) => `
   from player_cards where user_id = $1 ${publicOnly ? 'and is_public and not hidden' : ''}
   order by created_at desc`
 
-/** Drop empty fields from SHOES_OF rows, to match the client's Shoe type. */
+/** Drop empty fields from shoesOf rows, to match the client's Shoe type. */
 export function tidyShoes(shoes: unknown[]): unknown[] {
   for (const s of shoes as { photoUrl: string | null; photoCut?: boolean }[]) {
     if (s.photoUrl === null) delete (s as { photoUrl?: string }).photoUrl
@@ -64,7 +76,7 @@ export const USER_COLS = `
   case when u.id = $1 or u.show_basic_info then u.gender else 'other' end as gender,
   case when u.id = $1 or u.show_basic_info then u.height else 0 end as height,
   case when u.id = $1 or u.show_basic_info then u.weight else 0 end as weight,
-  u.positions, u.intensity, u.show_basic_info as "showBasicInfo", u.show_shoes as "showShoes", u.avatar_hue as "avatarHue",
+  u.positions, u.intensity, u.show_basic_info as "showBasicInfo", u.avatar_hue as "avatarHue",
   ${MS('u.created_at')} as "createdAt",
   json_build_object(
     'friends', (select count(*)::int from friendships f where f.status = 'accepted' and (f.from_id = u.id or f.to_id = u.id)),
@@ -161,18 +173,13 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
       [me],
     ),
     sql.query(`select user_id as "userId", game_id as "gameId", result from results where user_id = $1`, [me]),
-    sql.query(
-      `select id, service, kind, url, title, cover_url as "coverUrl", is_default as "isDefault",
-              ${MS('created_at')} as "createdAt"
-       from playlists where user_id = $1 order by is_default desc, created_at`,
-      [me],
-    ),
+    sql.query(playlistsOf(false), [me]),
     sql.query(
       `select court_id as "courtId", is_default as "isDefault", ${MS('created_at')} as "createdAt"
        from favorite_courts where user_id = $1 order by is_default desc, created_at`,
       [me],
     ),
-    sql.query(SHOES_OF, [me]),
+    sql.query(shoesOf(false), [me]),
     sql.query(cardsOf(false), [me]),
     // over once the day after ends_on starts in Taiwan; the longest-approved first
     sql.query(
@@ -205,7 +212,7 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
   tidyUsers(users)
   for (const m of messages as { gameId: string | null }[]) if (m.gameId === null) delete (m as { gameId?: string }).gameId
   for (const c of courts as { placeId: string | null }[]) if (c.placeId === null) delete (c as { placeId?: string }).placeId
-  for (const p of playlists as { coverUrl: string | null }[]) if (p.coverUrl === null) delete (p as { coverUrl?: string }).coverUrl
+  tidyPlaylists(playlists)
   tidyShoes(shoes)
   return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, ...(shoeModels ? { shoeModels } : {}) }
 }

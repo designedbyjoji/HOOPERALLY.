@@ -5,7 +5,8 @@ import { useStore } from '../lib/store'
 import { MUSIC_SERVICE } from '../lib/playlists'
 import type { Playlist } from '../types'
 import { useUI } from '../components/ui'
-import { IconArrowUpRight, IconBack, IconMore, IconMusic, IconPlus } from '../components/Icons'
+import { PublicSwitch } from '../components/KeptCards'
+import { IconArrowUpRight, IconBack, IconLock, IconMore, IconMusic, IconPlus } from '../components/Icons'
 
 /**
  * 球局歌單 (GAME PLAYLISTS): playlists / albums the user imported by pasting a share link from
@@ -14,27 +15,13 @@ import { IconArrowUpRight, IconBack, IconMore, IconMusic, IconPlus } from '../co
  * The default one is shown first, and on Home.
  */
 export function Playlists() {
-  const { db, setDefaultPlaylist, removePlaylist } = useStore()
-  const { confirm, toast } = useUI()
+  const { db } = useStore()
   const nav = useNavigate()
   const [adding, setAdding] = useState(false)
-  const [menuFor, setMenuFor] = useState<Playlist | null>(null)
+  const [menuFor, setMenuFor] = useState<string | null>(null)
 
   const main = db.playlists.find((p) => p.isDefault)
   const rest = db.playlists.filter((p) => p !== main)
-
-  const makeDefault = async (p: Playlist) => {
-    setMenuFor(null)
-    const r = await setDefaultPlaylist(p.id)
-    toast(r.ok ? '已設為預設歌單' : r.error)
-  }
-
-  const remove = async (p: Playlist) => {
-    setMenuFor(null)
-    if (!(await confirm({ title: `移除「${p.title}」？`, message: '只會從球局歌單移除，不會影響原本的歌單。', confirmText: '移除', danger: true }))) return
-    const r = await removePlaylist(p.id)
-    if (!r.ok) toast(r.error)
-  }
 
   return (
     <div className="set-page">
@@ -52,7 +39,7 @@ export function Playlists() {
         {main ? (
           <section className="pl-main" aria-labelledby="pl-default">
             <h2 id="pl-default" className="set-label">預設歌單</h2>
-            <PlaylistCard p={main} big onMenu={() => setMenuFor(main)} />
+            <PlaylistCard p={main} big onMenu={() => setMenuFor(main.id)} />
           </section>
         ) : (
           <div className="pl-main pl-empty">
@@ -67,7 +54,7 @@ export function Playlists() {
           <section className="pl-others" aria-labelledby="pl-others">
             <h2 id="pl-others" className="set-label pl-others-label">已加入歌單</h2>
             <div className="pl-list">
-              {rest.map((p) => <PlaylistCard key={p.id} p={p} onMenu={() => setMenuFor(p)} />)}
+              {rest.map((p) => <PlaylistCard key={p.id} p={p} onMenu={() => setMenuFor(p.id)} />)}
             </div>
           </section>
         )}
@@ -77,23 +64,79 @@ export function Playlists() {
         </button>
       </div>
 
-      {adding && <AddSheet onClose={() => setAdding(false)} />}
+      {adding && <PlaylistAddSheet onClose={() => setAdding(false)} />}
 
-      {menuFor && (
-        <div className="sheet-backdrop" onClick={() => setMenuFor(null)}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="pl-menu-title" onClick={(e) => e.stopPropagation()}>
-            <h2 id="pl-menu-title" className="ellipsis">{menuFor.title}</h2>
-            <div className="stack-8">
-              {!menuFor.isDefault && (
-                <button className="sheet-option" onClick={() => makeDefault(menuFor)}><b>設為預設歌單</b></button>
-              )}
-              <button className="sheet-option" onClick={() => remove(menuFor)}><b className="pl-danger">移除歌單</b></button>
-            </div>
-            <button className="btn btn-ghost btn-block" onClick={() => setMenuFor(null)}>取消</button>
-          </div>
-        </div>
-      )}
+      {menuFor && <PlaylistMenu playlistId={menuFor} onClose={() => setMenuFor(null)} />}
     </div>
+  )
+}
+
+/**
+ * One of your own playlists, opened from 球局歌單 or the HOOPER 檔案's 歌單 tab: open it in its service,
+ * 公開在我的 HOOPER 檔案, 設為預設歌單, 移除. Looked up in the store, so 公開 shows its new state once saved.
+ */
+export function PlaylistMenu({ playlistId, onClose }: { playlistId: string; onClose: () => void }) {
+  const { db, setDefaultPlaylist, setPlaylistPublic, removePlaylist } = useStore()
+  const { confirm, toast } = useUI()
+  const [busy, setBusy] = useState(false)
+  const p = db.playlists.find((x) => x.id === playlistId)
+  if (!p) return null
+
+  const togglePublic = async () => {
+    if (busy) return
+    setBusy(true)
+    const r = await setPlaylistPublic(p.id, !p.isPublic)
+    setBusy(false)
+    if (!r.ok) return toast(r.error)
+    toast(p.isPublic ? '已從 HOOPER 檔案隱藏' : '已公開在你的 HOOPER 檔案')
+  }
+
+  const makeDefault = async () => {
+    onClose()
+    const r = await setDefaultPlaylist(p.id)
+    toast(r.ok ? '已設為預設歌單' : r.error)
+  }
+
+  const remove = async () => {
+    onClose()
+    if (!(await confirm({ title: `移除「${p.title}」？`, message: '只會從球局歌單移除，不會影響原本的歌單。', confirmText: '移除', danger: true }))) return
+    const r = await removePlaylist(p.id)
+    if (!r.ok) toast(r.error)
+  }
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="pl-menu-title" onClick={(e) => e.stopPropagation()}>
+        <PlaylistSheetHead p={p} titleId="pl-menu-title" />
+        <PublicSwitch on={p.isPublic} onToggle={togglePublic} disabled={busy} />
+        <div className="stack-8">
+          {!p.isDefault && (
+            <button className="sheet-option" onClick={makeDefault}><b>設為預設歌單</b></button>
+          )}
+          <button className="sheet-option" onClick={remove}><b className="pl-danger">移除歌單</b></button>
+        </div>
+        <button className="btn btn-ghost btn-block" onClick={onClose}>取消</button>
+      </div>
+    </div>
+  )
+}
+
+/** The top of a playlist's sheet: cover, title, service, and the button that opens it there. */
+export function PlaylistSheetHead({ p, titleId }: { p: Playlist; titleId: string }) {
+  const service = MUSIC_SERVICE[p.service]
+  return (
+    <>
+      <div className="pf-sheet-head">
+        {p.coverUrl ? <img className="pf-sheet-cover" src={p.coverUrl} alt="" /> : <span className="pf-sheet-cover pl-cover-empty"><IconMusic width={26} height={26} /></span>}
+        <div>
+          <h2 id={titleId} className="ellipsis">{p.title}</h2>
+          <span className="muted small">{service.name}{p.kind === 'album' ? ' · 專輯' : ''}{p.isDefault ? ' · 預設歌單' : ''}</span>
+        </div>
+      </div>
+      <a className={'spotify-btn pf-sheet-open ' + service.className} href={p.url} target="_blank" rel="noreferrer">
+        在 {service.name} 打開 <IconArrowUpRight width={14} height={14} />
+      </a>
+    </>
   )
 }
 
@@ -107,7 +150,7 @@ function PlaylistCard({ p, big = false, onMenu }: { p: Playlist; big?: boolean; 
       )}
       <div className="pl-text">
         <b>{p.title}</b>
-        <span>{MUSIC_SERVICE[p.service].name}{p.kind === 'album' ? ' · 專輯' : ''}</span>
+        <span>{MUSIC_SERVICE[p.service].name}{p.kind === 'album' ? ' · 專輯' : ''}{!p.isPublic && <em className="cs-tag pf-private-tag"><IconLock width={10} height={10} /> 未公開</em>}</span>
       </div>
       <button type="button" className="pl-more" onClick={onMenu} aria-label={`${p.title} 的選項`}>
         <IconMore />
@@ -119,10 +162,12 @@ function PlaylistCard({ p, big = false, onMenu }: { p: Playlist; big?: boolean; 
   )
 }
 
-function AddSheet({ onClose }: { onClose: () => void }) {
+/** 新增歌單: paste a link, with 公開在我的 HOOPER 檔案 (off until turned on). */
+export function PlaylistAddSheet({ onClose }: { onClose: () => void }) {
   const { addPlaylist } = useStore()
   const { toast } = useUI()
   const [url, setUrl] = useState('')
+  const [isPublic, setPublic] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -131,10 +176,10 @@ function AddSheet({ onClose }: { onClose: () => void }) {
     if (!url.trim() || busy) return
     setBusy(true)
     setError('')
-    const r = await addPlaylist(url)
+    const r = await addPlaylist(url, isPublic)
     setBusy(false)
     if (r.ok) {
-      toast('已加入歌單')
+      toast(isPublic ? '已加入歌單，並公開在你的 HOOPER 檔案' : '已加入歌單')
       onClose()
     } else {
       setError(r.error)
@@ -178,6 +223,7 @@ function AddSheet({ onClose }: { onClose: () => void }) {
             )}
           </div>
         </div>
+        <PublicSwitch on={isPublic} onToggle={() => setPublic((v) => !v)} />
         {error && <p id="pl-add-error" className="pl-error" role="alert">{error}</p>}
         <div className="btn-pair">
           <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>取消</button>

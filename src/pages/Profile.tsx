@@ -5,20 +5,18 @@ import { PRESET_LOCATIONS, useMe, useStore, useUser, useUserSearch } from '../li
 import type { UserLocation } from '../lib/store'
 import { friendsOf, friendStatus, incomingRequests, recruitingHostedBy, statsOf } from '../lib/selectors'
 import { GENDER_LABEL, INTENSITY_EN, INTENSITY_LABEL } from '../lib/utils'
-import { NotiButton } from '../components/NotiButton'
 import { pushSupport } from '../lib/push'
 import { isAdmin } from '../lib/admin'
-import type { Gender, Intensity, Position, Shoe, User } from '../types'
-import defaultShoe from '../assets/shoe-default.png'
+import type { Gender, Intensity, Position, User } from '../types'
 import lineLogo from '../assets/LINE.svg'
 import { Avatar, Empty, PageHead, TopBar, useUI } from '../components/ui'
 import { DistrictMenu } from '../components/DistrictMenu'
 import { ShareProfileButton } from '../components/ShareProfile'
 import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
-import { PlayerCards } from '../components/KeptCards'
-import { AppleLogo, FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, FigmaPlaylist, FigmaShoe, IconBack, IconBell, IconFeedback, IconPinSolid, IconPlayerCard, IconTrophy, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
-import { apiUrl, isNative } from '../lib/native'
+import { MyShelves, PlayerShelves } from '../components/ProfileShelves'
+import { AppleLogo, FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, IconBack, IconBell, IconFeedback, IconMenu, IconPinSolid, IconTrophy, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
+import { isNative } from '../lib/native'
 import { currentPosition } from '../lib/geo'
 import { ProfileSkeleton } from '../components/Loader'
 
@@ -84,13 +82,57 @@ export function PlayerCard({ user, location, linkable = false, own = linkable, d
 /* ---------- my profile ---------- */
 
 export function MyProfile() {
-  const { logout, deleteAccount, location } = useStore()
+  const { location } = useStore()
+  const me = useMe()
+  const [menu, setMenu] = useState(false)
+
+  return (
+    <div className="page pf-page">
+      <PageHead
+        lines={['HOOPER.', 'PROFILE.']}
+        label="個人檔案"
+        right={
+          <button type="button" className="glass-circle menu-btn" onClick={() => setMenu(true)} aria-label="選單" aria-haspopup="dialog">
+            <IconMenu width={24} height={24} />
+          </button>
+        }
+      />
+
+      <div className="me-layout pf-layout">
+        <div className="me-side">
+          <PlayerCard user={me} location={location.label} linkable qr />
+          <div className="me-actions">
+            <Link to="/me/edit" className="me-action"><FigmaGear width={20} height={20} /> 編輯 HOOPER 檔案</Link>
+            <ShareProfileButton user={me} location={location.label} />
+          </div>
+        </div>
+        <MyShelves />
+      </div>
+
+      {menu && <ProfileMenu onClose={() => setMenu(false)} />}
+    </div>
+  )
+}
+
+/**
+ * The top-right 選單, as a sheet from the bottom: everything on the profile besides its three tabs
+ * (收藏球場, 刊登賽事, 訊息通知, 聯繫開發者, 管理後台), then 登出 and 刪除帳號.
+ */
+function ProfileMenu({ onClose }: { onClose: () => void }) {
+  const { logout, deleteAccount } = useStore()
   const me = useMe()
   const nav = useNavigate()
   const { confirm, toast } = useUI()
   const [deleting, setDeleting] = useState(false)
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   const onLogout = async () => {
+    onClose()
     if (await confirm({ title: '確定要登出？', confirmText: '登出', danger: true })) {
       // other accounts signed in on this device (多帳號): the next one takes over
       const next = await logout()
@@ -102,6 +144,7 @@ export function MyProfile() {
 
   /** 刪除帳號: asked twice, since nothing comes back. Everything the account made goes with it. */
   const onDelete = async () => {
+    onClose()
     const sure = await confirm({
       title: '刪除帳號？',
       message:
@@ -123,55 +166,32 @@ export function MyProfile() {
   }
 
   return (
-    <div className="page">
-      <PageHead
-        lines={['HOOPER.', 'PROFILE.']}
-        label="個人檔案"
-        right={<NotiButton />}
-      />
-
-      <div className="me-layout">
-        <div className="me-side">
-          <PlayerCard user={me} location={location.label} linkable qr />
-          <div className="me-actions">
-            <Link to="/me/edit" className="me-action"><FigmaGear width={20} height={20} /> 編輯 HOOPER 檔案</Link>
-            <ShareProfileButton user={me} location={location.label} />
-          </div>
-        </div>
-
-        <div className="me-menu">
-          <h2 className="me-menu-title">Hooper 休息室</h2>
-          <Link to="/me/courts" className="me-item">
-            <span className="me-item-icon"><FigmaCourt width={58} /></span>
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet pf-menu" role="dialog" aria-modal="true" aria-labelledby="pf-menu-title" onClick={(e) => e.stopPropagation()}>
+        <span className="pf-menu-grip" aria-hidden />
+        <h2 id="pf-menu-title" className="pf-menu-title">Hooper 休息室</h2>
+        <nav className="pf-menu-list" aria-label="選單">
+          <Link to="/me/courts" className="pf-menu-item" onClick={onClose}>
+            <span className="pf-menu-icon"><FigmaCourt width={38} /></span>
             收藏球場
           </Link>
-          <Link to="/me/playlists" className="me-item">
-            <span className="me-item-icon"><FigmaPlaylist width={44} height={44} /></span>
-            球局歌單
-          </Link>
-          <Link to="/me/shoes" className="me-item">
-            <span className="me-item-icon"><FigmaShoe width={40} height={40} /></span>
-            實戰球鞋櫃
-          </Link>
-          <Link to="/me/cards" className="me-item">
-            <span className="me-item-icon"><IconPlayerCard width={30} height={40} /></span>
-            球員卡收藏
-          </Link>
-          <Link to="/me/events" className="me-item">
-            <span className="me-item-icon"><IconTrophy /></span>
+          <Link to="/me/events" className="pf-menu-item" onClick={onClose}>
+            <span className="pf-menu-icon"><IconTrophy /></span>
             刊登賽事
           </Link>
           <NotificationsItem />
-          <Link to="/me/feedback" className="me-item">
-            <span className="me-item-icon"><IconFeedback /></span>
+          <Link to="/me/feedback" className="pf-menu-item" onClick={onClose}>
+            <span className="pf-menu-icon"><IconFeedback /></span>
             聯繫開發者
           </Link>
           {isAdmin(me.id) && (
-            <Link to="/admin" className="me-item">
-              <span className="me-item-icon"><FigmaGear width={36} height={36} /></span>
+            <Link to="/admin" className="pf-menu-item" onClick={onClose}>
+              <span className="pf-menu-icon"><FigmaGear width={24} height={24} /></span>
               管理後台
             </Link>
           )}
+        </nav>
+        <div className="pf-menu-end">
           <button className="me-logout" onClick={onLogout}>登出</button>
           <button className="me-delete" onClick={onDelete} disabled={deleting}>{deleting ? '刪除中…' : '刪除帳號'}</button>
         </div>
@@ -222,8 +242,8 @@ function NotificationsItem() {
   }
 
   return (
-    <button type="button" className="me-item" onClick={onTap} disabled={busy} role="switch" aria-checked={pushOn}>
-      <span className="me-item-icon"><IconBell /></span>
+    <button type="button" className="pf-menu-item" onClick={onTap} disabled={busy} role="switch" aria-checked={pushOn}>
+      <span className="pf-menu-icon"><IconBell /></span>
       訊息通知
       <span className={'toggle' + (pushOn ? ' on' : '')} aria-hidden><i /></span>
     </button>
@@ -600,40 +620,6 @@ const IconCheckCircle = () => (
   </svg>
 )
 
-/** Another player's 實戰球鞋櫃, fetched when their profile opens. Nothing shows until they've added a pair. */
-function PlayerShoes({ userId }: { userId: string }) {
-  // Tagged with whose they are, so moving to another profile never shows the previous player's shoes.
-  const [loaded, setLoaded] = useState<{ userId: string; shoes: Shoe[] } | null>(null)
-  const shoes = loaded?.userId === userId ? loaded.shoes : null
-
-  useEffect(() => {
-    let live = true
-    fetch(apiUrl(`/api/shoes?user=${encodeURIComponent(userId)}`), { credentials: 'same-origin' })
-      .then((r) => (r.ok ? (r.json() as Promise<{ shoes: Shoe[] }>) : { shoes: [] }))
-      .then((d) => live && setLoaded({ userId, shoes: d.shoes }))
-      .catch(() => live && setLoaded({ userId, shoes: [] }))
-    return () => {
-      live = false
-    }
-  }, [userId])
-
-  if (!shoes?.length) return null
-  return (
-    <section className="up-panel" aria-labelledby="up-shoes-title">
-      <h2 id="up-shoes-title" className="up-panel-title">實戰球鞋櫃</h2>
-      <div className="up-shoe-grid">
-        {shoes.map((s) => (
-          <article key={s.id} className="up-shoe">
-            <img className={s.photoUrl && !s.photoCut ? 'own' : 'cut'} src={s.photoUrl || defaultShoe} alt={s.photoUrl ? `${s.brand} ${s.model}` : ''} loading="lazy" />
-            <b>{s.model}</b>
-            <span>{s.brand}</span>
-          </article>
-        ))}
-      </div>
-    </section>
-  )
-}
-
 export function UserProfile() {
   const { id } = useParams()
   const { db, sendFriendRequest, acceptFriend, removeFriend, sendMessage } = useStore()
@@ -696,7 +682,7 @@ export function UserProfile() {
         </h1>
       </header>
 
-      <div className="page me-layout up-layout">
+      <div className="page pf-page me-layout up-layout">
         <div className="me-side">
           <PlayerCard user={user} own={false} />
           {/* 好友 · 傳訊息 · 邀請打球 (the round one) */}
@@ -712,10 +698,7 @@ export function UserProfile() {
             </button>
           </div>
         </div>
-        <div className="up-side">
-          <PlayerCards userId={user.id} />
-          <PlayerShoes userId={user.id} />
-        </div>
+        <PlayerShelves userId={user.id} name={user.displayName} />
       </div>
 
       {inviting && (

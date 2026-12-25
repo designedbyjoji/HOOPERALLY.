@@ -31,14 +31,13 @@ const SAMPLE_PLAYER: User = {
   positions: ['F', 'C'],
   intensity: 'high',
   showBasicInfo: true,
-  showShoes: false,
   avatarHue: 0,
   createdAt: 0,
 }
 
 /** The example 球局歌單 and pair of shoes on the 05 preview. */
 const SAMPLE_PLAYLIST: Pick<Playlist, 'title' | 'service'> = { title: 'Game Night Warm-Up', service: 'spotify' }
-const SAMPLE_SHOE: Shoe = { id: 'about-sample', brand: 'HOOPERALLY.', model: 'Rally 01', isDefault: true, createdAt: 0 }
+const SAMPLE_SHOE: Shoe = { id: 'about-sample', brand: 'HOOPERALLY.', model: 'Rally 01', isDefault: true, isPublic: true, createdAt: 0 }
 
 function FeatureHead({ no, kicker }: { no: string; kicker: string }) {
   return (

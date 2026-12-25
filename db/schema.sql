@@ -158,8 +158,19 @@ create table if not exists shoes (
 create index if not exists shoes_user on shoes (user_id, created_at);
 -- at most one default per user
 create unique index if not exists shoes_one_default on shoes (user_id) where is_default;
--- Whether other players see your 實戰球鞋櫃 on your Hooper Profile.
+-- Whether other players saw your whole 實戰球鞋櫃 on your Hooper Profile. Replaced by shoes.is_public (one pair at a time);
+-- kept only to carry each player's choice over to their shoes, below.
 alter table users add column if not exists show_shoes boolean not null default true;
+-- 公開在我的 HOOPER 檔案, one pair at a time. Off for a new pair unless the player turns it on; pairs that were
+-- already shown (users.show_shoes) stay shown.
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_name = 'shoes' and column_name = 'is_public') then
+    alter table shoes add column is_public boolean not null default false;
+    update shoes s set is_public = u.show_shoes from users u where u.id = s.user_id;
+  end if;
+end $$;
+-- 公開在我的 HOOPER 檔案, one playlist at a time. Playlists were never shown to others before, so all start private.
+alter table playlists add column if not exists is_public boolean not null default false;
 -- Last time the app was open on screen (updated by each GET /api/state poll): skip chat pushes while it is.
 alter table users add column if not exists last_active_at timestamptz;
 -- avatar_url is the URL of a photo the player uploaded (in Vercel Blob) or LINE / Google's.

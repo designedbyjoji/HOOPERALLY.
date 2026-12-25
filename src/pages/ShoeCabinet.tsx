@@ -1,12 +1,13 @@
 import { useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useMe, useStore } from '../lib/store'
+import { useStore } from '../lib/store'
 import { SHOE_BRANDS, prepareShoePhoto, suggestModels } from '../lib/shoes'
 import type { ShoePhoto } from '../lib/shoes'
 import type { Shoe } from '../types'
 import { useUI } from '../components/ui'
-import { FigmaCamera, FigmaShoe, IconBack, IconMore, IconPlus } from '../components/Icons'
+import { PublicSwitch } from '../components/KeptCards'
+import { FigmaCamera, FigmaShoe, IconBack, IconLock, IconMore, IconPlus } from '../components/Icons'
 /** Shown for a pair without a photo: a generic white sneaker, already cut out. */
 import defaultShoe from '../assets/shoe-default.png'
 
@@ -16,34 +17,14 @@ import defaultShoe from '../assets/shoe-default.png'
  * and the photo is the player's own. The 主戰球鞋 (default) is shown first.
  */
 export function ShoeCabinet() {
-  const { db, setDefaultShoe, removeShoe, updateMe } = useStore()
-  const me = useMe()
-  const { confirm, toast } = useUI()
+  const { db } = useStore()
   const nav = useNavigate()
   /** null: closed; 'new': adding; a shoe: editing it. */
   const [editing, setEditing] = useState<Shoe | 'new' | null>(null)
-  const [menuFor, setMenuFor] = useState<Shoe | null>(null)
+  const [menuFor, setMenuFor] = useState<string | null>(null)
 
   const main = db.shoes.find((s) => s.isDefault)
   const rest = db.shoes.filter((s) => s !== main)
-
-  const makeDefault = async (s: Shoe) => {
-    setMenuFor(null)
-    const r = await setDefaultShoe(s.id)
-    toast(r.ok ? '已設為主戰球鞋' : r.error)
-  }
-
-  const toggleShow = async () => {
-    const r = await updateMe({ showShoes: !me.showShoes })
-    toast(r.ok ? (me.showShoes ? '球鞋櫃已隱藏，別人看不到' : '球鞋櫃會顯示在個人檔案') : r.error)
-  }
-
-  const remove = async (s: Shoe) => {
-    setMenuFor(null)
-    if (!(await confirm({ title: `把「${s.model}」移出球鞋櫃？`, confirmText: '移除', danger: true }))) return
-    const r = await removeShoe(s.id)
-    if (!r.ok) toast(r.error)
-  }
 
   return (
     <div className="set-page">
@@ -60,16 +41,8 @@ export function ShoeCabinet() {
       <div className="page pl-body">
         {main ? (
           <section className="pl-main" aria-labelledby="sh-default">
-            <div className="sh-label-row">
-              <h2 id="sh-default" className="set-label">主戰球鞋</h2>
-              <label className="sh-show">
-                顯示在個人檔案
-                <button type="button" role="switch" aria-checked={me.showShoes} className={'toggle' + (me.showShoes ? ' on' : '')} onClick={toggleShow}>
-                  <i />
-                </button>
-              </label>
-            </div>
-            <ShoeCard s={main} big onMenu={() => setMenuFor(main)} />
+            <h2 id="sh-default" className="set-label">主戰球鞋</h2>
+            <ShoeCard s={main} big onMenu={() => setMenuFor(main.id)} />
           </section>
         ) : (
           <div className="pl-main pl-empty">
@@ -84,7 +57,7 @@ export function ShoeCabinet() {
           <section className="pl-others" aria-labelledby="sh-others">
             <h2 id="sh-others" className="set-label pl-others-label">其他球鞋</h2>
             <div className="pl-list">
-              {rest.map((s) => <ShoeCard key={s.id} s={s} onMenu={() => setMenuFor(s)} />)}
+              {rest.map((s) => <ShoeCard key={s.id} s={s} onMenu={() => setMenuFor(s.id)} />)}
             </div>
           </section>
         )}
@@ -96,37 +69,85 @@ export function ShoeCabinet() {
 
       {editing && <ShoeSheet shoe={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
 
-      {menuFor && (
-        <div className="sheet-backdrop" onClick={() => setMenuFor(null)}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-menu-title" onClick={(e) => e.stopPropagation()}>
-            <h2 id="sh-menu-title" className="ellipsis">{menuFor.model}</h2>
-            <div className="stack-8">
-              {!menuFor.isDefault && (
-                <button className="sheet-option" onClick={() => makeDefault(menuFor)}><b>設為主戰球鞋</b></button>
-              )}
-              <button className="sheet-option" onClick={() => { setEditing(menuFor); setMenuFor(null) }}><b>編輯</b></button>
-              <button className="sheet-option" onClick={() => remove(menuFor)}><b className="pl-danger">移出球鞋櫃</b></button>
-            </div>
-            <button className="btn btn-ghost btn-block" onClick={() => setMenuFor(null)}>取消</button>
-          </div>
-        </div>
-      )}
+      {menuFor && <ShoeMenu shoeId={menuFor} onClose={() => setMenuFor(null)} onEdit={(s) => { setMenuFor(null); setEditing(s) }} />}
     </div>
   )
 }
 
-/** One pair. Without onMenu it's read-only (someone else's, on their Hooper Profile). */
+/**
+ * One of your own pairs, opened from 實戰球鞋櫃 or the HOOPER 檔案's 球鞋 tab: 公開在我的 HOOPER 檔案,
+ * 設為主戰球鞋, 編輯, 移出球鞋櫃. Looked up in the store, so 公開 shows its new state once saved.
+ */
+export function ShoeMenu({ shoeId, onClose, onEdit }: { shoeId: string; onClose: () => void; onEdit: (s: Shoe) => void }) {
+  const { db, setDefaultShoe, setShoePublic, removeShoe } = useStore()
+  const { confirm, toast } = useUI()
+  const [busy, setBusy] = useState(false)
+  const shoe = db.shoes.find((s) => s.id === shoeId)
+  if (!shoe) return null
+
+  const togglePublic = async () => {
+    if (busy) return
+    setBusy(true)
+    const r = await setShoePublic(shoe.id, !shoe.isPublic)
+    setBusy(false)
+    if (!r.ok) return toast(r.error)
+    toast(shoe.isPublic ? '已從 HOOPER 檔案隱藏' : '已公開在你的 HOOPER 檔案')
+  }
+
+  const makeDefault = async () => {
+    onClose()
+    const r = await setDefaultShoe(shoe.id)
+    toast(r.ok ? '已設為主戰球鞋' : r.error)
+  }
+
+  const remove = async () => {
+    onClose()
+    if (!(await confirm({ title: `把「${shoe.model}」移出球鞋櫃？`, confirmText: '移除', danger: true }))) return
+    const r = await removeShoe(shoe.id)
+    if (!r.ok) toast(r.error)
+  }
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-menu-title" onClick={(e) => e.stopPropagation()}>
+        <div className="pf-sheet-head">
+          <ShoeImage s={shoe} />
+          <div>
+            <h2 id="sh-menu-title" className="ellipsis">{shoe.model}</h2>
+            <span className="muted small">{shoe.brand}{shoe.isDefault ? ' · 主戰球鞋' : ''}</span>
+          </div>
+        </div>
+        <PublicSwitch on={shoe.isPublic} onToggle={togglePublic} disabled={busy} />
+        <div className="stack-8">
+          {!shoe.isDefault && (
+            <button className="sheet-option" onClick={makeDefault}><b>設為主戰球鞋</b></button>
+          )}
+          <button className="sheet-option" onClick={() => onEdit(shoe)}><b>編輯</b></button>
+          <button className="sheet-option" onClick={remove}><b className="pl-danger">移出球鞋櫃</b></button>
+        </div>
+        <button className="btn btn-ghost btn-block" onClick={onClose}>取消</button>
+      </div>
+    </div>
+  )
+}
+
+/** A pair's photo: the player's own (cut out, or with its background), or the stand-in sneaker. */
+export function ShoeImage({ s, className = '' }: { s: Shoe; className?: string }) {
+  return s.photoUrl ? (
+    <img className={className + ' ' + (s.photoCut ? 'cut' : 'own')} src={s.photoUrl} alt={`${s.brand} ${s.model}`} loading="lazy" />
+  ) : (
+    <img className={className + ' cut'} src={defaultShoe} alt="" />
+  )
+}
+
+/** One pair of your own, in 實戰球鞋櫃. Without onMenu it's a still picture (關於 page's example). */
 export function ShoeCard({ s, big = false, onMenu }: { s: Shoe; big?: boolean; onMenu?: () => void }) {
   return (
     <article className={'sh-card' + (big ? ' big' : '')}>
-      {s.photoUrl ? (
-        <img className={'sh-photo ' + (s.photoCut ? 'cut' : 'own')} src={s.photoUrl} alt={`${s.brand} ${s.model}`} loading="lazy" />
-      ) : (
-        <img className="sh-photo cut" src={defaultShoe} alt="" />
-      )}
+      <ShoeImage s={s} className="sh-photo" />
       <div className="sh-text">
         <b>{s.model}</b>
-        <span>{s.brand}</span>
+        <span>{s.brand}{!s.isPublic && <em className="cs-tag pf-private-tag"><IconLock width={10} height={10} /> 未公開</em>}</span>
       </div>
       {onMenu && (
         <button type="button" className="pl-more" onClick={onMenu} aria-label={`${s.model} 的選項`}>
@@ -139,14 +160,15 @@ export function ShoeCard({ s, big = false, onMenu }: { s: Shoe; big?: boolean; o
 
 const OTHER = '其他'
 
-/** Add a pair, or edit one: photo, brand, model. */
-function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void }) {
+/** Add a pair (with 公開在我的 HOOPER 檔案, off until turned on), or edit one: photo, brand, model. */
+export function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void }) {
   const { db, addShoe, updateShoe } = useStore()
   const { toast } = useUI()
   const known = (b: string) => SHOE_BRANDS.find((k) => k.toLowerCase() === b.toLowerCase())
   const [brandChip, setBrandChip] = useState<string>(shoe ? (known(shoe.brand) ?? OTHER) : '')
   const [otherBrand, setOtherBrand] = useState(shoe && !known(shoe.brand) ? shoe.brand : '')
   const [model, setModel] = useState(shoe?.model ?? '')
+  const [isPublic, setPublic] = useState(false)
   /** undefined: unchanged; null: removed; otherwise a new photo. */
   const [photo, setPhoto] = useState<ShoePhoto | null | undefined>(undefined)
   const [processing, setProcessing] = useState(false)
@@ -193,10 +215,10 @@ function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void }) {
     setError('')
     const r = shoe
       ? await updateShoe(shoe.id, { brand, model: model.trim(), ...(photo !== undefined ? { photo: photo?.dataUrl ?? null } : {}) })
-      : await addShoe({ brand, model: model.trim(), ...(photo ? { photo: photo.dataUrl } : {}) })
+      : await addShoe({ brand, model: model.trim(), isPublic, ...(photo ? { photo: photo.dataUrl } : {}) })
     setBusy(false)
     if (!r.ok) return setError(r.error)
-    toast(shoe ? '已儲存' : '已放進球鞋櫃')
+    toast(shoe ? '已儲存' : isPublic ? '已放進球鞋櫃，並公開在你的 HOOPER 檔案' : '已放進球鞋櫃')
     onClose()
   }
 
@@ -257,6 +279,8 @@ function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void }) {
             </div>
           )}
         </div>
+
+        {!shoe && <PublicSwitch on={isPublic} onToggle={() => setPublic((v) => !v)} />}
 
         {error && <p className="pl-error" role="alert">{error}</p>}
         <div className="btn-pair">

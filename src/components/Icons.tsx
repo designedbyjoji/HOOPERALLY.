@@ -82,6 +82,10 @@ export const IconUserPlus = (p: P) => (
 export const IconLock = (p: P) => (
   <svg {...base(p)}><rect x="4.5" y="10.5" width="15" height="10" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg>
 )
+/** Menu: two long lines and a short one under them, flush right. */
+export const IconMenu = (p: P) => (
+  <svg {...base(p)} strokeWidth={2}><path d="M3 6h18M3 12h18M11 18h10" /></svg>
+)
 export const IconLocate = (p: P) => (
   <svg {...base(p)}><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
 )

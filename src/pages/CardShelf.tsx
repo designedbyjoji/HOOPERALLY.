@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
-import { useUI } from '../components/ui'
-import { CardViewer } from '../components/KeptCards'
+import { OwnCardViewer } from '../components/KeptCards'
 import { MAX_CARDS } from '../lib/playerCard'
 import { IconBack, IconPlus } from '../components/Icons'
 import silhouette from '../assets/card-silhouette.png'
@@ -13,33 +12,10 @@ import silhouette from '../assets/card-silhouette.png'
  * make a new card in the generator (the photos it was made from were never uploaded).
  */
 export function CardShelf() {
-  const { db, setCardPublic, removeCard } = useStore()
+  const { db } = useStore()
   const nav = useNavigate()
-  const { confirm, toast } = useUI()
   const cards = db.cards ?? []
   const [viewingId, setViewingId] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  // follows the store, so 公開 shows its new state as soon as it's saved
-  const viewing = cards.find((c) => c.id === viewingId) ?? null
-
-  const togglePublic = async () => {
-    if (!viewing || busy) return
-    setBusy(true)
-    const r = await setCardPublic(viewing.id, !viewing.isPublic)
-    setBusy(false)
-    if (!r.ok) return toast(r.error)
-    toast(viewing.isPublic ? '已從 HOOPER 檔案隱藏' : '已公開在你的 HOOPER 檔案')
-  }
-
-  const remove = async () => {
-    if (!viewing) return
-    const ok = await confirm({ title: `刪除「${viewing.name || '未命名'}」？`, message: '卡片圖片會從你的帳號刪除，無法復原。', confirmText: '刪除', danger: true })
-    if (!ok) return
-    const r = await removeCard(viewing.id)
-    if (!r.ok) return toast(r.error)
-    setViewingId(null)
-    toast('已刪除')
-  }
 
   return (
     <div className="set-page">
@@ -88,27 +64,7 @@ export function CardShelf() {
         </div>
       </div>
 
-      {viewing && (
-        <CardViewer card={viewing} onClose={() => setViewingId(null)}>
-          {viewing.hidden ? (
-            <p className="cs-down">這張卡因檢舉已被下架，只有你看得到，無法再公開。</p>
-          ) : (
-            <label className="hc-keep-public">
-              <span>
-                <b>公開在我的 HOOPER 檔案</b>
-                <small>球友可以在你的檔案看到</small>
-              </span>
-              <button type="button" role="switch" aria-checked={viewing.isPublic} className={'toggle' + (viewing.isPublic ? ' on' : '')} onClick={togglePublic} disabled={busy}>
-                <i />
-              </button>
-            </label>
-          )}
-          <div className="btn-pair">
-            <button type="button" className="btn btn-ghost" onClick={remove}><span className="pl-danger">刪除</span></button>
-            <button type="button" className="btn btn-primary" onClick={() => setViewingId(null)}>關閉</button>
-          </div>
-        </CardViewer>
-      )}
+      {viewingId && <OwnCardViewer cardId={viewingId} onClose={() => setViewingId(null)} />}
     </div>
   )
 }
