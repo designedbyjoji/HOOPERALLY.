@@ -10,7 +10,7 @@ import { accountsForSwitcher, prefetchAccounts } from '../lib/accounts'
 import type { DeviceAccount } from '../lib/accounts'
 import { haptic } from '../lib/haptics'
 import { distanceKm, formatDate, formatKm, INTENSITY_LABEL, MAX_PLAYERS } from '../lib/utils'
-import { FigmaBill100, FigmaPerson, IconBack, IconBill, IconCoin, IconCalendar, IconHomeSolid, IconMapSolid, IconPin, IconWalkie } from './Icons'
+import { FigmaBill100, FigmaPerson, IconBack, IconBill, IconCoin, IconCalendar, IconHomeSolid, IconLock, IconMapSolid, IconPin, IconWalkie } from './Icons'
 
 /* ---------- Brand ---------- */
 
@@ -104,6 +104,16 @@ export function CourtArt({ court, height = 150, className = '' }: { court: Court
 
 export function IntensityBadge({ level }: { level: Intensity }) {
   return <span className={`badge badge-${level}`}>{INTENSITY_LABEL[level]}</span>
+}
+
+/** 私人球局's mark: a lock and PRIVATE, on its tickets, map card and info card. */
+export function PrivateTag({ className = '' }: { className?: string }) {
+  return (
+    <span className={'private-tag ' + className} title="私人球局：只有發起人的好友能在球局地圖看到">
+      <IconLock width={13} height={13} strokeWidth={2.2} aria-hidden />
+      PRIVATE
+    </span>
+  )
 }
 
 export function CountBadge({ game }: { game: Game }) {

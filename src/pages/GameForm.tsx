@@ -9,7 +9,7 @@ import { Empty, Money, PageHead, Toggle, useUI } from '../components/ui'
 import { CourtPickerMap } from '../components/CourtPickerMap'
 import { lessMotion, RALLY_MS, RallyOverlay, wait } from '../components/Loader'
 import type { RallyPhase } from '../components/Loader'
-import { FigmaPerson, IconEdit, IconMapsPin, IconPinSolid, IconStepArrow } from '../components/Icons'
+import { FigmaPerson, IconEdit, IconLock, IconMapsPin, IconPinSolid, IconStepArrow } from '../components/Icons'
 import { placesConfigured, usePlaceSearch } from '../lib/places'
 import type { PlaceSuggestion } from '../lib/places'
 
@@ -32,6 +32,8 @@ interface Draft {
   paid: boolean
   fee: string
   intensity: Intensity
+  /** 私人球局: only the host's friends see it on 球局地圖. Starts public. */
+  isPrivate: boolean
 }
 
 interface Saved {
@@ -92,6 +94,7 @@ export function GameForm() {
         paid: editing.fee > 0,
         fee: editing.fee ? String(editing.fee) : '',
         intensity: editing.intensity,
+        isPrivate: !!editing.isPrivate,
       }
     }
     return {
@@ -107,6 +110,7 @@ export function GameForm() {
       paid: false,
       fee: '',
       intensity: 'mid',
+      isPrivate: false,
     }
   })
   // 載入歷史紀錄: games this user hosted before, newest first, one per name + court
@@ -127,7 +131,8 @@ export function GameForm() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [favOnly, setFavOnly] = useState(false)
   const [saved] = useState(() => (editing ? null : loadDraft()))
-  const [f, setF] = useState<Draft>(saved?.f ?? initial)
+  // a draft saved before 私人球局 existed has no isPrivate
+  const [f, setF] = useState<Draft>(saved?.f ? { ...saved.f, isPrivate: !!saved.f.isPrivate } : initial)
   // Editing starts on the card (確認資料): tap what to change, fix it, and come straight back.
   const [step, setStep] = useState(saved?.step ?? (editing ? 3 : 0))
   const [print, setPrint] = useState<RallyPhase | null>(null)
@@ -213,6 +218,7 @@ export function GameForm() {
       capacity: f.limit ? f.capacity : MAX_PLAYERS,
       fee: f.paid ? Number(f.fee) : 0,
       notes: editing?.notes ?? '',
+      isPrivate: f.isPrivate,
     }
     setSaving(true)
     setError('')
@@ -246,7 +252,7 @@ export function GameForm() {
     setHistoryOpen(false)
     const touched = JSON.stringify(f) !== JSON.stringify(initial)
     if (touched) {
-      const ok = await confirm({ title: '覆蓋目前填寫的內容？', message: `會用「${g.title}」的名稱、地點、人數、費用與強度取代目前的內容，日期與時間不變。`, confirmText: '載入', cancelText: '取消' })
+      const ok = await confirm({ title: '覆蓋目前填寫的內容？', message: `會用「${g.title}」的名稱、地點、人數、費用、強度與公開設定取代目前的內容，日期與時間不變。`, confirmText: '載入', cancelText: '取消' })
       if (!ok) return
     }
     const c = db.courts.find((x) => x.id === g.courtId)
@@ -260,6 +266,7 @@ export function GameForm() {
       paid: g.fee > 0,
       fee: g.fee > 0 ? String(g.fee) : '',
       intensity: g.intensity,
+      isPrivate: !!g.isPrivate,
     }
     setF(next)
     // Date / time first if they no longer work, then the place if that court is gone; otherwise the card.
@@ -404,6 +411,18 @@ export function GameForm() {
 
         {step === 2 && (
           <>
+            <Card
+              title="私人球局"
+              sub={f.isPrivate ? '只有你的好友能在球局地圖看到' : '所有球友都能在球局地圖看到'}
+              toggle={<Toggle label="私人球局" on={f.isPrivate} onChange={(v) => set('isPrivate', v)} />}
+            >
+              <div className={'big-value privacy-value' + (f.isPrivate ? '' : ' off')}>
+                {f.isPrivate && <IconLock width={34} height={34} strokeWidth={2.2} aria-hidden />}
+                <span className="big-word">{f.isPrivate ? '私人' : '公開'}</span>
+              </div>
+              {f.isPrivate && <p className="card-hint">收到你分享的連結、QR code 或聊天邀請的球友，仍然可以加入。</p>}
+            </Card>
+
             <Card title="人數限制" sub="容許加入球局的最多人數" toggle={<Toggle label="限制人數" on={f.limit} onChange={(v) => set('limit', v)} />}>
               <div className={'big-value' + (f.limit ? '' : ' off')}>
                 {f.limit ? (
@@ -502,6 +521,13 @@ export function GameForm() {
               </div>
               {f.paid && <Money amount={Number(f.fee)} />}
             </div>
+            </Editable>
+            <Editable label="修改公開設定" onEdit={() => editStep(2)}>
+              <h3 className="sum-label">球局類型</h3>
+              <div className="sum-value privacy-value">
+                {f.isPrivate && <IconLock width={24} height={24} strokeWidth={2.2} aria-hidden />}
+                <span className="sum-word">{f.isPrivate ? '私人' : '公開'}</span>
+              </div>
             </Editable>
             <Editable label="修改競技強度" onEdit={() => editStep(2)}>
               <h3 className="sum-label">競技強度</h3>

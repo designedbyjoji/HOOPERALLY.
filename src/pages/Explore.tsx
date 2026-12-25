@@ -7,10 +7,10 @@ import type { UserLocation } from '../lib/store'
 import { followPosition, mayAskForPosition } from '../lib/geo'
 import { isNative } from '../lib/native'
 import { DistrictMenu } from '../components/DistrictMenu'
-import { courtOf, userOf } from '../lib/selectors'
+import { courtOf, onMapFor, userOf } from '../lib/selectors'
 import { distanceKm, formatDotDate, gameStart, INTENSITY_EN, INTENSITY_LABEL, isPast, MAX_PLAYERS } from '../lib/utils'
 import type { Game } from '../types'
-import { Avatar, Seats, useUI } from '../components/ui'
+import { Avatar, PrivateTag, Seats, useUI } from '../components/ui'
 import { GamesMap } from '../components/GamesMap'
 import { FigmaBill100, IconBack, IconCheck, IconPinSolid, IconPlus } from '../components/Icons'
 import { Countdown } from '../components/GameTicket'
@@ -70,12 +70,13 @@ export function Explore() {
     () =>
       db.games
         // every upcoming game, including the ones you host or have joined
-        .filter((g) => !isPast(g))
+        // 私人球局 only for the host's friends (a chat invite still brings it into db.games)
+        .filter((g) => !isPast(g) && onMapFor(db, me.id, g))
         .map((g) => ({ g, d: distanceKm(here, courtOf(db, g)) }))
         .map((x) => ({ ...x, t: gameStart(x.g).getTime() }))
         .sort((a, b) => (sortBy === 'time' ? a.t - b.t || a.d - b.d : a.d - b.d || a.t - b.t))
         .map(({ g }) => g),
-    [db, here, sortBy],
+    [db, me.id, here, sortBy],
   )
 
   return (
@@ -283,8 +284,11 @@ function MapGameCard({ game }: { game: Game }) {
           <Countdown game={game} />
         </div>
         <div className="mg-foot">
-          <span className={`intensity-tag i-${game.intensity}`}>
-            <b>{INTENSITY_LABEL[game.intensity]}</b> {INTENSITY_EN[game.intensity]}
+          <span className="mg-tags">
+            <span className={`intensity-tag i-${game.intensity}`}>
+              <b>{INTENSITY_LABEL[game.intensity]}</b> {INTENSITY_EN[game.intensity]}
+            </span>
+            {game.isPrivate && <PrivateTag />}
           </span>
           <button
             type="button"

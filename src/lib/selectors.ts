@@ -13,6 +13,11 @@ export function friendStatus(db: DB, meId: string, otherId: string): FriendStatu
   return f.from === meId ? 'outgoing' : 'incoming'
 }
 
+/** Whether a game belongs on 球局地圖 for meId: a 私人球局 only for its host's friends, its host and its players. */
+export function onMapFor(db: DB, meId: string, g: Game): boolean {
+  return !g.isPrivate || g.hostId === meId || g.playerIds.includes(meId) || friendStatus(db, meId, g.hostId) === 'friends'
+}
+
 export function friendsOf(db: DB, userId: string): User[] {
   return db.friendships
     .filter((f) => f.status === 'accepted' && (f.from === userId || f.to === userId))

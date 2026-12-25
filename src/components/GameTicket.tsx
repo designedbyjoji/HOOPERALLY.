@@ -6,6 +6,7 @@ import { courtArea } from '../lib/courts'
 import { countdown, formatDotDate, isPast } from '../lib/utils'
 import type { Game } from '../types'
 import { IconPinSolid } from './Icons'
+import { PrivateTag } from './ui'
 
 /**
  * Dark game card used on Home and 我的戰績: title, a glass chip, date and place, and something big
@@ -37,6 +38,7 @@ export function GameTicket({
         </h3>
         <div className="ticket-tags">
           <span className="glass-chip">{chip}</span>
+          {game.isPrivate && <PrivateTag />}
           {tags}
         </div>
       </div>

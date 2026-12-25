@@ -102,9 +102,14 @@ export const BLOCKED = `
 /**
  * Ids of the games sent to the signed-in user ($1): upcoming ones (from $2, yesterday's date in Taipei,
  * so a game running past midnight stays), the user's own, and those shared in their chats.
+ * A 私人球局 is upcoming for the host's friends only; anyone else gets it only once they joined or it
+ * was shared with them in a chat.
  */
 const GAME_IDS = `
   select id from games where date >= $2 and host_id not in (${BLOCKED})
+    and (not is_private or host_id in (
+      select case when from_id = $1 then to_id else from_id end from friendships
+      where status = 'accepted' and (from_id = $1 or to_id = $1)))
   union select id from games where host_id = $1
   union select game_id from game_players where user_id = $1
   union select game_id from messages where (from_id = $1 or to_id = $1) and game_id is not null`
@@ -162,6 +167,7 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
     sql.query(
       `select g.id, g.title, g.host_id as "hostId", g.court_id as "courtId", g.date,
               g.start_time as "startTime", g.end_time as "endTime", g.intensity, g.capacity, g.fee, g.notes,
+              g.is_private as "isPrivate",
               coalesce((select array_agg(p.user_id order by p.joined_at) from game_players p where p.game_id = g.id), '{}') as "playerIds",
               coalesce((select array_agg(${MS('p.joined_at')} order by p.joined_at) from game_players p where p.game_id = g.id), '{}') as "joinedAt",
               ${MS('g.created_at')} as "createdAt"

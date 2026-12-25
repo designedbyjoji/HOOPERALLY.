@@ -15,7 +15,7 @@ export async function GET(request: Request): Promise<Response> {
     const rows = (await db().query(
       `select g.id, g.title, g.host_id as "hostId", g.court_id as "courtId", g.date,
               g.start_time as "startTime", g.end_time as "endTime", g.intensity, g.capacity, g.fee, g.notes,
-              ${MS('g.created_at')} as "createdAt",
+              g.is_private as "isPrivate", ${MS('g.created_at')} as "createdAt",
               (select count(*)::int from game_players p where p.game_id = g.id) as joined,
               c.name as "courtName", c.address as "courtAddress", c.lat, c.lng, c.indoor, c.hue,
               u.display_name as "hostName", u.avatar_url as "hostAvatarUrl", u.avatar_hue as "hostAvatarHue"
@@ -31,7 +31,7 @@ export async function GET(request: Request): Promise<Response> {
       game: {
         id: r.id, title: r.title, hostId: r.hostId, courtId: r.courtId, date: r.date,
         startTime: r.startTime, endTime: r.endTime, intensity: r.intensity, capacity: r.capacity,
-        fee: r.fee, notes: r.notes, createdAt: r.createdAt,
+        fee: r.fee, notes: r.notes, isPrivate: r.isPrivate, createdAt: r.createdAt,
       },
       joined: r.joined,
       court: { id: r.courtId, name: r.courtName, address: r.courtAddress, lat: r.lat, lng: r.lng, indoor: r.indoor, hue: r.hue },

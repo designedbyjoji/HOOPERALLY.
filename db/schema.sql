@@ -50,6 +50,8 @@ create table if not exists games (
   created_at timestamptz not null default now()
 );
 create index if not exists games_date on games (date);
+-- 私人球局: only the host's friends find it on 球局地圖; a shared link, QR code or chat invite still lets anyone join.
+alter table games add column if not exists is_private boolean not null default false;
 
 create table if not exists game_players (
   game_id   text not null references games (id) on delete cascade,

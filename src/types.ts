@@ -68,6 +68,11 @@ export interface Game {
   /** 0 = free. Fee per person in NTD. The platform shows it but does not handle payment. */
   fee: number
   notes: string
+  /**
+   * 私人球局: on 球局地圖 only for the host's friends (and those who joined). Anyone with a shared link,
+   * QR code or chat invite can still open and join it. Missing on older data = public.
+   */
+  isPrivate?: boolean
   playerIds: string[]
   /** When each of playerIds joined (same order), for 通知. */
   joinedAt?: number[]

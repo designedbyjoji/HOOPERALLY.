@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { Court, Game, User } from '../types'
 import { formatDotDate, INTENSITY_EN, INTENSITY_LABEL, MAX_PLAYERS } from '../lib/utils'
-import { Avatar, Money, Seats } from './ui'
+import { Avatar, Money, PrivateTag, Seats } from './ui'
 import { IconMapsPin, IconPinSolid } from './Icons'
 
 export type CardHost = Pick<User, 'id' | 'displayName' | 'avatarHue'> & { avatarUrl?: string }
@@ -75,6 +75,7 @@ export function GameInfoCard({
           <span className={`intensity-tag i-${game.intensity}`}>
             <b>{INTENSITY_LABEL[game.intensity]}</b> {INTENSITY_EN[game.intensity]}
           </span>
+          {game.isPrivate && <PrivateTag className="gd-private" />}
         </div>
       </div>
 

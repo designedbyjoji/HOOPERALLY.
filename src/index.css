@@ -1348,6 +1348,20 @@ input.white-box:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .money-more { color: #8f8f8f; }
 .intensity-tag { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; font-size: 13.5px; }
 .intensity-tag b { font-weight: 700; letter-spacing: .06em; }
+/* 私人球局: a lock and PRIVATE */
+.private-tag {
+  display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px;
+  border: 1px solid rgb(255 255 255 / .55); border-radius: 999px;
+  font-family: var(--font-num); font-size: 11px; font-weight: 700; letter-spacing: .14em; color: #fff;
+  white-space: nowrap;
+}
+.private-tag svg { flex: none; margin-top: -1px; }
+.ticket-mini .private-tag { height: 21px; padding: 0 8px; font-size: 10px; }
+.gd-private { margin-left: 10px; height: 30px; padding: 0 12px; font-size: 12px; vertical-align: middle; }
+/* 建立球局: 公開 / 私人 */
+.privacy-value { gap: 14px; align-items: center; }
+.privacy-value svg { flex: none; }
+.sum-value.privacy-value { gap: 8px; }
 .sum-title {
   margin: 20px 0 0;
   font-family: var(--font-serif); font-weight: 700; font-size: 29px; line-height: 1.35; letter-spacing: .04em;
@@ -1629,6 +1643,8 @@ img.svg-file { height: auto; }
 .mg-when .sum-place { font-size: 11.5px; gap: 6px; }
 .mg-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 10px; }
 .mg-foot .intensity-tag { justify-self: start; height: 26px; padding: 0 8px; font-size: 11px; gap: 6px; }
+.mg-tags { justify-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mg-tags .private-tag { height: 26px; }
 .mg-toggle {
   position: relative; z-index: 2; display: grid; place-items: center;
   width: 36px; height: 28px; margin-bottom: -6px; border-radius: 8px; color: rgb(255 255 255 / .75);

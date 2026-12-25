@@ -83,6 +83,7 @@ function gameInput(a: Args) {
     capacity: int(a, 'capacity', 2, 30, '人數限制需在 2–30 人之間'),
     fee: int(a, 'fee', 0, 5000, '費用需在 0–5000 之間'),
     notes: str(a, 'notes', { max: 500 }),
+    isPrivate: a.isPrivate === true,
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Fail('日期格式不正確')
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.startTime) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.endTime)) {
@@ -299,9 +300,9 @@ const actions: Record<string, Handler> = {
     const sql = db()
     try {
       await sql.transaction([
-        sql`insert into games (id, title, host_id, court_id, date, start_time, end_time, intensity, capacity, fee, notes)
+        sql`insert into games (id, title, host_id, court_id, date, start_time, end_time, intensity, capacity, fee, notes, is_private)
             values (${id}, ${g.title}, ${me}, ${g.courtId}, ${g.date}, ${g.startTime}, ${g.endTime},
-                    ${g.intensity}, ${g.capacity}, ${g.fee}, ${g.notes})`,
+                    ${g.intensity}, ${g.capacity}, ${g.fee}, ${g.notes}, ${g.isPrivate})`,
         sql`insert into game_players (game_id, user_id) values (${id}, ${me})`,
       ])
     } catch (e) {
@@ -323,7 +324,8 @@ const actions: Record<string, Handler> = {
     if (g.capacity < game.players) throw new Fail(`目前已有 ${game.players} 人報名，人數上限不能更少`)
     await sql`
       update games set title = ${g.title}, court_id = ${g.courtId}, date = ${g.date}, start_time = ${g.startTime},
-        end_time = ${g.endTime}, intensity = ${g.intensity}, capacity = ${g.capacity}, fee = ${g.fee}, notes = ${g.notes}
+        end_time = ${g.endTime}, intensity = ${g.intensity}, capacity = ${g.capacity}, fee = ${g.fee}, notes = ${g.notes},
+        is_private = ${g.isPrivate}
       where id = ${id} and host_id = ${me}`
   },
 
