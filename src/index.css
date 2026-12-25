@@ -2353,16 +2353,29 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .pf-shelves { flex: 1; display: flex; flex-direction: column; min-width: 0; margin: 6px calc(-1 * var(--pad)) 0; }
 .pf-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; align-items: center; padding: 0 var(--pad) 14px; }
 .pf-tab {
-  display: grid; place-items: center; width: 64px; height: 58px; border-radius: 14px;
-  color: rgb(255 255 255 / .42); transition: color .15s, transform .1s;
+  display: grid; place-items: center; width: 60px; height: 50px; border-radius: 14px;
+  color: rgb(255 255 255 / .42); transition: color .3s ease, transform .15s;
 }
+.pf-tab > * { transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
 .pf-tab.on { color: #fff; }
-.pf-tab:active { transform: scale(.94); }
+.pf-tab.on > * { transform: scale(1.1); }
+.pf-tab:active { transform: scale(.92); }
 @media (hover: hover) { .pf-tab:not(.on):hover { color: rgb(255 255 255 / .7); } }
 .pf-panel {
-  flex: 1; min-height: 320px; background: var(--surface);
+  flex: 1; min-height: 320px; background: var(--surface); overflow-x: clip;
   padding-bottom: calc(var(--nav-h) + var(--safe-b) + 44px);
 }
+
+/* the new tab's grid slides in from the side of the icon picked */
+.pf-slide.from-right { animation: pf-from-right .34s cubic-bezier(.2, .8, .2, 1); }
+.pf-slide.from-left { animation: pf-from-left .34s cubic-bezier(.2, .8, .2, 1); }
+@keyframes pf-from-right { from { transform: translateX(14%); opacity: 0; } }
+@keyframes pf-from-left { from { transform: translateX(-14%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pf-slide.from-right, .pf-slide.from-left { animation: pf-fade .2s ease-out; }
+  .pf-tab > * { transition: none; }
+}
+@keyframes pf-fade { from { opacity: 0; } }
 
 .pf-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .pf-grid-cards { gap: 3px; }

@@ -13,18 +13,27 @@ import { FigmaPlaylist, FigmaShoe, IconLock, IconMusic, IconPlayerCard, IconPlus
 type Tab = 'cards' | 'shoes' | 'playlists'
 
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
-  { id: 'cards', label: '球員卡', icon: <IconPlayerCard width={26} height={35} /> },
-  { id: 'shoes', label: '球鞋', icon: <FigmaShoe width={46} height={46} /> },
-  { id: 'playlists', label: '歌單', icon: <FigmaPlaylist width={40} height={40} /> },
+  { id: 'cards', label: '球員卡', icon: <IconPlayerCard width={20} height={27} /> },
+  { id: 'shoes', label: '球鞋', icon: <FigmaShoe width={34} height={34} /> },
+  { id: 'playlists', label: '歌單', icon: <FigmaPlaylist width={30} height={30} /> },
 ]
 
 /** The tab chosen last, so coming back to a profile (from a card, a pair…) opens the same one. */
 let lastTab: Tab = 'cards'
 
-/** 球員卡 · 球鞋 · 歌單: three icons, and the chosen one's grid under them. */
+const order = (t: Tab) => TABS.findIndex((x) => x.id === t)
+
+/**
+ * 球員卡 · 球鞋 · 歌單: three icons, and the chosen one's grid under them. Switching slides the new grid in
+ * from the side of the icon picked (from the right when moving right), as the icons cross-fade.
+ */
 function Shelves({ children }: { children: (tab: Tab) => ReactNode }) {
   const [tab, setTab] = useState<Tab>(lastTab)
+  /** which way the grid slides in: none on first show */
+  const [dir, setDir] = useState<'' | 'from-right' | 'from-left'>('')
   const pick = (t: Tab) => {
+    if (t === tab) return
+    setDir(order(t) > order(tab) ? 'from-right' : 'from-left')
     lastTab = t
     setTab(t)
   }
@@ -48,7 +57,9 @@ function Shelves({ children }: { children: (tab: Tab) => ReactNode }) {
         ))}
       </div>
       <div className="pf-panel" id="pf-panel" role="tabpanel" aria-labelledby={`pf-tab-${tab}`}>
-        {children(tab)}
+        <div key={tab} className={'pf-slide ' + dir}>
+          {children(tab)}
+        </div>
       </div>
     </section>
   )
