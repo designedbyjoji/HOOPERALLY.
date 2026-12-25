@@ -14,7 +14,7 @@ const SHOW_MS = 4500
  * tap it to open the chat, swipe it up to dismiss. Not shown inside that same chat.
  */
 export function MessageBanner() {
-  const { db, me } = useStore()
+  const { db, me, pushOn } = useStore()
   const nav = useNavigate()
   const known = useRef<Set<string> | null>(null)
   const [msg, setMsg] = useState<Message | null>(null)
@@ -36,13 +36,15 @@ export function MessageBanner() {
     )
     for (const id of ids) known.current.add(id)
     const open = decodeURIComponent(location.hash.match(/^#\/chat\/([^?/]+)/)?.[1] ?? '')
-    const newest = fresh.filter((m) => m.fromId !== open).sort((a, b) => b.at - a.at)[0]
+    // 邀請加入球局 is pushed even while the app is open (api/action.ts): with notifications on here, that
+    // push is the banner, so don't show a second one.
+    const newest = fresh.filter((m) => m.fromId !== open && !(pushOn && m.kind === 'game')).sort((a, b) => b.at - a.at)[0]
     if (newest) {
       setMsg(newest)
       setLeaving(false)
       setDragY(0)
     }
-  }, [db.messages, me])
+  }, [db.messages, me, pushOn])
 
   const dismiss = () => {
     clearTimeout(timer.current)

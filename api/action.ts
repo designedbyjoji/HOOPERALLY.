@@ -199,6 +199,11 @@ function eventImage(v: unknown): string | null {
   return v
 }
 
+/** The push for 邀請加入球局 (a game sent in chat). Opens that chat; its own tag, so it doesn't replace the chat's messages. */
+function invitePush(title: string, gameTitle: string, from: string, gameId: string) {
+  return { title, body: `邀請你加入球局：${gameTitle}`, url: `/#/chat/${from}`, tag: `invite-${gameId}` }
+}
+
 /** Push to the admins (but not the sender) about a 賽事刊登. Awaited: a serverless function may be frozen once it responds; pushTo never throws. */
 async function notifyAdmins(me: string, title: string, body: string) {
   await Promise.all(admins().filter((x) => x !== me).map((x) => pushTo(x, { title, body, url: '/#/admin', tag: 'event-listing' })))
@@ -331,9 +336,10 @@ const actions: Record<string, Handler> = {
     if (!state.found) throw new Fail('找不到這個球局', 404)
     if (!state.joined) throw new Fail('球局已額滿')
     // 通知 the host, only when this call is what added the player (not a repeat tap).
+    // Pushed even while the host is in the app: the app has no banner of its own for 通知.
     if (added.length && state.host !== me) {
-      // Awaited: a serverless function may be frozen as soon as it responds. pushIfAway never throws.
-      await pushIfAway(state.host, {
+      // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
+      await pushTo(state.host, {
         title: state.name ?? 'HOOPERALLY.',
         body: `加入了你的球局：${state.title}`,
         url: '/#/notifications',
@@ -376,8 +382,9 @@ const actions: Record<string, Handler> = {
       returning pair_key`
     if (!rows.length) return
     const [sender] = (await sql`select display_name from users where id = ${me}`) as { display_name: string }[]
-    // Awaited: a serverless function may be frozen as soon as it responds. pushIfAway never throws.
-    await pushIfAway(to, {
+    // 通知: pushed even while in the app (it has no banner for these). Awaited: a serverless function may be
+    // frozen as soon as it responds. pushTo never throws.
+    await pushTo(to, {
       title: sender?.display_name ?? 'HOOPERALLY.',
       body: '想加你為好友',
       url: '/#/notifications',
@@ -394,8 +401,8 @@ const actions: Record<string, Handler> = {
       returning pair_key`
     if (!rows.length) throw new Fail('找不到這個好友邀請', 404)
     const [accepter] = (await sql`select display_name from users where id = ${me}`) as { display_name: string }[]
-    // Awaited: a serverless function may be frozen as soon as it responds. pushIfAway never throws.
-    await pushIfAway(from, {
+    // 通知: pushed even while in the app. Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
+    await pushTo(from, {
       title: accepter?.display_name ?? 'HOOPERALLY.',
       body: '接受了你的好友邀請',
       url: '/#/notifications',
@@ -423,14 +430,18 @@ const actions: Record<string, Handler> = {
       insert into messages (id, thread_key, from_id, to_id, kind, text, game_id)
       values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, ${kind}, ${text}, ${gameId})`
 
-    // Awaited: a serverless function may be frozen as soon as it responds. pushIfAway never throws.
+    // Awaited: a serverless function may be frozen as soon as it responds. Neither push throws.
     const [sender] = (await db()`select display_name from users where id = ${me}`) as { display_name: string }[]
-    await pushIfAway(to, {
-      title: sender?.display_name ?? 'HOOPERALLY.',
-      body: kind === 'game' ? `邀請你加入球局：${gameTitle}` : [...text].length > 120 ? [...text].slice(0, 120).join('') + '…' : text,
-      url: `/#/chat/${me}`,
-      tag: `chat-${me}`,
-    })
+    const title = sender?.display_name ?? 'HOOPERALLY.'
+    // 邀請加入球局 is a 通知: pushed even while in the app. A text message only when away (the app shows its own banner).
+    if (kind === 'game') await pushTo(to, invitePush(title, gameTitle, me, gameId!))
+    else
+      await pushIfAway(to, {
+        title,
+        body: [...text].length > 120 ? [...text].slice(0, 120).join('') + '…' : text,
+        url: `/#/chat/${me}`,
+        tag: `chat-${me}`,
+      })
   },
 
   /** 分享: send one game to several players at once (one request, one state reload, pushes in parallel). */
@@ -457,10 +468,8 @@ const actions: Record<string, Handler> = {
         insert into messages (id, thread_key, from_id, to_id, kind, text, game_id)
         values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, 'game', '', ${gameId})`),
     )
-    // Awaited: a serverless function may be frozen as soon as it responds. pushIfAway never throws.
-    await Promise.all(
-      toIds.map((to) => pushIfAway(to, { title: sender, body: `邀請你加入球局：${title}`, url: `/#/chat/${me}`, tag: `chat-${me}` })),
-    )
+    // 邀請加入球局 is a 通知: pushed even while in the app. Awaited: a serverless function may be frozen as soon as it responds.
+    await Promise.all(toIds.map((to) => pushTo(to, invitePush(sender, title, me, gameId))))
   },
 
   /**
