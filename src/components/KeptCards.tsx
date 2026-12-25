@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { useUI } from './ui'
-import { IconClose, IconFlag, IconTrash } from './Icons'
+import { FigmaTrash, IconClose, IconFlag } from './Icons'
 import type { CardReportReason, KeptCard } from '../types'
 
 /** 檢舉 reasons, as the player picks them (the server keeps the key) */
@@ -127,7 +127,7 @@ export function OwnCardViewer({ cardId, onClose }: { cardId: string; onClose: ()
     <CardViewer
       card={card}
       onClose={onClose}
-      action={<button type="button" className="glass-circle cs-act" onClick={remove} aria-label="刪除這張球員卡"><IconTrash width={30} height={30} /></button>}
+      action={<button type="button" className="glass-circle cs-act" onClick={remove} aria-label="刪除這張球員卡"><FigmaTrash width={22} height={26} /></button>}
     >
       {card.hidden ? (
         <p className="cs-down">這張卡因檢舉已被下架，只有你看得到，無法再公開。</p>

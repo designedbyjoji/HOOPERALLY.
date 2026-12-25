@@ -1,6 +1,7 @@
 import type { SVGProps } from 'react'
 import scoreboardSvg from '../assets/icons/scoreboard.svg?raw'
 import tacticsSvg from '../assets/icons/tactics.svg?raw'
+import trashSvg from '../assets/icons/trash.svg?raw'
 import personSvg from '../assets/icons/person.svg?raw'
 import bill100Svg from '../assets/icons/bill-100.svg?raw'
 import courtPng from '../assets/icons/court.png'
@@ -69,10 +70,6 @@ export const IconPlusSquare = (p: P) => (
 )
 export const IconClose = (p: P) => (
   <svg {...base(p)}><path d="M6 6l12 12M18 6 6 18" /></svg>
-)
-/** Trash can: lid with a handle, and three slats in the bin. */
-export const IconTrash = (p: P) => (
-  <svg {...base(p)}><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l1 13.5h9l1-13.5M10 10.5v6M14 10.5v6" /></svg>
 )
 /** Flag on a pole: 檢舉. */
 export const IconFlag = (p: P) => (
@@ -296,6 +293,8 @@ export const FigmaCheck = ({ width = 18, height = 14 }: { width?: number; height
 export const FigmaNotifications = ({ width = 22, height = 22 }: { width?: number; height?: number }) => <SvgFile svg={NOTIFICATIONS} width={width} height={height} />
 export const FigmaShoe = ({ width = 34, height = 34 }: { width?: number; height?: number }) => <SvgFile svg={SHOE} width={width} height={height} />
 /** Court illustration (a picture, not a vector, in the Figma file). */
+/** 刪除: the Figma trash can, drawn in its own red (#EA4335). */
+export const FigmaTrash = ({ width = 22, height = 26 }: { width?: number; height?: number }) => <SvgFile svg={trashSvg} width={width} height={height} />
 export const FigmaCourt = ({ width = 60 }: { width?: number }) => <img className="svg-file" src={courtPng} width={width} alt="" />
 
 /** Apple logo, for Sign in with Apple and the account badge. Takes the text colour. */
