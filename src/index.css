@@ -640,7 +640,7 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 
 /* ---------- dialogs ---------- */
 
-.sheet-backdrop { position: fixed; inset: 0; background: #000b; z-index: 50; display: flex; align-items: flex-end; justify-content: center; animation: fade-in .15s; }
+.sheet-backdrop { position: fixed; inset: 0; background: #000b; z-index: 50; display: flex; align-items: flex-end; justify-content: center; animation: backdrop-in .3s ease-out; }
 @media (min-width: 768px) {
   .sheet-backdrop { align-items: center; }
   .dialog, .sheet { border-radius: 22px !important; border: 1px solid var(--line); max-width: 420px !important; padding-bottom: 22px !important; }
@@ -650,11 +650,31 @@ a.stat-tile:hover { border-color: #4a4a4a; }
   width: 100%; max-width: 440px; background: #1f1f1f; color: var(--text); border-top: 1px solid var(--line);
   border-radius: 22px 22px 0 0; padding: 22px 18px calc(18px + var(--safe-b));
   display: flex; flex-direction: column; gap: 14px;
-  animation: slide-up .2s ease-out;
+  animation: sheet-in .38s cubic-bezier(.32, .72, 0, 1);
 }
 .dialog h2, .sheet h2 { font-size: 18px; }
 .dialog p { color: #cfcac3; font-size: 14.5px; line-height: 1.6; white-space: pre-line; }
 @keyframes slide-up { from { transform: translateY(30px); opacity: 0; } }
+
+/* Opening, a sheet rises from the bottom edge over a darkening backdrop, at about iOS's own pace;
+   closing (lib/sheetExit.ts marks the leaving copy .closing), it drops back down as the backdrop
+   clears. On wider screens it sits in the middle, so it grows in and shrinks away instead. */
+@keyframes backdrop-in { from { opacity: 0; } }
+@keyframes backdrop-out { to { opacity: 0; } }
+@keyframes sheet-in { from { transform: translate3d(0, 100%, 0); } }
+@keyframes sheet-out { 60% { opacity: 1; } to { transform: translate3d(0, 100%, 0); opacity: 0; } } /* fades at the end: a sheet in the middle of the screen (分享) doesn't reach the edge */
+@keyframes pop-in { from { transform: translate3d(0, 14px, 0) scale(.96); opacity: 0; } }
+@keyframes pop-out { to { transform: translate3d(0, 10px, 0) scale(.97); opacity: 0; } }
+.sheet-backdrop.closing { animation: backdrop-out .26s ease-in forwards; pointer-events: none; }
+.sheet-backdrop.closing > * { animation: sheet-out .26s cubic-bezier(.4, 0, 1, 1) forwards !important; }
+@media (min-width: 768px) {
+  .dialog, .sheet { animation-name: pop-in; animation-duration: .26s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+  .sheet-backdrop.closing > * { animation: pop-out .2s ease-in forwards !important; }
+  .sheet-backdrop.closing { animation-duration: .2s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialog, .sheet { animation: fade-in .15s; }
+}
 .sheet-option { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); }
 .sheet-option:hover { background: #353535; }
 
@@ -2351,7 +2371,7 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .pf-page { display: flex; flex-direction: column; padding-bottom: 0; }
 .pf-layout { flex: 1; }
 .pf-shelves { flex: 1; display: flex; flex-direction: column; min-width: 0; margin: 6px calc(-1 * var(--pad)) 0; }
-.pf-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: center; align-items: center; padding: 0 var(--pad) 14px; }
+.pf-tabs { display: flex; justify-content: space-between; align-items: center; padding: 0 calc(var(--pad) - 4px) 14px; }
 .pf-tab {
   display: grid; place-items: center; width: 60px; height: 50px; border-radius: 14px;
   color: rgb(255 255 255 / .42); transition: color .3s ease, transform .15s;
@@ -2439,6 +2459,7 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .pf-menu-end { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }
 
 @media (min-width: 768px) {
+  .pf-tabs { padding-inline: max(var(--pad), calc(50% - 260px)); } /* not out at the far edges of a wide screen */
   .pf-panel { padding-bottom: 56px; }
   .pf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
@@ -2446,6 +2467,7 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 @media (min-width: 1024px) {
   .pf-page { padding-bottom: 56px; }
   .pf-shelves { margin: 0; }
+  .pf-tabs { padding-inline: 20px; }
   .pf-panel { flex: none; min-height: 420px; padding-bottom: 0; border-radius: 22px; overflow: hidden; box-shadow: 0 10px 22px rgb(0 0 0 / .35); }
   .pf-panel > .pf-hint:last-child, .pf-panel > .pf-empty { padding-bottom: 24px; }
   .pf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }

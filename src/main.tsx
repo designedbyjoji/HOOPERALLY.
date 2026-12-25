@@ -5,11 +5,14 @@ import App from './App'
 import { startServiceWorker } from './lib/push'
 import { watchInstallPrompt } from './lib/install'
 import { hideLaunchScreen, isNative } from './lib/native'
+import { animateSheetExits } from './lib/sheetExit'
 
 startServiceWorker()
 // <html class="native"> in the iOS / Android app, for what should feel like an app there (see index.css)
 if (isNative) document.documentElement.classList.add('native')
 watchInstallPrompt()
+// sheets and dialogs slide away when they close (lib/sheetExit)
+animateSheetExits()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
