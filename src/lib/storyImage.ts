@@ -7,6 +7,7 @@ import type { Court, Game } from '../types'
 import { formatDotDate, INTENSITY_EN, INTENSITY_LABEL, MAX_PLAYERS } from './utils'
 import { gameUrl } from './returnTo'
 import { DBJ_ASPECT, DBJ_STORY_H } from './brand'
+import { finishStory, layerLike } from './storyLayers'
 
 /**
  * 發限動: the game info card drawn as a 1080 × 1920 Instagram story, with the QR code (the game's link)
@@ -77,7 +78,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[
   return lines
 }
 
-export async function renderStory(game: Game, court: Court): Promise<Blob> {
+export async function renderStory(game: Game, court: Court): Promise<File> {
   const limited = game.capacity < MAX_PLAYERS
   const joined = game.playerIds.length
   const when = `${formatDotDate(game.date)}　${game.startTime} - ${game.endTime}`
@@ -104,8 +105,13 @@ export async function renderStory(game: Game, court: Court): Promise<Blob> {
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
-  const ctx = canvas.getContext('2d')!
-  ctx.textBaseline = 'alphabetic'
+  // two layers (storyLayers.ts): `canvas` the red backdrop and what's under the card, `cardCanvas` the card
+  const backdrop = canvas.getContext('2d')!
+  backdrop.textBaseline = 'alphabetic'
+  const cardCanvas = layerLike(canvas)
+  const cardCtx = cardCanvas.getContext('2d')!
+  cardCtx.textBaseline = 'alphabetic'
+  let ctx = backdrop
 
   // A title needing a second line makes the card grow upward: the top half moves up by `up`,
   // the title's last line and everything under it keep their Figma place.
@@ -131,6 +137,7 @@ export async function renderStory(game: Game, court: Court): Promise<Blob> {
   // background + card
   ctx.fillStyle = BG
   ctx.fillRect(0, 0, W, H)
+  ctx = cardCtx
   ctx.save()
   ctx.shadowColor = 'rgba(0,0,0,.45)'
   ctx.shadowBlur = 40
@@ -276,6 +283,7 @@ export async function renderStory(game: Game, court: Court): Promise<Blob> {
   ctx.fillText('HOOPERALLY.', L, 1527)
 
   // under the card: YOU. UP NEXT.    HOOPERALLY. | joji
+  ctx = backdrop
   ctx.fillStyle = '#fff'
   ctx.font = `400 38px ${DISPLAY}`
   spacing(ctx, 5)
@@ -300,5 +308,7 @@ export async function renderStory(game: Game, court: Court): Promise<Blob> {
     ctx.drawImage(site, 1023 - 84, 1726, 84, 84)
   }
 
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'))
+  // the sticker: the card with room for its shadow (blur 40, 16 down)
+  const top = CARD_TOP - up
+  return finishStory(canvas, cardCanvas, { x: CARD_X - 44, y: top - 30, w: CARD_W + 88, h: CARD_BOTTOM - top + 90 }, `hooperally-${game.id}.png`)
 }

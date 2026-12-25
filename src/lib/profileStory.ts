@@ -6,6 +6,7 @@ import type { Gender, User } from '../types'
 import { INTENSITY_EN } from './utils'
 import { profileUrl } from './returnTo'
 import { DBJ_ASPECT, DBJ_STORY_H } from './brand'
+import { finishStory, layerLike } from './storyLayers'
 
 /**
  * 分享檔案 → 限時動態: the HOOPER PROFILE card drawn as a 1080 × 1920 Instagram story, on the dark red
@@ -113,7 +114,7 @@ function tintCourt(img: HTMLImageElement): HTMLCanvasElement {
   return c
 }
 
-export async function renderProfileStory(user: User, stats: ProfileStats, location?: string): Promise<Blob> {
+export async function renderProfileStory(user: User, stats: ProfileStats, location?: string): Promise<File> {
   const handle = user.handle ? `@${user.handle}` : ''
   const strip = user.showBasicInfo
     ? [
@@ -144,8 +145,14 @@ export async function renderProfileStory(user: User, stats: ProfileStats, locati
   const canvas = document.createElement('canvas')
   canvas.width = W
   canvas.height = H
-  const ctx = canvas.getContext('2d')!
-  ctx.textBaseline = 'alphabetic'
+  // two layers (storyLayers.ts): `canvas` the red backdrop with its courts and what's under the card,
+  // `cardCanvas` HOOPER PROFILE and the card, which move together as the sticker
+  const backdrop = canvas.getContext('2d')!
+  backdrop.textBaseline = 'alphabetic'
+  const cardCanvas = layerLike(canvas)
+  const cardCtx = cardCanvas.getContext('2d')!
+  cardCtx.textBaseline = 'alphabetic'
+  let ctx = backdrop
 
   // background + faint courts
   ctx.fillStyle = BG
@@ -158,6 +165,7 @@ export async function renderProfileStory(user: User, stats: ProfileStats, locati
   }
 
   // HOOPER PROFILE
+  ctx = cardCtx
   ctx.fillStyle = '#fff'
   ctx.textAlign = 'center'
   ctx.font = `400 34px ${DISPLAY}`
@@ -312,6 +320,7 @@ export async function renderProfileStory(user: User, stats: ProfileStats, locati
   }
 
   // under it all: YOU. UP NEXT.    HOOPERALLY. | joji  (same place as the game story)
+  ctx = backdrop
   ctx.fillStyle = '#fff'
   ctx.textAlign = 'left'
   ctx.font = `400 32px ${DISPLAY}`
@@ -337,5 +346,7 @@ export async function renderProfileStory(user: User, stats: ProfileStats, locati
     ctx.drawImage(site, 1023 - 84, 1726, 84, 84)
   }
 
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/png'))
+  // the sticker: HOOPER PROFILE down to the card's bottom, with room for its shadow (blur 40, 16 down)
+  const top = 430
+  return finishStory(canvas, cardCanvas, { x: CARD_X - 44, y: top, w: CARD_W + 88, h: bottom - top + 60 }, `hooperally-${user.handle || user.id}.png`)
 }

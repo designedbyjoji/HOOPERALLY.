@@ -46,7 +46,7 @@ function useProfileStory(user: User, location?: string): File | null {
   useEffect(() => {
     let live = true
     renderProfileStory(user, { friends, games, wins, losses }, location).then(
-      (b) => { if (live) setFile(new File([b], `hooperally-${user.handle || user.id}.png`, { type: 'image/png' })) },
+      (f) => { if (live) setFile(f) },
       () => { /* no image: the other options still share the link */ },
     )
     return () => { live = false }

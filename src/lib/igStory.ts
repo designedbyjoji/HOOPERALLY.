@@ -1,5 +1,6 @@
 import { registerPlugin } from '@capacitor/core'
 import { isNative } from './native'
+import { storyLayers } from './storyLayers'
 
 /**
  * 發限動 in the app: opens Instagram's story editor with the picture already in it, instead of going
@@ -32,13 +33,19 @@ function toBase64(blob: Blob): Promise<string> {
 }
 
 /**
- * The 1080 × 1920 story picture as the story's background, opened in Instagram's story editor.
+ * The story opened in Instagram's story editor: its backdrop as the background and the card as a sticker
+ * people can move (storyLayers.ts), or the whole picture as the background when it has no layers.
  * false: not in the app, Instagram isn't installed, or it didn't open: share some other way.
  */
-export async function shareToIgStory(image: Blob): Promise<boolean> {
+export async function shareToIgStory(image: File): Promise<boolean> {
   if (!isNative) return false
   try {
-    const { opened } = await plugin.share({ appId: META_APP_ID, backgroundImage: await toBase64(image) })
+    const layers = storyLayers(image)
+    const [backgroundImage, stickerImage] = await Promise.all([
+      toBase64(layers?.background ?? image),
+      layers ? toBase64(layers.sticker) : undefined,
+    ])
+    const { opened } = await plugin.share({ appId: META_APP_ID, backgroundImage, stickerImage })
     return opened
   } catch {
     return false

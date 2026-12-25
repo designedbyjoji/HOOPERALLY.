@@ -169,7 +169,7 @@ function useStoryFile(game: Game): File | null {
   useEffect(() => {
     let live = true
     renderStory(game, court).then(
-      (b) => { if (live) setFile(new File([b], `hooperally-${game.id}.png`, { type: 'image/png' })) },
+      (f) => { if (live) setFile(f) },
       () => { /* no image: the message option still shares the link */ },
     )
     return () => { live = false }

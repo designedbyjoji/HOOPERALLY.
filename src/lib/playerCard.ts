@@ -6,6 +6,7 @@ import courtBlack from '../assets/court-black.jpg'
 import QRCode from 'qrcode'
 import type { CropView } from '../components/AvatarCropper'
 import { DBJ_ASPECT, DBJ_STORY_H } from './brand'
+import { finishStory, layerLike } from './storyLayers'
 
 /**
  * 球員卡生成器 (HOOPER CARD): the card's data, where it is kept, and how both sides are drawn.
@@ -1379,12 +1380,13 @@ export async function renderCardStory(card: CardData, a: CardAssets, side: 'fron
   const k = w / CARD_W
   const card3 = document.createElement('canvas')
   renderSide(card3, side, card, a, k)
-  ctx.save()
-  ctx.shadowColor = 'rgb(0 0 0 / .4)'
-  ctx.shadowBlur = 30
-  ctx.shadowOffsetY = 14
-  ctx.drawImage(card3, x, y)
-  ctx.restore()
+  // on its own layer: the card is the sticker of the Instagram story (storyLayers.ts)
+  const cardLayer = layerLike(c)
+  const cardCtx = cardLayer.getContext('2d')!
+  cardCtx.shadowColor = 'rgb(0 0 0 / .4)'
+  cardCtx.shadowBlur = 30
+  cardCtx.shadowOffsetY = 14
+  cardCtx.drawImage(card3, x, y)
 
   // under it: YOU. UP NEXT.    HOOPERALLY. | joji
   //           hooperally.com                    [QR]
@@ -1408,5 +1410,6 @@ export async function renderCardStory(card: CardData, a: CardAssets, side: 'fron
     ctx.drawImage(qr, 1023 - STORY_QR, 1726, STORY_QR, STORY_QR)
   }
 
-  return pngFile(c, `${fileBase(card)}-story.png`)
+  // the sticker: the card with room for its shadow (blur 30, 14 down)
+  return finishStory(c, cardLayer, { x: x - 34, y: y - 22, w: card3.width + 68, h: card3.height + 72 }, `${fileBase(card)}-story.png`)
 }
