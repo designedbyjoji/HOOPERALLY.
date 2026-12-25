@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
@@ -8,6 +8,7 @@ import type { Game, Result } from '../types'
 import { Empty, PageHead, useUI } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
 import { IconPlus, IconSearch } from '../components/Icons'
+import { hapticResult } from '../lib/haptics'
 
 /** 我的戰績: games I'm in, upcoming first, then finished ones with a self-reported W / L. */
 export function Records() {
@@ -32,7 +33,17 @@ export function Records() {
   const finished = mine.filter(isPast).sort((a, b) => gameStart(b).getTime() - gameStart(a).getTime())
   const resultOf = (gameId: string) => db.results.find((r) => r.userId === me.id && r.gameId === gameId)?.result
 
+  // the ticket just reported: a green / red gradient sweeps across it from the W / L, then fades
+  const [flash, setFlash] = useState<{ id: string; result: Result } | null>(null)
+  const flashTimer = useRef<number>(undefined)
+
   const report = async (g: Game, r: Result | null) => {
+    if (r) {
+      hapticResult(r === 'win')
+      setFlash({ id: g.id, result: r })
+      window.clearTimeout(flashTimer.current)
+      flashTimer.current = window.setTimeout(() => setFlash(null), 1000)
+    }
     const res = await setResult(g.id, r)
     if (!res.ok) toast(res.error)
   }
@@ -70,7 +81,12 @@ export function Records() {
           {finished.length > 0 && (
             <FoldGroup title="已結束" count={finished.length} open={!closed.has('finished')} onToggle={() => toggle('finished')}>
               {finished.map((g) => (
-                <GameTicket key={g.id} game={g} chip="已結束" side={<ResultPick result={resultOf(g.id)} onPick={(r) => report(g, r)} title={g.title} />} />
+                <GameTicket
+                  key={g.id}
+                  game={g}
+                  chip="已結束"
+                  className={flash?.id === g.id ? 'wl-flash wl-flash-' + flash.result : ''}
+                  side={<ResultPick result={resultOf(g.id)} onPick={(r) => report(g, r)} title={g.title} />} />
               ))}
             </FoldGroup>
           )}

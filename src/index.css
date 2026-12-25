@@ -1417,6 +1417,29 @@ img.svg-file { height: auto; }
 .wl-mark:active { transform: scale(.92); }
 .wl-mark.win { color: #5fd27a; }
 .wl-mark.loss { color: var(--high); }
+/* reporting W / L: a band of the result's colour sweeps across the card from the letter (right → left)
+   over a glow that spreads from it, the card's edge lights up and the letter pops */
+.wl-flash { --wl-c: 95 210 122; animation: wl-glow .9s ease-out; }
+.wl-flash-loss { --wl-c: 217 65 58; }
+.wl-flash::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background:
+    linear-gradient(105deg, transparent 38%, rgb(var(--wl-c) / .55) 50%, transparent 62%) 0 0 / 250% 100% no-repeat,
+    radial-gradient(circle at 92% 70%, rgb(var(--wl-c) / .45), rgb(var(--wl-c) / .12) 55%, transparent 85%);
+  animation: wl-sweep .9s cubic-bezier(.3, .6, .3, 1) forwards;
+}
+.wl-flash .wl-mark.win, .wl-flash .wl-mark.loss { animation: wl-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes wl-sweep {
+  0% { opacity: 0; background-position: 0% 0, 0 0; }
+  15% { opacity: 1; }
+  60% { opacity: 1; }
+  100% { opacity: 0; background-position: 100% 0, 0 0; }
+}
+@keyframes wl-glow {
+  20% { box-shadow: 0 0 0 1.5px rgb(var(--wl-c) / .8), 0 8px 26px rgb(var(--wl-c) / .35); }
+}
+@keyframes wl-pop { 0% { transform: scale(.6); } 55% { transform: scale(1.3); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .wl-flash, .wl-flash::after, .wl-flash .wl-mark { animation: none; } }
 
 /* ---------- wide screens: use the width instead of a phone-sized column ---------- */
 
