@@ -1,0 +1,241 @@
+import UIKit
+import AVFoundation
+import Photos
+import Capacitor
+
+/// 賽事錄影 in the app: what a web page can't do with a recording.
+/// The recording (hundreds of MB) comes over from the page in pieces into a file of its own
+/// (begin / append / finish), then: 存到相簿, 剪片段 with iOS's own trimmer, cut a 精華 out by time,
+/// the phone's share menu, or straight into an Instagram story (a clip of 20 s at most).
+/// Files live in tmp/gameclips and are removed with `remove` (iOS also clears tmp by itself).
+@objc(GameClipPlugin)
+public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControllerDelegate, UINavigationControllerDelegate {
+    public let identifier = "GameClipPlugin"
+    public let jsName = "GameClip"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "begin", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "append", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveToPhotos", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "trim", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cut", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "igStory", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
+    ]
+
+    private var writers: [String: FileHandle] = [:]
+    private var paths: [String: URL] = [:]
+    private var trimCall: CAPPluginCall?
+
+    private var folder: URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("gameclips", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    private func newFile(_ ext: String) -> URL {
+        folder.appendingPathComponent("\(UUID().uuidString).\(ext)")
+    }
+
+    private func duration(_ url: URL) -> Double {
+        CMTimeGetSeconds(AVURLAsset(url: url).duration)
+    }
+
+    private func file(_ call: CAPPluginCall) -> URL? {
+        guard let path = call.getString("path"), FileManager.default.fileExists(atPath: path) else {
+            call.reject("找不到影片檔")
+            return nil
+        }
+        return URL(fileURLWithPath: path)
+    }
+
+    // MARK: the recording, in pieces
+
+    @objc func begin(_ call: CAPPluginCall) {
+        let ext = call.getString("ext") ?? "mp4"
+        let url = newFile(ext)
+        guard FileManager.default.createFile(atPath: url.path, contents: nil),
+              let handle = try? FileHandle(forWritingTo: url) else {
+            call.reject("無法建立影片檔")
+            return
+        }
+        let id = UUID().uuidString
+        writers[id] = handle
+        paths[id] = url
+        call.resolve(["id": id])
+    }
+
+    @objc func append(_ call: CAPPluginCall) {
+        guard let id = call.getString("id"), let handle = writers[id],
+              let b64 = call.getString("data"), let data = Data(base64Encoded: b64) else {
+            call.reject("影片片段不正確")
+            return
+        }
+        do {
+            try handle.write(contentsOf: data)
+            call.resolve()
+        } catch {
+            call.reject("手機空間不足，無法處理影片")
+        }
+    }
+
+    @objc func finish(_ call: CAPPluginCall) {
+        guard let id = call.getString("id"), let handle = writers[id], let url = paths[id] else {
+            call.reject("影片檔不存在")
+            return
+        }
+        try? handle.close()
+        writers[id] = nil
+        paths[id] = nil
+        call.resolve(["path": url.path, "duration": duration(url)])
+    }
+
+    // MARK: 存到相簿
+
+    @objc func saveToPhotos(_ call: CAPPluginCall) {
+        guard let url = file(call) else { return }
+        PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+            guard status == .authorized || status == .limited else {
+                call.reject("沒有相簿權限", "denied")
+                return
+            }
+            PHPhotoLibrary.shared().performChanges({
+                PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: url)
+            }) { ok, _ in
+                if ok { call.resolve() } else { call.reject("無法存到相簿") }
+            }
+        }
+    }
+
+    // MARK: 剪片段: iOS's own trimmer
+
+    @objc func trim(_ call: CAPPluginCall) {
+        guard let url = file(call) else { return }
+        let maxDuration = call.getDouble("maxDuration") ?? 0
+        DispatchQueue.main.async {
+            guard UIVideoEditorController.canEditVideo(atPath: url.path) else {
+                call.reject("這段影片無法剪輯")
+                return
+            }
+            let editor = UIVideoEditorController()
+            editor.delegate = self
+            editor.videoPath = url.path
+            editor.videoQuality = .typeHigh
+            if maxDuration > 0 { editor.videoMaximumDuration = maxDuration }
+            self.trimCall = call
+            self.bridge?.viewController?.present(editor, animated: true)
+        }
+    }
+
+    public func videoEditorController(_ editor: UIVideoEditorController, didSaveEditedVideoToPath editedVideoPath: String) {
+        // iOS may report the same result twice
+        guard let call = trimCall else { return }
+        trimCall = nil
+        // the trimmer's file is its own and may be removed: keep a copy
+        let source = URL(fileURLWithPath: editedVideoPath)
+        let url = newFile(source.pathExtension.isEmpty ? "mov" : source.pathExtension)
+        do {
+            try FileManager.default.copyItem(at: source, to: url)
+        } catch {
+            editor.dismiss(animated: true)
+            call.reject("無法儲存剪好的影片")
+            return
+        }
+        editor.dismiss(animated: true) {
+            call.resolve(["path": url.path, "duration": self.duration(url)])
+        }
+    }
+
+    public func videoEditorControllerDidCancel(_ editor: UIVideoEditorController) {
+        let call = trimCall
+        trimCall = nil
+        editor.dismiss(animated: true) { call?.resolve(["cancelled": true]) }
+    }
+
+    public func videoEditorController(_ editor: UIVideoEditorController, didFailWithError error: Error) {
+        let call = trimCall
+        trimCall = nil
+        editor.dismiss(animated: true) { call?.reject("剪輯失敗") }
+    }
+
+    // MARK: 精華: a part cut out by time
+
+    @objc func cut(_ call: CAPPluginCall) {
+        guard let url = file(call) else { return }
+        let asset = AVURLAsset(url: url)
+        let total = CMTimeGetSeconds(asset.duration)
+        let start = max(0, call.getDouble("start") ?? 0)
+        let end = min(total.isFinite && total > 0 ? total : .greatestFiniteMagnitude, call.getDouble("end") ?? total)
+        guard end > start,
+              let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
+            call.reject("無法剪出這段精華")
+            return
+        }
+        let out = newFile("mp4")
+        export.outputURL = out
+        export.outputFileType = .mp4
+        export.shouldOptimizeForNetworkUse = true
+        export.timeRange = CMTimeRange(
+            start: CMTime(seconds: start, preferredTimescale: 600),
+            end: CMTime(seconds: end, preferredTimescale: 600)
+        )
+        export.exportAsynchronously {
+            if export.status == .completed {
+                call.resolve(["path": out.path, "duration": self.duration(out)])
+            } else {
+                call.reject("無法剪出這段精華")
+            }
+        }
+    }
+
+    // MARK: 分享到…: the phone's share menu (LINE, Instagram Reels / 貼文, 儲存影片…)
+
+    @objc func share(_ call: CAPPluginCall) {
+        guard let url = file(call) else { return }
+        DispatchQueue.main.async {
+            guard let vc = self.bridge?.viewController else {
+                call.reject("無法開啟分享選單")
+                return
+            }
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            sheet.popoverPresentationController?.sourceView = vc.view
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: vc.view.bounds.midX, y: vc.view.bounds.midY, width: 0, height: 0)
+            sheet.completionWithItemsHandler = { _, completed, _, _ in call.resolve(["completed": completed]) }
+            vc.present(sheet, animated: true)
+        }
+    }
+
+    // MARK: Instagram 限時動態 (Meta's Sharing to Stories: a video of 20 s at most)
+
+    @objc func igStory(_ call: CAPPluginCall) {
+        guard let url = file(call) else { return }
+        guard let appId = call.getString("appId"),
+              let open = URL(string: "instagram-stories://share?source_application=\(appId)") else {
+            call.reject("missing appId")
+            return
+        }
+        guard let data = try? Data(contentsOf: url) else {
+            call.reject("無法讀取影片")
+            return
+        }
+        DispatchQueue.main.async {
+            guard UIApplication.shared.canOpenURL(open) else {
+                call.resolve(["opened": false])
+                return
+            }
+            UIPasteboard.general.setItems(
+                [["com.instagram.sharedSticker.backgroundVideo": data]],
+                options: [.expirationDate: Date().addingTimeInterval(300)]
+            )
+            UIApplication.shared.open(open) { ok in call.resolve(["opened": ok]) }
+        }
+    }
+
+    @objc func remove(_ call: CAPPluginCall) {
+        if let path = call.getString("path"), path.hasPrefix(folder.path) {
+            try? FileManager.default.removeItem(atPath: path)
+        }
+        call.resolve()
+    }
+}

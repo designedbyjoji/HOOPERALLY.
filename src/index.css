@@ -3883,6 +3883,19 @@ span.gd-host-chip:hover { background-color: transparent; }
 .gc-rec:disabled { opacity: .5; }
 .gc-rec-dot { width: 56px; height: 56px; border-radius: 50%; background: #e0523e; transition: width .18s, height .18s, border-radius .18s; }
 .gc-rec.live .gc-rec-dot { width: 32px; height: 32px; border-radius: 7px; }
+/* 精華: while recording, under the record button (beside it when upright); the count of marks on it */
+.gc-mark {
+  position: absolute; right: 4px; top: calc(50% + 37px + 16px);
+  display: grid; place-items: center; width: 66px; height: 66px; border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / .7); background: rgb(0 0 0 / .4); color: #fff;
+  font: 700 15px/1 var(--font-sans); letter-spacing: .08em; -webkit-tap-highlight-color: transparent;
+  transition: transform .08s;
+}
+.gc-mark:active { transform: scale(.92); background: rgb(255 204 51 / .35); }
+.gc-mark b {
+  position: absolute; top: -4px; right: -4px; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 99px;
+  display: grid; place-items: center; background: #ffcc33; color: #161616; font: 700 13px/1 var(--font-num);
+}
 .gc-rec-time {
   position: absolute; top: var(--gc-t); left: 50%; translate: -50% 0; z-index: 2;
   display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
@@ -3980,6 +3993,26 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-review-backdrop { z-index: 50; align-items: center; }
 .gc-review { max-width: 520px; max-height: calc(100dvh - 24px); overflow: auto; border-radius: 22px; }
 .gc-review .cb-review-video { max-height: 46dvh; }
+.gc-review { position: relative; }
+/* the recording on its way to the app's own file, before 存到相簿 / 剪片段 */
+.gc-prep {
+  position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px;
+  border-radius: inherit; background: rgb(0 0 0 / .72); color: #fff; font: 700 16px/1 var(--font-sans); letter-spacing: .06em;
+}
+/* 精華: each marked moment, to play here or share as a short clip */
+.gc-hl h3 { margin: 4px 0 10px; font-size: 16px; font-weight: 700; letter-spacing: .06em; }
+.gc-hl h3 small { margin-left: 6px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: rgb(255 255 255 / .55); }
+.gc-hl ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.gc-hl li { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 8px; border-radius: 14px; background: rgb(255 255 255 / .07); }
+.gc-hl-play { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: rgb(255 255 255 / .14); color: #fff; }
+.gc-hl-play svg { translate: 1px 0; }
+.gc-hl-name { font-weight: 700; letter-spacing: .04em; }
+.gc-hl-time { flex: 1; font: 500 14px/1 var(--font-num); font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .6); }
+.gc-hl-share { min-width: 64px; height: 34px; padding: 0 14px; border-radius: 99px; background: #fff; color: #161616; font-weight: 700; font-size: 14px; }
+.gc-hl-share:disabled { opacity: .6; }
+/* a short clip's 分享到… */
+.gc-clip-menu h3 small { margin-left: 8px; font-size: 13px; font-weight: 500; color: rgb(255 255 255 / .6); }
+.gc-clip-video { display: block; width: 100%; max-height: 32dvh; border-radius: 14px; background: #000; }
 
 .gc-set-backdrop[inert] { pointer-events: none; }
 .gc-set-dim { position: absolute; inset: 0; background: rgb(0 0 0 / .4); will-change: opacity; }
@@ -3997,6 +4030,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-page.tall .gc-bug-btn { left: auto; bottom: auto; right: var(--gc-r); top: var(--gc-t); padding: 11px 16px 11px 12px; font-size: 13px; }
 .gc-page.tall .gc-shutter { top: auto; right: auto; left: 50%; bottom: calc(var(--gc-b) + 12px); translate: -50% 0; flex-direction: column; gap: 14px; }
 .gc-page.tall .gc-zoom { flex-direction: row; }
+.gc-page.tall .gc-mark { top: auto; right: auto; bottom: 4px; left: calc(50% + 37px + 26px); }
 .gc-page.tall .gc-dial { top: auto; right: auto; left: 50%; bottom: calc(37px - 195px); translate: -50% 0; }
 .gc-dial .gc-dial-value.up { text-anchor: middle; }
 

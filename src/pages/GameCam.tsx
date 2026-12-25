@@ -6,7 +6,9 @@ import { IconBack } from '../components/Icons'
 import { inAppBrowser } from '../lib/auth'
 import { canRecord, pickVideoType } from '../lib/tacticVideo'
 import { buzz, useWakeLock } from '../lib/gameClock'
-import { addChunk, beginClip, clearClip, readClip } from '../lib/clipStore'
+import { addChunk, beginClip, clearClip, readClip, saveMarks } from '../lib/clipStore'
+import { ClipReview } from './GameCamReview'
+import type { Clip } from './GameCamReview'
 import {
   BUG_STYLES, FRAME, PANEL_PAD, TEAM_MAX, asPanel, bugBox, bugHits, bugSize, clockLeft, drawFrame, fontsChanged, hasSavedBug, loadBug,
   nextPeriod, paintPanel, pause, periodName, resetShot, saveBug, shotEnd, shotOn, toPeriod, toggleClock,
@@ -247,6 +249,14 @@ export function GameCam() {
     else nav('/')
   }
 
+  // 精華: the last few seconds before the tap become a short clip once recording ends
+  const markHighlight = () => {
+    const n = rec.mark()
+    if (!n) return
+    navigator.vibrate?.(20)
+    toast(`已標記精華 ${n}`)
+  }
+
   const startRec = () => {
     if (cam.status !== 'on') return toast('相機還沒開啟')
     rec.start()
@@ -353,6 +363,12 @@ export function GameCam() {
         >
           <span className="gc-rec-dot" aria-hidden />
         </button>
+        {live && (
+          <button type="button" className="gc-mark" onClick={markHighlight} aria-label={`標記精華${rec.markCount ? `（已標記 ${rec.markCount} 個）` : ''}`}>
+            <span>精華</span>
+            {rec.markCount > 0 && <b>{rec.markCount}</b>}
+          </button>
+        )}
       </div>
 
       {rec.phase === 'saving' && (
@@ -363,7 +379,9 @@ export function GameCam() {
 
       <BugSettings open={settings} b={b} setB={setB} origin={bugBtn} onClose={closeSettings} onReset={() => void resetGame()} />
 
-      {rec.phase === 'review' && rec.clip && <Review rec={rec} />}
+      {rec.phase === 'review' && rec.clip && (
+        <ClipReview clip={rec.clip} onSave={rec.save} onSaved={rec.markSaved} onClose={rec.close} onDiscard={rec.discard} />
+      )}
     </div>
   )
 }
@@ -1103,19 +1121,6 @@ function cameraProblem(e: unknown): string {
 
 type Phase = 'idle' | 'arming' | 'recording' | 'saving' | 'review'
 
-interface Clip {
-  blob: Blob
-  url: string
-  type: string
-  ext: string
-  name: string
-  saved: boolean
-  /** left over from a visit that ended without saving */
-  recovered: boolean
-}
-
-type Recorder = ReturnType<typeof useRecorder>
-
 function useRecorder(canvasRef: RefObject<HTMLCanvasElement | null>) {
   const { toast, confirm } = useUI()
   const [phase, setPhase] = useState<Phase>('idle')
@@ -1128,15 +1133,19 @@ function useRecorder(canvasRef: RefObject<HTMLCanvasElement | null>) {
   useLayoutEffect(() => {
     clipRef.current = clip
   })
+  // 精華: moments marked while recording (seconds in), and when the recording started (performance.now())
+  const marks = useRef<number[]>([])
+  const [markCount, setMarkCount] = useState(0)
+  const t0 = useRef(0)
 
-  const makeClip = (parts: Blob[], type: string, startedAt: number, recovered: boolean): Clip | null => {
+  const makeClip = (parts: Blob[], type: string, startedAt: number, recovered: boolean, marked: number[]): Clip | null => {
     const blob = new Blob(parts, { type })
     if (!blob.size) return null
     const ext = type.includes('mp4') ? 'mp4' : 'webm'
     const d = new Date(startedAt)
     const p = (n: number) => String(n).padStart(2, '0')
     const name = `hooperally-game-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${ext}`
-    return { blob, url: URL.createObjectURL(blob), type, ext, name, saved: false, recovered }
+    return { blob, url: URL.createObjectURL(blob), type, ext, name, saved: false, recovered, marks: marked }
   }
 
   // a recording the last visit never saved (the tab was closed or crashed): offer it back
@@ -1145,7 +1154,7 @@ function useRecorder(canvasRef: RefObject<HTMLCanvasElement | null>) {
     readClip()
       .then((c) => {
         if (dead || !c || recorder.current) return
-        const found = makeClip(c.parts, c.type, c.startedAt, true)
+        const found = makeClip(c.parts, c.type, c.startedAt, true, c.marks)
         if (!found) return
         setClip(found)
         setPhase('review')
@@ -1250,7 +1259,7 @@ function useRecorder(canvasRef: RefObject<HTMLCanvasElement | null>) {
       await writing
       const stored = usedDisk ? await readClip().catch(() => null) : null
       const type2 = (r.mimeType || mime).split(';')[0]
-      const done = makeClip([...(stored?.parts ?? []), ...inMemory], type2, startedAt, false)
+      const done = makeClip([...(stored?.parts ?? []), ...inMemory], type2, startedAt, false, [...marks.current])
       if (!done) {
         setPhase('idle')
         toast('錄影失敗，請再試一次')
@@ -1262,11 +1271,13 @@ function useRecorder(canvasRef: RefObject<HTMLCanvasElement | null>) {
     recorder.current = r
     r.start(2000)
     setSeconds(0)
+    marks.current = []
+    setMarkCount(0)
     setPhase('recording')
     navigator.vibrate?.(30)
-    const t0 = performance.now()
+    t0.current = performance.now()
     const step = () => {
-      setSeconds(Math.floor((performance.now() - t0) / 1000))
+      setSeconds(Math.floor((performance.now() - t0.current) / 1000))
       tick.current = window.setTimeout(step, 250)
     }
     step()
@@ -1282,6 +1293,21 @@ function useRecorder(canvasRef: RefObject<HTMLCanvasElement | null>) {
     if (clip && !clip.saved && !(await confirm({ title: '刪除這段錄影？', message: '刪除後影片無法復原。', confirmText: '刪除', danger: true }))) return
     close()
   }
+
+  /** 精華: mark this moment; the count so far, or 0 when not recording */
+  const mark = (): number => {
+    if (!recorder.current) return 0
+    const at = Math.round(((performance.now() - t0.current) / 1000) * 10) / 10
+    // two taps in a row are the same moment
+    const last = marks.current[marks.current.length - 1]
+    if (last !== undefined && at - last < 2) return marks.current.length
+    marks.current.push(at)
+    setMarkCount(marks.current.length)
+    void saveMarks(marks.current).catch(() => {})
+    return marks.current.length
+  }
+
+  const markSaved = () => setClip((c) => (c ? { ...c, saved: true } : c))
 
   const save = () => {
     if (!clip) return
@@ -1302,7 +1328,7 @@ function useRecorder(canvasRef: RefObject<HTMLCanvasElement | null>) {
     toast('影片已下載')
   }
 
-  return { phase, seconds, clip, start: () => void start(), stop, save, discard: () => void discard(), close }
+  return { phase, seconds, clip, markCount, mark, markSaved, start: () => void start(), stop, save, discard: () => void discard(), close }
 }
 
 /** The microphone as it is: a game's sound (crowd, whistle, ball) shouldn't be cleaned up like speech. */
@@ -1324,29 +1350,6 @@ function download(url: string, name: string) {
   document.body.appendChild(a)
   a.click()
   a.remove()
-}
-
-function Review({ rec }: { rec: Recorder }) {
-  const clip = rec.clip!
-  const shareable = typeof navigator !== 'undefined' && !!navigator.canShare
-  const mb = Math.max(1, Math.round(clip.blob.size / 1_048_576))
-  return (
-    <div className="sheet-backdrop gc-review-backdrop" onClick={rec.discard}>
-      <div className="sheet cb-review gc-review" role="dialog" aria-modal="true" aria-labelledby="gc-review-title" onClick={(e) => e.stopPropagation()}>
-        <h2 id="gc-review-title">{clip.recovered ? '上次沒存的比賽錄影' : '比賽錄影'}</h2>
-        <video className="cb-review-video" src={clip.url} controls playsInline preload="metadata" />
-        <p className="cb-review-hint">
-          {mb} MB{shareable && clip.ext === 'mp4' ? '・在分享選單選「儲存影片」就會存進照片，也可以直接傳到 LINE 群組。' : ''}
-        </p>
-        <button className="btn btn-primary btn-block" onClick={rec.save}>
-          {clip.saved ? '再存／分享一次' : shareable ? '儲存／分享' : '下載影片'}
-        </button>
-        <button className="btn btn-ghost btn-block" onClick={clip.saved ? rec.close : rec.discard}>
-          {clip.saved ? '完成' : '刪除'}
-        </button>
-      </div>
-    </div>
-  )
 }
 
 /* ---------- page bits ---------- */

@@ -53,10 +53,16 @@ export async function beginClip(type: string): Promise<void> {
 
 export const addChunk = (blob: Blob) => run(CHUNKS, 'readwrite', (s) => s.add(blob)).then(() => undefined)
 
+/** 精華: the moments marked so far (seconds into the recording), kept with it. */
+export async function saveMarks(marks: number[]): Promise<void> {
+  const meta = (await run(META, 'readonly', (s) => s.get('clip'))) as object | undefined
+  if (meta) await run(META, 'readwrite', (s) => s.put({ ...meta, marks }, 'clip'))
+}
+
 /** The stored recording's pieces, in order, or null if there is none. */
-export async function readClip(): Promise<{ parts: Blob[]; type: string; startedAt: number } | null> {
-  const meta = (await run(META, 'readonly', (s) => s.get('clip'))) as { type: string; startedAt: number } | undefined
+export async function readClip(): Promise<{ parts: Blob[]; type: string; startedAt: number; marks: number[] } | null> {
+  const meta = (await run(META, 'readonly', (s) => s.get('clip'))) as { type: string; startedAt: number; marks?: number[] } | undefined
   if (!meta) return null
   const parts = (await run(CHUNKS, 'readonly', (s) => s.getAll())) as Blob[]
-  return parts.length ? { parts, ...meta } : null
+  return parts.length ? { parts, type: meta.type, startedAt: meta.startedAt, marks: meta.marks ?? [] } : null
 }

@@ -18,6 +18,7 @@ class HooperallyViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(InstagramStoriesPlugin())
+        bridge?.registerPluginInstance(GameClipPlugin())
         webView?.allowsBackForwardNavigationGestures = true
         webView?.allowsLinkPreview = false
     }
