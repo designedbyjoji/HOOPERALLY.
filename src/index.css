@@ -2184,11 +2184,20 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 
 .cv-input { flex: none; height: 58px; margin: 6px 16px calc(14px + var(--safe-b)); padding: 0 6px 0 22px; }
 .cv-input input { font-size: 17px; letter-spacing: .06em; }
-/* phones: the conversation fills only what the keyboard leaves visible (--vvh, set in Chat.tsx) */
+/* phones: the conversation fills only what the keyboard leaves visible (--vvh, set in lib/keyboard) */
 @media (max-width: 1023px) {
   .chat-main { height: var(--vvh, 100dvh); }
-  html.kb-open, html.kb-open body { overflow: hidden; }
+  html.kb-open:has(.chat-main), html.kb-open:has(.chat-main) body { overflow: hidden; }
   html.kb-open .cv-input { margin-bottom: 8px; } /* no home-indicator gap above the keyboard */
+}
+/* phones, keyboard up (lib/keyboard): a sheet's backdrop covers only what is visible above the
+   keyboard, so the sheet sits right on top of it, and scrolls if it's taller than that */
+@media (max-width: 1023px) {
+  html.kb-open .sheet-backdrop { top: var(--vvt, 0px); bottom: auto; height: var(--vvh, 100%); }
+  html.kb-open .sheet-backdrop > .sheet, html.kb-open .sheet-backdrop > .dialog {
+    max-height: calc(var(--vvh, 100%) - 12px); overflow-y: auto; overscroll-behavior: contain;
+    padding-bottom: 16px;
+  }
 }
 .cv-send.glass-circle { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #fff; background-color: var(--bg); }
 .cv-send:disabled { color: rgb(255 255 255 / .45); }

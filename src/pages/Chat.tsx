@@ -181,20 +181,16 @@ function Conversation({ userId }: { userId: string }) {
     scrolled.current = true
   }, [messages.length, shownPending.length])
 
-  // Phone keyboard: iOS doesn't shrink the page for it (or for the ⌃ ⌄ ✓ bar it adds above it in a web
-  // app), it pans the page instead, which can leave the input under that bar. Size the conversation to
-  // what is actually visible and keep the page unpanned, so the input sits right above the keyboard.
+  // Phone keyboard (lib/keyboard keeps --vvh and .kb-open): the conversation is sized to what is
+  // visible; keep the page unpanned, so the input sits right above the keyboard, and the newest message in view.
   useEffect(() => {
     const vv = window.visualViewport
     if (!vv) return
-    const root = document.documentElement
     const update = () => {
       const kb = window.innerHeight - vv.height > 120
-      root.style.setProperty('--vvh', `${Math.round(vv.height)}px`)
-      root.classList.toggle('kb-open', kb)
       if (window.scrollY || vv.offsetTop) window.scrollTo(0, 0)
       const log = logRef.current
-      if (kb && log) log.scrollTop = log.scrollHeight // keep the newest message in view
+      if (kb && log) log.scrollTop = log.scrollHeight
     }
     update()
     vv.addEventListener('resize', update)
@@ -202,8 +198,6 @@ function Conversation({ userId }: { userId: string }) {
     return () => {
       vv.removeEventListener('resize', update)
       vv.removeEventListener('scroll', update)
-      root.style.removeProperty('--vvh')
-      root.classList.remove('kb-open')
     }
   }, [])
 
