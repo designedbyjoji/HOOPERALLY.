@@ -27,6 +27,8 @@ import { WordmarkLoader } from '../components/Loader'
  */
 
 const HOLD_MS = 500
+/** how long a team's 「−N 復原」 chip stays after points are added */
+const UNDO_MS = 4000
 const BITRATE = 6_000_000
 
 const mmss = (s: number) => {
@@ -178,9 +180,34 @@ export function GameCam() {
   }, [running])
 
   const name = (side: Side) => b[side].trim() || (side === 'away' ? 'AWAY' : 'HOME')
+  // the points just added, per team, newest last: the 「−N 復原」 chip takes them back one by one,
+  // and goes away a few seconds after the last add or undo
+  const [undo, setUndo] = useState<Record<Side, number[]>>({ away: [], home: [] })
+  const undoTimers = useRef<Record<Side, number | undefined>>({ away: undefined, home: undefined })
+  useEffect(() => () => Object.values(undoTimers.current).forEach((t) => clearTimeout(t)), [])
+  const keepUndo = (side: Side) => {
+    clearTimeout(undoTimers.current[side])
+    undoTimers.current[side] = window.setTimeout(() => setUndo((u) => ({ ...u, [side]: [] })), UNDO_MS)
+  }
+  const clearUndo = () => {
+    Object.values(undoTimers.current).forEach((t) => clearTimeout(t))
+    setUndo({ away: [], home: [] })
+  }
   const score = (side: Side, d: number) => {
     setB((s) => ({ ...s, score: { ...s.score, [side]: Math.max(0, s.score[side] + d) }, timeoutBy: null }))
     navigator.vibrate?.(d === 3 ? [20, 40, 20, 40, 20] : d === 2 ? [20, 40, 20] : d > 0 ? 15 : [30, 40, 30])
+    if (d > 0) {
+      setUndo((u) => ({ ...u, [side]: [...u[side], d] }))
+      keepUndo(side)
+    }
+  }
+  const undoScore = (side: Side) => {
+    const d = undo[side].at(-1)
+    if (!d) return
+    setB((s) => ({ ...s, score: { ...s.score, [side]: Math.max(0, s.score[side] - d) } }))
+    setUndo((u) => ({ ...u, [side]: u[side].slice(0, -1) }))
+    navigator.vibrate?.([30, 40, 30])
+    keepUndo(side) // stay up a moment longer in case of several extra taps
   }
   const tapClock = () => {
     if (b.endAt === null && b.left <= 0) return toast('這一節結束了，點節次換下一節')
@@ -207,6 +234,7 @@ export function GameCam() {
   const resetGame = async () => {
     if (await confirm({ title: '重設比賽？', message: '比分、節次、時間與暫停次數都會重來，隊名和賽制會保留。', confirmText: '重設', danger: true })) {
       setB((s) => toPeriod({ ...s, score: { away: 0, home: 0 }, used: { away: 0, home: 0 } }, 0))
+      clearUndo()
     }
   }
 
@@ -260,6 +288,8 @@ export function GameCam() {
             side={b.style === 'stack'}
             name={name}
             onScore={score}
+            undo={undo}
+            onUndo={undoScore}
             style={
               b.style === 'stack'
                 ? { right: `${(1 - box.x / FRAME.w) * 100}%`, top: `${((box.y + box.h / 2) / FRAME.h) * 100}%`, translate: '0 -50%' }
@@ -268,7 +298,7 @@ export function GameCam() {
           />
         )}
       </div>
-      {portrait && <ScorePad name={name} onScore={score} tall />}
+      {portrait && <ScorePad name={name} onScore={score} undo={undo} onUndo={undoScore} tall />}
       {/* phone upright: the picture is small, so a big scorebug under it to score with */}
       {portrait && (
         <div className="gc-panel" style={{ aspectRatio: `${size.w + PANEL_PAD * 2} / ${size.h + PANEL_PAD * 2}` }}>
@@ -472,11 +502,15 @@ function ZoomControl({ tall, zoom, range, presets, dial, onZoom, onDial }: {
 
 /**
  * Each team's +1 / +2 / +3 above the scorebug: page buttons, not on the canvas, so they are never in
- * the recording. +3 plays the scorebug's three-pointer.
+ * the recording. +3 plays the scorebug's three-pointer. Right after an add, the team also gets a
+ * 「−N 復原」 chip that takes the last add back (on the outer side, so the +1 +2 +3 never move).
  */
-function ScorePad({ name, onScore, style, tall, side: beside }: {
+function ScorePad({ name, onScore, undo, onUndo, style, tall, side: beside }: {
   name: (s: Side) => string
   onScore: (s: Side, d: number) => void
+  /** each team's adds that can still be taken back, newest last */
+  undo: Record<Side, number[]>
+  onUndo: (s: Side) => void
   style?: CSSProperties
   /** phone upright: a row between the picture and the big scorebug */
   tall?: boolean
@@ -487,6 +521,11 @@ function ScorePad({ name, onScore, style, tall, side: beside }: {
     <div className={'gc-pad' + (tall ? ' tall' : '') + (beside ? ' beside' : '')} style={style}>
       {(['away', 'home'] as const).map((side) => (
         <div key={side} className={'gc-pad-team ' + side} role="group" aria-label={`${name(side)} 加分`}>
+          {undo[side].length > 0 && (
+            <button className="gc-pad-undo" onClick={() => onUndo(side)} aria-label={`${name(side)} 扣回 ${undo[side].at(-1)} 分`}>
+              −{undo[side].at(-1)} 復原
+            </button>
+          )}
           {[1, 2, 3].map((d) => (
             <button key={d} className={'gc-pad-btn' + (d === 3 ? ' three' : '')} onClick={() => onScore(side, d)} aria-label={`${name(side)} 加 ${d} 分`}>
               +{d}
@@ -811,23 +850,26 @@ function BugSettings({ open, b, setB, origin, onClose, onReset }: {
 
         <div className="gc-set-show" role="group" aria-label="SCOREBUG 顯示項目">
           <span className="gc-set-label">顯示項目</span>
-          {SHOW_ITEMS.map(({ k, label }) => {
-            // the shot clock runs with the game clock, so it goes when the clock does
-            const blocked = k === 'shot' && !b.show.clock
-            const on = b.show[k] && !blocked
-            return (
-              <button
-                key={k}
-                aria-pressed={on}
-                className={on ? 'on' : ''}
-                disabled={blocked}
-                title={blocked ? '進攻時間需要比賽時間' : undefined}
-                onClick={() => setShow(k, !b.show[k])}
-              >
-                {label}
-              </button>
-            )
-          })}
+          {/* phone upright: one row that scrolls sideways */}
+          <div className="gc-set-show-row">
+            {SHOW_ITEMS.map(({ k, label }) => {
+              // the shot clock runs with the game clock, so it goes when the clock does
+              const blocked = k === 'shot' && !b.show.clock
+              const on = b.show[k] && !blocked
+              return (
+                <button
+                  key={k}
+                  aria-pressed={on}
+                  className={on ? 'on' : ''}
+                  disabled={blocked}
+                  title={blocked ? '進攻時間需要比賽時間' : undefined}
+                  onClick={() => setShow(k, !b.show[k])}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
         </div>
       </section>
     </div>

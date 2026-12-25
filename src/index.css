@@ -3790,6 +3790,19 @@ span.gd-host-chip:hover { background-color: transparent; }
 .gc-pad-btn:active { transform: scale(.92); background: rgb(255 255 255 / .3); }
 .gc-pad-btn:focus-visible { outline: 2px solid #ffd60a; outline-offset: 1px; }
 .gc-pad.tall .gc-pad-btn { min-width: 52px; height: 42px; font-size: 17px; }
+/* 「−N 復原」: on each team's outer side, so its +1 +2 +3 stay where the thumb expects them */
+.gc-pad-undo {
+  height: 34px; padding: 0 10px; border-radius: 8px; white-space: nowrap;
+  background: #fff; color: #161616;
+  font-size: 13px; font-weight: 700; letter-spacing: .06em;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  animation: sb-undo-in .2s ease-out;
+}
+.gc-pad-undo:active { transform: scale(.92); }
+.gc-pad-undo:focus-visible { outline: 2px solid #ffd60a; outline-offset: 1px; }
+.gc-pad:not(.beside) .gc-pad-team.away .gc-pad-undo { order: 1; }
+.gc-pad.beside { align-items: flex-end; }
+.gc-pad.tall .gc-pad-undo { height: 42px; font-size: 14px; }
 
 .gc-back {
   position: absolute; top: var(--gc-t); left: var(--gc-l); z-index: 2;
@@ -3956,7 +3969,9 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-set-show { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: calc(7 * var(--u)); margin-top: calc(40 * var(--u)); }
 /* smaller than the settings above it: this row is about the look, not the game */
 .gc-set-show .gc-set-label { margin-right: calc(4 * var(--u)); font-size: max(11px, calc(14 * var(--u))); }
+.gc-set-show-row { display: contents; }
 .gc-set-show button {
+  flex: none;
   padding: calc(4 * var(--u)) calc(11 * var(--u)); border-radius: 99px;
   border: 1px solid #5a5a5a; color: #8c8c8c;
   font-size: max(11px, calc(12.5 * var(--u))); font-weight: 700; letter-spacing: .04em;
@@ -3995,6 +4010,14 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   .gc-set .gc-set-num { height: 48px; font-size: 22px; }
   .gc-set-show { margin-top: 26px; gap: 6px; }
   .gc-set-show .gc-set-label { flex-basis: 100%; text-align: center; margin: 0 0 2px; font-size: 12px; }
+  /* every item on one row, swiped sideways; it runs to the card's edges and fades out there */
+  .gc-set-show-row {
+    display: flex; gap: 6px; flex-basis: calc(100% + 40px); margin: 0 -20px; padding: 2px 20px;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 20px, #000 calc(100% - 28px), transparent);
+  }
+  .gc-set-show-row::-webkit-scrollbar { display: none; }
   .gc-set-show button { padding: 6px 12px; font-size: 13px; }
 }
 
