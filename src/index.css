@@ -5288,18 +5288,14 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .evs-lead { margin: 0 0 14px; font-size: 14px; line-height: 1.7; letter-spacing: .02em; color: rgb(255 255 255 / .72); }
 .evs-preview { display: flex; flex-direction: column; }
 .evs-sticky { display: flex; flex-direction: column; }
-.evs-sticky .stepper { margin-bottom: 26px; }
-/* phone: the steps and the card stay under the header while the fields scroll; the card shrinks to fit */
+/* phone: the card stays under the header while the fields scroll; the card shrinks to fit */
 @media (max-width: 1023px) {
   .evs-sticky {
     position: sticky; top: var(--evs-head, 0px); z-index: 8;
-    margin: 0 calc(-1 * var(--pad)) 22px; padding: 2px var(--pad) 14px;
+    margin: -6px calc(-1 * var(--pad)) 22px; padding: 12px var(--pad) 14px;
     background: var(--bg);
     box-shadow: 0 10px 14px -10px rgb(0 0 0 / .55);
   }
-  .evs-sticky .stepper { margin: 12px 0 0; }
-  .evs-sticky .stepper.with-labels { margin-bottom: 22px; }
-  .evs-sticky.with-preview .stepper { margin-bottom: 14px; }
   .evs-sticky .evs-lead { display: none; }
   /* the whole card drawn at full width, then scaled to 56%: the box keeps only the scaled height (8:7 × .56) */
   .evs-sticky .evs-preview { position: relative; aspect-ratio: 8 / 3.92; width: min(100%, 560px); align-self: center; }
@@ -5367,10 +5363,9 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .evs-status.rejected { background: rgb(255 143 134 / .18); color: #ff8f86; }
 @media (min-width: 1024px) {
   .evs-page { max-width: 1100px; }
-  /* 卡片內容: the steps across the top, then the preview on the left (staying in view) and the form on the right */
-  .evs-at-0 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "steps steps" "advice advice" "preview form"; column-gap: 48px; align-items: start; }
+  /* 卡片內容: the preview on the left (staying in view) and the form on the right */
+  .evs-at-0 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "advice advice" "preview form"; column-gap: 48px; align-items: start; }
   .evs-at-0 .evs-sticky { display: contents; }
-  .evs-at-0 .stepper { grid-area: steps; }
   .evs-at-0 .evs-advice { grid-area: advice; }
   .evs-at-0 .evs-preview { grid-area: preview; position: sticky; top: calc(var(--evs-head, 0px) + 24px); }
   .evs-at-0 .evs-body { grid-area: form; }

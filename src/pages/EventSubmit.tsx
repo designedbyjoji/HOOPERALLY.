@@ -6,7 +6,7 @@ import type { EventSubmission } from '../lib/store'
 import { useUI } from '../components/ui'
 import { IconBack, IconCheck, IconPlus } from '../components/Icons'
 import { EventCard } from '../components/EventCard'
-import { Card, Editable, Stepper } from './GameForm'
+import { Card, Editable } from './GameForm'
 import { lessMotion, RALLY_MS, RallyOverlay, wait } from '../components/Loader'
 import type { RallyPhase } from '../components/Loader'
 import { EVENT_LIMITS, prepareEventImage, shortDate } from '../lib/events'
@@ -209,16 +209,15 @@ export function EventSubmit() {
       </header>
 
       <div className={`page evs-page evs-at-${step}`} style={{ '--evs-head': `${headH}px` } as CSSProperties}>
-        {/* phone: the steps (and on 卡片內容 the card) stay at the top while the fields scroll under them */}
-        <div className={'evs-sticky' + (step === 0 ? ' with-preview' : '')}>
-          <Stepper step={step} onBack={go} steps={STEPS} />
-          {step === 0 && (
+        {/* phone: on 卡片內容 the card stays at the top while the fields scroll under it */}
+        {step === 0 && (
+          <div className="evs-sticky">
             <section className="evs-preview" aria-label="首頁卡片預覽">
               <p className="evs-lead">審核通過後，我們會將你的比賽刊登於首頁，請事先預覽：</p>
               <EventCard event={preview} preview className={f.image ? '' : 'evs-noimg'} />
             </section>
-          )}
-        </div>
+          </div>
+        )}
 
         {editing?.status === 'rejected' && editing.adminNote && (
           <section className="evs-advice" aria-label="修改建議">
