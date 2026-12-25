@@ -725,6 +725,9 @@ const actions: Record<string, Handler> = {
     const name = str(a, 'name', { max: 40 })
     const front = cardPicture(a, 'front')
     const back = cardPicture(a, 'back')
+    // older app versions send neither
+    const team = a.team === undefined ? '' : str(a, 'team', { max: 40 })
+    const number = a.number === undefined ? '' : str(a, 'number', { max: 6 })
     if (typeof a.isPublic !== 'boolean') throw new Fail('isPublic 不正確')
     const [{ count }] = await db()`select count(*)::int as count from player_cards where user_id = ${me}`
     if (count >= MAX_CARDS) throw new Fail(`球員卡收藏最多 ${MAX_CARDS} 張，先刪掉幾張再存`)
@@ -732,8 +735,8 @@ const actions: Record<string, Handler> = {
     const [frontUrl, backUrl] = await Promise.all([storePhoto(front, 'cards'), storePhoto(back, 'cards')])
     try {
       await db()`
-        insert into player_cards (id, user_id, name, front, back, is_public)
-        values (${id}, ${me}, ${name}, ${frontUrl}, ${backUrl}, ${a.isPublic})`
+        insert into player_cards (id, user_id, name, team, number, front, back, is_public)
+        values (${id}, ${me}, ${name}, ${team}, ${number}, ${frontUrl}, ${backUrl}, ${a.isPublic})`
     } catch (e) {
       await Promise.all([removePhoto(frontUrl), removePhoto(backUrl)])
       throw e

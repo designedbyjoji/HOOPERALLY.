@@ -70,6 +70,14 @@ export const IconPlusSquare = (p: P) => (
 export const IconClose = (p: P) => (
   <svg {...base(p)}><path d="M6 6l12 12M18 6 6 18" /></svg>
 )
+/** Trash can: lid with a handle, and three slats in the bin. */
+export const IconTrash = (p: P) => (
+  <svg {...base(p)}><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.5 6.5l1 13.5h9l1-13.5M10 10.5v6M14 10.5v6" /></svg>
+)
+/** Flag on a pole: 檢舉. */
+export const IconFlag = (p: P) => (
+  <svg {...base(p)}><path d="M5.5 21V4M5.5 4.5h11l-2.5 4 2.5 4h-11" /></svg>
+)
 export const IconMore = (p: P) => (
   <svg width={20} height={20} viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
 )

@@ -157,6 +157,9 @@ export interface KeptCard {
   id: string
   /** the player's name on the card */
   name: string
+  /** 隊名 and 背號 on the card: '' on cards kept before these were saved */
+  team: string
+  number: string
   front: string
   back: string
   /** shown on the player's HOOPER 檔案 */

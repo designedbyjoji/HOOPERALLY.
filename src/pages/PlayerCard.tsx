@@ -208,7 +208,7 @@ function KeepSheet({ card, assets, onDone }: { card: CardData; assets: CardAsset
   const submit = async () => {
     if (!pics) return
     setBusy(true)
-    const r = await addCard({ name: card.name.trim().slice(0, 40), ...pics, isPublic })
+    const r = await addCard({ name: card.name.trim().slice(0, 40), team: card.team.trim().slice(0, 40), number: card.number.trim().slice(0, 6), ...pics, isPublic })
     setBusy(false)
     if (!r.ok) return toast(r.error)
     toast(isPublic ? '已存到球員卡收藏，並公開在你的 HOOPER 檔案' : '已存到球員卡收藏')

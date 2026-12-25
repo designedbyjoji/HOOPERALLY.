@@ -48,7 +48,7 @@ export function tidyPlaylists(playlists: unknown[]): unknown[] {
  * on their HOOPER 檔案 (public, not taken down), for other players.
  */
 export const cardsOf = (publicOnly: boolean) => `
-  select id, name, front, back, is_public as "isPublic", hidden, ${MS('created_at')} as "createdAt"
+  select id, name, team, number, front, back, is_public as "isPublic", hidden, ${MS('created_at')} as "createdAt"
   from player_cards where user_id = $1 ${publicOnly ? 'and is_public and not hidden' : ''}
   order by created_at desc`
 

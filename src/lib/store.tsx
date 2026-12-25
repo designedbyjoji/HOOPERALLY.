@@ -133,7 +133,7 @@ interface Store {
   setShoePublic: (id: string, isPublic: boolean) => Promise<Ok>
   removeShoe: (id: string) => Promise<Ok>
   /** 球員卡收藏: keep a finished card (its two pictures as JPEG data URLs). Resolves to its id. */
-  addCard: (card: { name: string; front: string; back: string; isPublic: boolean }) => Promise<Ok<string>>
+  addCard: (card: { name: string; team: string; number: string; front: string; back: string; isPublic: boolean }) => Promise<Ok<string>>
   setCardPublic: (id: string, isPublic: boolean) => Promise<Ok>
   removeCard: (id: string) => Promise<Ok>
   /** 檢舉 another player's public card */

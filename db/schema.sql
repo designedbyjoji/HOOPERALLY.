@@ -213,6 +213,9 @@ create table if not exists player_cards (
   created_at timestamptz not null default now()
 );
 create index if not exists player_cards_user on player_cards (user_id, created_at);
+-- the card's 隊名 and 背號, shown under its name when opened ('' on cards kept before they were saved)
+alter table player_cards add column if not exists team text not null default '';
+alter table player_cards add column if not exists number text not null default '';
 -- 檢舉 of a public card: one per player per card.
 create table if not exists card_reports (
   card_id     text not null references player_cards (id) on delete cascade,

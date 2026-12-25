@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { useUI } from './ui'
+import { IconClose, IconFlag, IconTrash } from './Icons'
 import type { CardReportReason, KeptCard } from '../types'
 
 /** 檢舉 reasons, as the player picks them (the server keeps the key) */
@@ -12,9 +13,13 @@ export const REPORT_REASONS: { id: CardReportReason; label: string; hint: string
   { id: 'other', label: '其他', hint: '侵權或其他違反服務條款的內容' },
 ]
 
-/** A 球員卡收藏 card, both sides: tap to flip. `actions` go under it (公開, 刪除, 檢舉…). */
-export function CardViewer({ card, title, onClose, children }: { card: KeptCard; title?: string; onClose: () => void; children?: ReactNode }) {
+/**
+ * A 球員卡收藏 card, opened: its name and 隊名 #背號 over it, the card itself (tap to flip), then
+ * `children` (公開) and one round `action` button at the foot (刪除, 檢舉).
+ */
+export function CardViewer({ card, title, onClose, children, action }: { card: KeptCard; title?: string; onClose: () => void; children?: ReactNode; action?: ReactNode }) {
   const [back, setBack] = useState(false)
+  const meta = [card.team, card.number && '#' + card.number].filter(Boolean).join(' ')
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -25,7 +30,13 @@ export function CardViewer({ card, title, onClose, children }: { card: KeptCard;
   return (
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="sheet cs-view" role="dialog" aria-modal="true" aria-labelledby="cs-view-title" onClick={(e) => e.stopPropagation()}>
-        <h2 id="cs-view-title" className="ellipsis">{title ?? (card.name || '未命名')}</h2>
+        <button type="button" className="cs-close" onClick={onClose} aria-label="關閉">
+          <IconClose width={26} height={26} />
+        </button>
+        <header className="cs-head">
+          <h2 id="cs-view-title" className="ellipsis">{title ?? (card.name || '未命名')}</h2>
+          {meta && <p className="ellipsis">{meta}</p>}
+        </header>
         <button
           type="button"
           className={'hc-flip cs-flip' + (back ? ' back' : '')}
@@ -37,8 +48,8 @@ export function CardViewer({ card, title, onClose, children }: { card: KeptCard;
             <img className="hc-face hc-face-back" src={card.back} alt="" />
           </span>
         </button>
-        <p className="cs-hint">點卡片翻面</p>
         {children}
+        {action && <div className="cs-foot">{action}</div>}
       </div>
     </div>
   )
@@ -113,16 +124,16 @@ export function OwnCardViewer({ cardId, onClose }: { cardId: string; onClose: ()
   }
 
   return (
-    <CardViewer card={card} onClose={onClose}>
+    <CardViewer
+      card={card}
+      onClose={onClose}
+      action={<button type="button" className="glass-circle cs-act" onClick={remove} aria-label="刪除這張球員卡"><IconTrash width={30} height={30} /></button>}
+    >
       {card.hidden ? (
         <p className="cs-down">這張卡因檢舉已被下架，只有你看得到，無法再公開。</p>
       ) : (
         <PublicSwitch on={card.isPublic} onToggle={togglePublic} disabled={busy} />
       )}
-      <div className="btn-pair">
-        <button type="button" className="btn btn-ghost" onClick={remove}><span className="pl-danger">刪除</span></button>
-        <button type="button" className="btn btn-primary" onClick={onClose}>關閉</button>
-      </div>
     </CardViewer>
   )
 }
@@ -132,12 +143,11 @@ export function OtherCardViewer({ card, onClose }: { card: KeptCard; onClose: ()
   const [reporting, setReporting] = useState(false)
   if (reporting) return <ReportCardSheet card={card} onClose={onClose} />
   return (
-    <CardViewer card={card} onClose={onClose}>
-      <div className="btn-pair">
-        <button type="button" className="btn btn-ghost" onClick={() => setReporting(true)}><span className="pl-danger">檢舉</span></button>
-        <button type="button" className="btn btn-primary" onClick={onClose}>關閉</button>
-      </div>
-    </CardViewer>
+    <CardViewer
+      card={card}
+      onClose={onClose}
+      action={<button type="button" className="glass-circle cs-act" onClick={() => setReporting(true)} aria-label="檢舉這張球員卡"><IconFlag width={28} height={28} /></button>}
+    />
   )
 }
 
