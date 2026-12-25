@@ -6,7 +6,7 @@ import { MUSIC_SERVICE } from '../lib/playlists'
 import type { Playlist } from '../types'
 import { useUI } from '../components/ui'
 import { PublicSwitch } from '../components/KeptCards'
-import { IconArrowUpRight, IconBack, IconLock, IconMore, IconMusic, IconPlus } from '../components/Icons'
+import { FigmaCheck, IconArrowUpRight, IconBack, IconLock, IconMore, IconMusic, IconPlus } from '../components/Icons'
 
 /**
  * 球局歌單 (GAME PLAYLISTS): playlists / albums the user imported by pasting a share link from
@@ -106,7 +106,7 @@ export function PlaylistMenu({ playlistId, onClose }: { playlistId: string; onCl
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="pl-menu-title" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet glass-sheet" role="dialog" aria-modal="true" aria-labelledby="pl-menu-title" onClick={(e) => e.stopPropagation()}>
         <PlaylistSheetHead p={p} titleId="pl-menu-title" />
         <PublicSwitch on={p.isPublic} onToggle={togglePublic} disabled={busy} />
         <div className="stack-8">
@@ -115,7 +115,6 @@ export function PlaylistMenu({ playlistId, onClose }: { playlistId: string; onCl
           )}
           <button className="sheet-option" onClick={remove}><b className="pl-danger">移除歌單</b></button>
         </div>
-        <button className="btn btn-ghost btn-block" onClick={onClose}>取消</button>
       </div>
     </div>
   )
@@ -201,34 +200,33 @@ export function PlaylistAddSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="sheet-backdrop" onClick={busy ? undefined : onClose}>
-      <form className="sheet" role="dialog" aria-modal="true" aria-labelledby="pl-add-title" onClick={(e) => e.stopPropagation()} onSubmit={submit} noValidate>
-        <h2 id="pl-add-title">新增歌單</h2>
-        <p className="muted small pl-hint">在 Spotify、Apple Music 或 YouTube Music 打開歌單或專輯，點「分享 → 複製連結」，再貼到下面。歌單需設為公開。</p>
-        <div className="field">
-          <div className="pl-input">
-            <input
-              type="url"
-              inputMode="url"
-              autoFocus
-              autoComplete="off"
-              aria-label="歌單連結"
-              placeholder="貼上歌單連結"
-              value={url}
-              onChange={(e) => { setUrl(e.target.value); setError('') }}
-              aria-invalid={!!error}
-              aria-describedby={error ? 'pl-add-error' : undefined}
-            />
-            {'clipboard' in navigator && 'readText' in navigator.clipboard && (
-              <button type="button" className="btn btn-small btn-ghost" onClick={paste}>貼上</button>
-            )}
-          </div>
+      <form className="sheet glass-sheet" role="dialog" aria-modal="true" aria-labelledby="pl-add-title" onClick={(e) => e.stopPropagation()} onSubmit={submit} noValidate>
+        <div className="glass-sheet-head">
+          <h2 id="pl-add-title">新增歌單</h2>
+          <button type="submit" className="glass-circle glass-ok" disabled={!url.trim() || busy} aria-label={busy ? '匯入中' : '匯入'}>
+            <FigmaCheck width={20} height={15} />
+          </button>
         </div>
+        <p className="muted small pl-hint">在 Spotify、Apple Music 或 YouTube Music 打開歌單或專輯，點「分享 → 複製連結」，再貼到下面。歌單需設為公開。</p>
+        <label className="glass-field wide">
+          <input
+            type="url"
+            inputMode="url"
+            autoFocus
+            autoComplete="off"
+            aria-label="歌單連結"
+            placeholder="貼上歌單連結"
+            value={url}
+            onChange={(e) => { setUrl(e.target.value); setError('') }}
+            aria-invalid={!!error}
+            aria-describedby={error ? 'pl-add-error' : undefined}
+          />
+          {'clipboard' in navigator && 'readText' in navigator.clipboard && (
+            <button type="button" className="glass-chip" onClick={paste}>貼上</button>
+          )}
+        </label>
         <PublicSwitch on={isPublic} onToggle={() => setPublic((v) => !v)} />
         {error && <p id="pl-add-error" className="pl-error" role="alert">{error}</p>}
-        <div className="btn-pair">
-          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>取消</button>
-          <button type="submit" className="btn btn-primary" disabled={!url.trim() || busy}>{busy ? '匯入中…' : '匯入'}</button>
-        </div>
       </form>
     </div>
   )

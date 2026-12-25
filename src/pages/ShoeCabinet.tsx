@@ -7,7 +7,7 @@ import type { ShoePhoto } from '../lib/shoes'
 import type { Shoe } from '../types'
 import { useUI } from '../components/ui'
 import { PublicSwitch } from '../components/KeptCards'
-import { FigmaCamera, FigmaShoe, IconBack, IconLock, IconMore, IconPlus } from '../components/Icons'
+import { FigmaCamera, FigmaCheck, FigmaShoe, IconBack, IconLock, IconMore, IconPlus } from '../components/Icons'
 /** Shown for a pair without a photo: a generic white sneaker, already cut out. */
 import defaultShoe from '../assets/shoe-default.png'
 
@@ -109,7 +109,7 @@ export function ShoeMenu({ shoeId, onClose, onEdit }: { shoeId: string; onClose:
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-menu-title" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet glass-sheet" role="dialog" aria-modal="true" aria-labelledby="sh-menu-title" onClick={(e) => e.stopPropagation()}>
         <div className="pf-sheet-head">
           <ShoeImage s={shoe} />
           <div>
@@ -125,7 +125,6 @@ export function ShoeMenu({ shoeId, onClose, onEdit }: { shoeId: string; onClose:
           <button className="sheet-option" onClick={() => onEdit(shoe)}><b>編輯</b></button>
           <button className="sheet-option" onClick={remove}><b className="pl-danger">移出球鞋櫃</b></button>
         </div>
-        <button className="btn btn-ghost btn-block" onClick={onClose}>取消</button>
       </div>
     </div>
   )
@@ -224,8 +223,13 @@ export function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void 
 
   return (
     <div className="sheet-backdrop" onClick={busy ? undefined : onClose}>
-      <form className="sheet sh-sheet" role="dialog" aria-modal="true" aria-labelledby="sh-sheet-title" onClick={(e) => e.stopPropagation()} onSubmit={submit} noValidate>
-        <h2 id="sh-sheet-title">{shoe ? '編輯球鞋' : '新增球鞋'}</h2>
+      <form className="sheet glass-sheet sh-sheet" role="dialog" aria-modal="true" aria-labelledby="sh-sheet-title" onClick={(e) => e.stopPropagation()} onSubmit={submit} noValidate>
+        <div className="glass-sheet-head">
+          <h2 id="sh-sheet-title">{shoe ? '編輯球鞋' : '新增球鞋'}</h2>
+          <button type="submit" className="glass-circle glass-ok" disabled={busy || processing || !brand || !model.trim()} aria-label={busy ? '儲存中' : shoe ? '儲存' : '放進球鞋櫃'}>
+            <FigmaCheck width={20} height={15} />
+          </button>
+        </div>
 
         <div className="sh-pick">
           <button type="button" className="sh-pick-box" onClick={() => fileRef.current?.click()} aria-label={preview ? '更換照片' : '加上照片'}>
@@ -239,14 +243,14 @@ export function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void 
           </button>
           {preview && (
             <div className="sh-pick-actions">
-              <button type="button" className="btn btn-small btn-ghost" onClick={() => fileRef.current?.click()}>更換照片</button>
-              <button type="button" className="btn btn-small btn-ghost" onClick={() => setPhoto(null)}>移除照片</button>
+              <button type="button" className="glass-chip" onClick={() => fileRef.current?.click()}>更換照片</button>
+              <button type="button" className="glass-chip" onClick={() => setPhoto(null)}>移除照片</button>
             </div>
           )}
           <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
         </div>
 
-        <fieldset className="field sh-field">
+        <fieldset className="sh-field">
           <legend>品牌</legend>
           <div className="sh-chips">
             {[...SHOE_BRANDS, OTHER].map((b) => (
@@ -256,21 +260,25 @@ export function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void 
             ))}
           </div>
           {brandChip === OTHER && (
-            <input autoFocus aria-label="品牌名稱" placeholder="輸入品牌，例如 Rigorer" maxLength={24} value={otherBrand} onChange={(e) => { setOtherBrand(e.target.value); setError('') }} />
+            <label className="glass-field">
+              <span>品牌</span>
+              <input autoFocus placeholder="例如 Rigorer" maxLength={24} value={otherBrand} onChange={(e) => { setOtherBrand(e.target.value); setError('') }} />
+            </label>
           )}
         </fieldset>
 
-        <div className="field sh-field">
-          <label htmlFor="sh-model">型號</label>
-          <input
-            id="sh-model"
-            ref={modelRef}
-            autoComplete="off"
-            placeholder={brand ? '例如 Book 2 EP' : '先選品牌'}
-            maxLength={40}
-            value={model}
-            onChange={(e) => { setModel(e.target.value); setError('') }}
-          />
+        <div className="sh-field">
+          <label className="glass-field">
+            <span>型號</span>
+            <input
+              ref={modelRef}
+              autoComplete="off"
+              placeholder={brand ? '例如 Book 2 EP' : '先選品牌'}
+              maxLength={40}
+              value={model}
+              onChange={(e) => { setModel(e.target.value); setError('') }}
+            />
+          </label>
           {suggestions.length > 0 && (
             <div className="sh-chips sh-suggest" aria-label="型號建議">
               {suggestions.map((m) => (
@@ -283,10 +291,6 @@ export function ShoeSheet({ shoe, onClose }: { shoe?: Shoe; onClose: () => void 
         {!shoe && <PublicSwitch on={isPublic} onToggle={() => setPublic((v) => !v)} />}
 
         {error && <p className="pl-error" role="alert">{error}</p>}
-        <div className="btn-pair">
-          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>取消</button>
-          <button type="submit" className="btn btn-primary" disabled={busy || processing || !brand || !model.trim()}>{busy ? '儲存中…' : shoe ? '儲存' : '放進球鞋櫃'}</button>
-        </div>
       </form>
     </div>
   )

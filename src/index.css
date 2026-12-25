@@ -4669,34 +4669,62 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .cs-meta-edit.empty { font-weight: 500; letter-spacing: .04em; color: rgb(255 255 255 / .5); }
 .cs-meta-edit:active { background: rgb(255 255 255 / .08); }
 .cs-info-backdrop { z-index: 60; }
-/* 卡片資訊: a glass sheet of glass fields, saved with one glass ✓ */
-.cs-info {
+/* Glass sheets (卡片資訊, 球鞋, 歌單): a frosted dark-red panel of glass fields, saved with one glass ✓ */
+.glass-sheet {
   position: relative; gap: 12px; padding: 20px 18px calc(20px + var(--safe-b));
   border-radius: 30px 30px 0 0; border-top: 0;
   background-color: rgb(40 22 22 / .62);
   -webkit-backdrop-filter: blur(26px) saturate(160%); backdrop-filter: blur(26px) saturate(160%);
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .28), 0 -10px 40px rgb(0 0 0 / .35);
 }
-.cs-info-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 2px 6px 6px; }
-.cs-info-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: .1em; }
-.cs-info-ok { width: 46px; color: #fff; }
-.cs-info-ok:active:not(:disabled) { transform: scale(.93); }
-.cs-info-ok:disabled { opacity: .5; }
-.cs-glass-input {
+.glass-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 2px 6px 6px; }
+.glass-sheet-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: .1em; }
+.glass-ok { width: 46px; color: #fff; }
+.glass-ok:active:not(:disabled) { transform: scale(.93); }
+.glass-ok:disabled { opacity: .5; }
+.glass-field {
   display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 18px; border-radius: 999px;
   background-color: rgb(100 25 25 / .55); color: rgb(255 255 255 / .5);
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .25), inset 0 -1px 2px rgb(0 0 0 / .25), 3px 6px 12px rgb(0 0 0 / .35);
   cursor: text; transition: box-shadow .15s;
 }
-.cs-glass-input:focus-within { color: #fff; box-shadow: inset 0 1px 1px rgb(255 255 255 / .4), inset 0 0 0 1px rgb(255 255 255 / .22), 3px 6px 12px rgb(0 0 0 / .35); }
-.cs-glass-input > span { flex: none; font-size: 13px; font-weight: 700; letter-spacing: .08em; }
-.cs-glass-input input {
+.glass-field:focus-within { color: #fff; box-shadow: inset 0 1px 1px rgb(255 255 255 / .4), inset 0 0 0 1px rgb(255 255 255 / .22), 3px 6px 12px rgb(0 0 0 / .35); }
+.glass-field > span { flex: none; font-size: 13px; font-weight: 700; letter-spacing: .08em; }
+.glass-field input {
   flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: none; background: none;
   color: #fff; font-size: 16px; font-weight: 500; letter-spacing: .06em; -webkit-appearance: none; appearance: none;
 }
-.cs-glass-input input::placeholder { color: rgb(255 255 255 / .3); }
+.glass-field input::placeholder { color: rgb(255 255 255 / .3); }
+.glass-field.wide { height: auto; min-height: 52px; padding-right: 7px; }
+.glass-field .glass-chip { flex: none; padding: 7px 14px; letter-spacing: .08em; }
+.glass-sheet .glass-chip { color: #fff; }
+.glass-sheet .glass-chip:active { transform: scale(.96); }
+/* rows and switches on glass: darker glass wells */
+.glass-sheet .sheet-option, .glass-sheet .hc-keep-public {
+  padding: 15px 18px; border-radius: 18px; background: rgb(0 0 0 / .26);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .1);
+}
+.glass-sheet .sheet-option:hover { background: rgb(0 0 0 / .34); }
+.glass-sheet .sheet-option:active { background: rgb(0 0 0 / .4); }
+.glass-sheet .muted { color: rgb(255 255 255 / .55); }
+.glass-sheet .pf-sheet-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: .06em; }
+/* 新增球鞋: photo well, brand chips */
+.glass-sheet .sh-pick-box { border-radius: 22px; background: rgb(0 0 0 / .22); border-color: rgb(255 255 255 / .2); }
+.glass-sheet .sh-pick-box:has(img) { background: rgb(0 0 0 / .3); border-color: rgb(255 255 255 / .1); }
+.glass-sheet .sh-pick-empty { color: rgb(255 255 255 / .55); }
+.glass-sheet .sh-field > legend { margin-bottom: 10px; padding-left: 4px; font-size: 13px; font-weight: 700; letter-spacing: .08em; color: rgb(255 255 255 / .55); }
+.glass-sheet .sh-chips { gap: 8px; }
+.glass-sheet .sh-chip {
+  padding: 9px 16px; border: 0; background: rgb(100 25 25 / .5); color: #fff; letter-spacing: .04em;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .25), inset 0 -1px 2px rgb(0 0 0 / .25), 2px 4px 8px rgb(0 0 0 / .3);
+}
+.glass-sheet .sh-chip:hover { background: rgb(120 30 30 / .6); }
+.glass-sheet .sh-chip.on { background: rgb(255 255 255 / .92); color: #3a1212; }
+.glass-sheet .sh-suggest .sh-chip { padding: 6px 13px; background: rgb(0 0 0 / .22); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); font-weight: 600; }
+.glass-sheet fieldset.sh-field .glass-field, .glass-sheet .sh-field > .sh-suggest { margin-top: 10px; }
+.glass-sheet .pl-hint { margin: -4px 4px 0; font-size: 12.5px; color: rgb(255 255 255 / .55); }
 .cs-info-pair { display: flex; gap: 10px; }
-.cs-info-pair > .cs-glass-input:first-child { flex: 1; min-width: 0; }
+.cs-info-pair > .glass-field:first-child { flex: 1; min-width: 0; }
 .cs-info-num { width: 96px; flex: none; padding: 0 16px; gap: 6px; }
 .cs-info-num > span { font-size: 16px; }
 .cs-flip { width: min(100%, 292px); margin: 34px auto 0; }

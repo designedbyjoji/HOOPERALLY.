@@ -181,23 +181,23 @@ function CardInfoSheet({ card, onClose }: { card: KeptCard; onClose: () => void 
 
   return (
     <div className="sheet-backdrop cs-info-backdrop" onClick={() => !busy && onClose()}>
-      <form className="sheet cs-info" role="dialog" aria-modal="true" aria-labelledby="cs-info-title" onClick={(e) => e.stopPropagation()} onSubmit={save}>
-        <div className="cs-info-head">
+      <form className="sheet glass-sheet" role="dialog" aria-modal="true" aria-labelledby="cs-info-title" onClick={(e) => e.stopPropagation()} onSubmit={save}>
+        <div className="glass-sheet-head">
           <h2 id="cs-info-title">卡片資訊</h2>
-          <button type="submit" className="glass-circle cs-info-ok" disabled={busy} aria-label={busy ? '儲存中' : '儲存'}>
+          <button type="submit" className="glass-circle glass-ok" disabled={busy} aria-label={busy ? '儲存中' : '儲存'}>
             <FigmaCheck width={20} height={15} />
           </button>
         </div>
-        <label className="cs-glass-input">
+        <label className="glass-field">
           <span>名字</span>
           <input autoFocus autoComplete="off" maxLength={24} placeholder="Hooper George" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <div className="cs-info-pair">
-          <label className="cs-glass-input">
+          <label className="glass-field">
             <span>隊名</span>
             <input autoComplete="off" maxLength={30} placeholder="NTU J-LIS" value={team} onChange={(e) => setTeam(e.target.value)} />
           </label>
-          <label className="cs-glass-input cs-info-num">
+          <label className="glass-field cs-info-num">
             <span>#</span>
             <input autoComplete="off" inputMode="numeric" maxLength={3} placeholder="23" aria-label="背號" value={number} onChange={(e) => setNumber(e.target.value.replace(/[^0-9]/g, ''))} />
           </label>
