@@ -2826,7 +2826,7 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 }
 .up-btn.solid { background: #fff; color: #161616; border-color: #fff; }
 .up-btn:active:not(:disabled) { transform: scale(.98); }
-.up-btn:disabled { opacity: .55; }
+.up-btn:disabled, .up-btn.pending { opacity: .55; }
 .up-round { width: 50px; padding: 0; }
 
 @media (min-width: 768px) {

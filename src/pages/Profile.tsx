@@ -718,6 +718,10 @@ export function UserProfile() {
     if (status === 'none') {
       const r = await sendFriendRequest(user.id)
       toast(r.ok ? '已送出好友邀請' : r.error)
+    } else if (status === 'outgoing') {
+      // 再按一次＝收回邀請 (removeFriend deletes the pending row too)
+      const r = await removeFriend(user.id)
+      toast(r.ok ? '已收回好友邀請' : r.error)
     } else if (status === 'incoming') {
       const r = await acceptFriend(user.id)
       toast(r.ok ? '你們已成為好友' : r.error)
@@ -774,7 +778,7 @@ export function UserProfile() {
           ) : (
           // 好友 · 傳訊息 · 邀請打球 (the round one)
           <div className="up-actions">
-            <button className={'up-btn' + (status === 'friends' || status === 'incoming' ? ' solid' : '')} onClick={onFriend} disabled={status === 'outgoing'}>
+            <button className={'up-btn' + (status === 'friends' || status === 'incoming' ? ' solid' : '') + (status === 'outgoing' ? ' pending' : '')} onClick={onFriend}>
               {friendBtn.icon} {friendBtn.label}
             </button>
             <Link to={`/chat/${user.id}`} className="up-btn">
