@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useStore } from '../lib/store'
 import { useUI } from './ui'
-import { FigmaTrash, IconClose, IconEdit, IconFlag } from './Icons'
+import { FigmaCheck, FigmaTrash, IconClose, IconEdit, IconFlag } from './Icons'
 import type { CardReportReason, KeptCard } from '../types'
 
 /** 檢舉 reasons, as the player picks them (the server keeps the key) */
@@ -178,27 +178,28 @@ function CardInfoSheet({ card, onClose }: { card: KeptCard; onClose: () => void 
 
   return (
     <div className="sheet-backdrop cs-info-backdrop" onClick={() => !busy && onClose()}>
-      <form className="sheet" role="dialog" aria-modal="true" aria-labelledby="cs-info-title" onClick={(e) => e.stopPropagation()} onSubmit={save}>
-        <h2 id="cs-info-title">卡片資訊</h2>
-        <label className="field">
-          名字
+      <form className="sheet cs-info" role="dialog" aria-modal="true" aria-labelledby="cs-info-title" onClick={(e) => e.stopPropagation()} onSubmit={save}>
+        <div className="cs-info-head">
+          <h2 id="cs-info-title">卡片資訊</h2>
+          <button type="submit" className="glass-circle cs-info-ok" disabled={busy} aria-label={busy ? '儲存中' : '儲存'}>
+            <FigmaCheck width={20} height={15} />
+          </button>
+        </div>
+        <label className="cs-glass-input">
+          <span>名字</span>
           <input autoFocus autoComplete="off" maxLength={24} placeholder="Hooper George" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <div className="cs-info-fields">
-          <label className="field">
-            隊名
-            <input autoComplete="off" maxLength={30} placeholder="例如 NTU J-LIS" value={team} onChange={(e) => setTeam(e.target.value)} />
+        <div className="cs-info-pair">
+          <label className="cs-glass-input">
+            <span>隊名</span>
+            <input autoComplete="off" maxLength={30} placeholder="NTU J-LIS" value={team} onChange={(e) => setTeam(e.target.value)} />
           </label>
-          <label className="field cs-info-num">
-            背號
-            <input autoComplete="off" inputMode="numeric" maxLength={3} placeholder="23" value={number} onChange={(e) => setNumber(e.target.value.replace(/[^0-9]/g, ''))} />
+          <label className="cs-glass-input cs-info-num">
+            <span>#</span>
+            <input autoComplete="off" inputMode="numeric" maxLength={3} placeholder="23" aria-label="背號" value={number} onChange={(e) => setNumber(e.target.value.replace(/[^0-9]/g, ''))} />
           </label>
         </div>
-        <p className="cs-hint">只改點開卡片時上方顯示的文字，卡片圖上的字不會變。</p>
-        <div className="btn-pair">
-          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>取消</button>
-          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? '儲存中…' : '儲存'}</button>
-        </div>
+        <p className="cs-info-note">卡片圖上的字不會跟著改</p>
       </form>
     </div>
   )
