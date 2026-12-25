@@ -39,6 +39,9 @@ html, body { margin: 0; min-height: 100%; }
    get no 儲存影像 / 分享 menu and can't be dragged out. Only what you type in can be selected (iOS won't let
    you type into a field that can't be). The website keeps the browser's behaviour. */
 .native body { -webkit-user-select: none; user-select: none; }
+/* In the app, the page doesn't rubber-band past its top and bottom: iOS drags fixed bars (the tab bar)
+   along with that bounce, so the bar looked as if it scrolled with the page. */
+.native, .native body { overscroll-behavior-y: none; }
 .native img, .native svg, .native a, .native video {
   -webkit-touch-callout: none;
   -webkit-user-drag: none;
@@ -2383,7 +2386,8 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 @media (hover: hover) { .pf-tab:not(.on):hover { color: rgb(255 255 255 / .7); } }
 .pf-panel {
   flex: 1; min-height: 320px; background: var(--surface); overflow-x: clip;
-  padding-bottom: calc(var(--nav-h) + var(--safe-b) + 44px);
+  /* scrolled to the end, the grid's last row stops right at the top of the tab bar (.app-nav's bottom + height) */
+  padding-bottom: calc(var(--nav-h) + max(10px, calc(var(--safe-b) - 12px)));
 }
 
 /* the new tab's grid slides in from the side of the icon picked */

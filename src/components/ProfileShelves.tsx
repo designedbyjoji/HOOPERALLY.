@@ -135,7 +135,7 @@ export function MyShelves() {
                 {cards.map((c) => <CardTile key={c.id} c={c} own onOpen={() => setCard(c.id)} />)}
                 {cards.length < MAX_CARDS && <AddTile kind="cards" label="製作新球員卡" to="/card" />}
               </div>
-              {cards.length === 0 && <Hint>用球員卡生成器做一張屬於你的卡，存起來就會出現在這裡。</Hint>}
+              {cards.length === 0 && <Hint>用球員卡生成器做一張屬於你的卡</Hint>}
             </>
           ) : tab === 'shoes' ? (
             <>
@@ -143,7 +143,7 @@ export function MyShelves() {
                 {db.shoes.map((s) => <ShoeTile key={s.id} s={s} own onOpen={() => setShoe(s.id)} />)}
                 <AddTile kind="shoes" label="新增球鞋" onClick={() => setEditingShoe('new')} />
               </div>
-              {db.shoes.length === 0 && <Hint>把你上場穿的鞋拍下來加進來吧！</Hint>}
+              {db.shoes.length === 0 && <Hint>紀錄你上場穿的球鞋吧！</Hint>}
             </>
           ) : (
             <>
