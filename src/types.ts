@@ -225,4 +225,17 @@ export interface DB {
   events: EventListing[]
   /** The signed-in user's own 賽事刊登, any status, newest first. */
   myEvents: MyEventListing[]
+  /** Players the signed-in user blocked, latest first (missing from servers older than 封鎖). */
+  blocked?: BlockedUser[]
+}
+
+/** 已封鎖的用戶: someone you blocked. Neither of you sees the other, messages, friends or joins the other. */
+export interface BlockedUser {
+  id: string
+  handle: string
+  displayName: string
+  avatarUrl?: string
+  avatarHue: number
+  /** when you blocked them */
+  at: number
 }

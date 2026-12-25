@@ -6,7 +6,7 @@
  */
 import { db } from './_lib/db.js'
 import { json, readSession } from './_lib/session.js'
-import { USER_COLS, tidyUsers } from './_lib/state.js'
+import { BLOCKED, USER_COLS, tidyUsers } from './_lib/state.js'
 
 const SEARCH_LIMIT = 40
 
@@ -20,13 +20,18 @@ export async function GET(request: Request): Promise<Response> {
     let rows: unknown[]
     if (id) {
       if (id.length > 100) return json({ error: 'id 不正確' }, { status: 400 })
-      rows = (await db().query(`select ${USER_COLS} from users u where u.id = $2`, [me, id])) as unknown[]
+      // someone who blocked you is not found; someone you blocked still is (to unblock them from their profile)
+      rows = (await db().query(
+        `select ${USER_COLS} from users u
+         where u.id = $2 and not exists(select 1 from blocks where blocker_id = $2 and blocked_id = $1)`,
+        [me, id],
+      )) as unknown[]
     } else if (q) {
       // escape LIKE wildcards so "_" and "%" match themselves
       const pattern = '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%'
       rows = (await db().query(
         `select ${USER_COLS} from users u
-         where u.id <> $1 and u.profile_complete
+         where u.id <> $1 and u.profile_complete and u.id not in (${BLOCKED})
            and (lower(u.display_name) like $2 or lower(u.handle) like $2)
          order by (lower(u.handle) = $3 or lower(u.display_name) = $3) desc, u.display_name
          limit ${SEARCH_LIMIT}`,

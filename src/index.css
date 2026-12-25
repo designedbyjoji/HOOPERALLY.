@@ -2301,18 +2301,6 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .me-int-mid { color: #c98200; }
 .me-int-low { color: var(--low); }
 
-.me-logout {
-  align-self: center; margin-top: 2px; padding: 8px 54px; border-radius: 999px;
-  background: #b5403b; color: #fff; font-size: 16px; font-weight: 900; letter-spacing: .4em; text-indent: .4em;
-  box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), 3px 6px 12px rgb(0 0 0 / .45);
-}
-.me-logout:active { transform: translateY(1px); }
-/* 刪除帳號: findable, but quiet next to 登出 so nobody taps it by accident. */
-.me-delete {
-  align-self: center; padding: 6px 12px; background: none; color: var(--muted); font-size: 13px;
-  text-decoration: underline; text-underline-offset: 3px;
-}
-.me-delete:disabled { opacity: .6; }
 
 /* ---------- admin (管理後台, owner only) ---------- */
 
@@ -2453,23 +2441,66 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .pf-sheet-text { display: flex; flex-direction: column; gap: 4px; }
 .pf-private-tag { display: inline-flex; align-items: center; gap: 3px; }
 
-/* 選單: Hooper 休息室, then 登出 and 刪除帳號 */
-.pf-menu { gap: 12px; max-height: 88dvh; overflow-y: auto; }
-.pf-menu-grip { align-self: center; width: 40px; height: 4px; margin: -8px 0 0; border-radius: 2px; background: rgb(255 255 255 / .22); }
-.pf-menu-title { margin: 0; font-size: 14px !important; font-weight: 700; letter-spacing: .16em; color: var(--muted); }
-.pf-menu-list { display: flex; flex-direction: column; gap: 8px; }
-.pf-menu-item {
-  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 58px; padding: 8px 16px 8px 10px; border-radius: 14px;
-  background: var(--surface-2); color: #fff; text-align: left; font-size: 16px; font-weight: 800; letter-spacing: .1em;
-  transition: background .15s, transform .1s;
+/* 設定與動態 (個人檔案's top-right button): a glass sheet of grouped rows, X top-left, title in the
+   middle; 已封鎖的用戶 and 關於開發者 open over it the same way. */
+.st-sheet {
+  position: relative; gap: 0; max-height: calc(100dvh - 70px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 18px 24px calc(26px + var(--safe-b));
+  border-radius: 30px 30px 0 0; border-top: 1px solid rgb(255 255 255 / .26);
+  background: rgb(40 22 22 / .74);
+  -webkit-backdrop-filter: blur(26px) saturate(1.3); backdrop-filter: blur(26px) saturate(1.3);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .1), 0 -10px 40px rgb(0 0 0 / .35);
 }
-.pf-menu-item:hover { background: #303030; }
-.pf-menu-item:active { transform: scale(.99); }
-.pf-menu-item:disabled { cursor: progress; }
-.pf-menu-item .toggle { margin-left: auto; }
-.pf-menu-icon { flex: none; display: grid; place-items: center; width: 44px; color: rgb(255 255 255 / .55); }
-.pf-menu-icon img { opacity: .6; }
-.pf-menu-end { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; }
+.st-head { position: relative; display: grid; place-items: center; min-height: 44px; margin-bottom: 6px; }
+.st-head h2 { margin: 0; font-size: 17px !important; font-weight: 700; letter-spacing: .12em; }
+.st-close { position: absolute; left: -10px; top: 0; width: 44px; height: 44px; display: grid; place-items: center; color: rgb(255 255 255 / .72); }
+.st-close svg { stroke-width: 1.4; }
+.st-close:active { color: #fff; }
+.st-group { display: flex; flex-direction: column; margin-top: 26px; }
+.st-group > h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; letter-spacing: .1em; color: rgb(255 255 255 / .72); }
+.st-item {
+  display: flex; align-items: center; gap: 16px; width: 100%; min-height: 54px; padding: 4px 0;
+  color: #fff; text-align: left; text-decoration: none; font-size: 15px; font-weight: 700; letter-spacing: .1em;
+  -webkit-tap-highlight-color: transparent; transition: opacity .12s;
+}
+.st-item:not(.static):active { opacity: .6; }
+.st-item:disabled { cursor: progress; }
+.st-icon { flex: none; display: grid; place-items: center; width: 44px; height: 32px; color: #fff; }
+.st-value { margin-left: auto; font-size: 15px; font-weight: 700; letter-spacing: .08em; color: rgb(255 255 255 / .6); }
+.st-item .toggle { margin-left: auto; }
+.st-sign { gap: 14px; }
+.st-sign > h3 { margin-bottom: 4px; }
+.st-link { align-self: flex-start; padding: 4px 0; font-size: 15px; font-weight: 700; letter-spacing: .1em; }
+.st-link.add { color: #5b8cff; }
+.st-link.danger { color: #ec4a3f; }
+.st-link:active { opacity: .6; }
+.st-link:disabled { opacity: .5; }
+/* opened over 設定與動態 */
+.st-sub-backdrop { z-index: 60; background: rgb(0 0 0 / .35); }
+.st-sub { min-height: 46dvh; }
+.st-empty { margin: 36px 0 12px; text-align: center; font-size: 14px; line-height: 1.8; color: rgb(255 255 255 / .55); }
+.st-blocked { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.st-blocked li { display: flex; align-items: center; gap: 12px; min-height: 60px; }
+.st-blocked-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; }
+.st-blocked-who > span { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-blocked-who b { font-size: 15px; letter-spacing: .06em; }
+.st-blocked-who small { font-size: 12.5px; color: rgb(255 255 255 / .5); }
+.st-unblock { flex: none; padding: 7px 14px; letter-spacing: .08em; }
+.st-unblock:disabled { opacity: .5; }
+.st-dev { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 30px 6px 4px; text-align: center; }
+.st-dev-marks .hf-wordmark { width: 150px; }
+.st-dev-marks .hf-credit { width: 77px; }
+.st-dev-intro { margin: 0; font-size: 15px; line-height: 1.8; letter-spacing: .04em; color: rgb(255 255 255 / .8); }
+.st-dev-ig { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; font-size: 14px; font-weight: 700; letter-spacing: .06em; text-decoration: none; }
+.st-dev-copy { margin: 10px 0 0; font-size: 11.5px; font-weight: 600; letter-spacing: .03em; color: rgb(255 255 255 / .4); }
+/* 球友檔案: 更多 (封鎖) top-right, and what shows instead of 好友 · 傳訊息 once blocked */
+.up-more { grid-column: 3; justify-self: end; }
+.up-blocked { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-radius: 18px; background: rgb(0 0 0 / .26); }
+.up-blocked p { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .06em; color: rgb(255 255 255 / .75); }
+.up-blocked .glass-chip { padding: 7px 14px; letter-spacing: .08em; }
+/* 聊天室 with someone you blocked: no input */
+.cv-blocked { margin: 6px 16px calc(14px + var(--safe-b)); padding: 16px 18px; border-radius: 18px; background: rgb(0 0 0 / .26); text-align: center; font-size: 13.5px; line-height: 1.7; color: rgb(255 255 255 / .7); }
+.cv-blocked a { display: block; color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 
 @media (min-width: 768px) {
   .pf-tabs { padding-inline: max(var(--pad), calc(50% - 260px)); } /* not out at the far edges of a wide screen */
@@ -4801,17 +4832,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 /* ---------- 聯繫開發者 (FEEDBACK, /me/feedback) ---------- */
 .fb-body { max-width: 640px; }
 .fb-main { display: flex; flex-direction: column; gap: 26px; }
-.fb-dev { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
-.fb-marks .hf-wordmark { width: 150px; }
-.fb-marks .hf-credit { width: 77px; }
-.fb-follow { margin: 16px 0 -6px; font-size: 13.5px; font-weight: 700; letter-spacing: .06em; color: #fff; }
-.fb-ig {
-  display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px;
-  border: 1.5px solid rgb(255 255 255 / .6); color: #fff; font-size: 14px; font-weight: 700; letter-spacing: .04em; text-decoration: none;
-}
-.fb-ig:active { transform: translateY(1px); }
 .fb-copy { margin: 8px 0 0; text-align: center; font-size: 12px; font-weight: 600; letter-spacing: .03em; color: rgb(255 255 255 / .45); }
-.fb-intro { margin: 0; font-size: 15px; line-height: 1.8; letter-spacing: .02em; color: rgb(255 255 255 / .72); }
 .fb-card { gap: 28px; }
 .fb-kinds .set-choice { height: 54px; font-size: 16px; }
 .fb-field { gap: 0; }
@@ -4839,24 +4860,16 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .admin-fb-avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; font-style: normal; font-weight: 700; background: var(--surface-2); color: var(--text); }
 .admin-fb-reply { padding: 5px 12px; border-radius: 999px; background: #fff; color: #161616; font-size: 12.5px; font-weight: 700; text-align: center; text-decoration: none; }
 
-/* computer: the developer on the left, the form on the right, larger type */
+/* computer: larger type */
 @media (min-width: 1024px) {
-  .fb-body { max-width: 1180px; grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr); column-gap: 64px; row-gap: 40px; padding-top: 56px; }
-  .fb-dev { position: sticky; top: 120px; gap: 26px; }
-  .fb-marks { gap: 20px; }
-  .fb-marks .hf-wordmark { width: 230px; }
-  .fb-marks .hf-divider { width: 2.5px; min-height: 44px; }
-  .fb-marks .hf-credit { width: 119px; }
-  .fb-intro { font-size: 18px; line-height: 1.9; }
-  .fb-follow { margin: 16px 0 -12px; font-size: 15px; }
-  .fb-ig { padding: 10px 20px; font-size: 16px; }
+  .fb-body { max-width: 760px; padding-top: 56px; }
   .fb-main { gap: 30px; }
   .fb-card { gap: 34px; padding: 34px 32px; }
   .fb-kinds .set-choice { height: 64px; font-size: 18px; }
   .fb-area { min-height: 260px; font-size: 17.5px; }
   .fb-sent b { font-size: 19px; }
   .fb-sent span { font-size: 15.5px; }
-  .fb-copy { grid-column: 1 / -1; margin-top: 24px; font-size: 13px; }
+  .fb-copy { margin-top: 24px; font-size: 13px; }
 }
 
 /* 紀錄台: 只記一隊 — the choice at setup, the opponent's card, its score buttons, the solo team stats */

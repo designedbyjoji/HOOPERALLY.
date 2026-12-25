@@ -310,6 +310,9 @@ function Conversation({ userId }: { userId: string }) {
         })}
       </div>
 
+      {(db.blocked ?? []).some((b) => b.id === other.id) ? (
+        <p className="cv-blocked">你已封鎖 {other.displayName}，無法傳送訊息。<Link to={`/user/${other.id}`}>到對方檔案解除封鎖</Link></p>
+      ) : (
       <form className="cv-input glass-search" onSubmit={send}>
         <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={aboutGame && !askedAlready ? '想問發起人什麼？' : '請輸入訊息'} aria-label="訊息" enterKeyHint="send" />
         <button className="cv-send glass-circle" type="submit" aria-label="送出" disabled={!text.trim()}
@@ -318,6 +321,7 @@ function Conversation({ userId }: { userId: string }) {
           <IconSend width={22} height={22} />
         </button>
       </form>
+      )}
     </section>
   )
 }

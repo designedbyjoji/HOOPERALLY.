@@ -59,7 +59,7 @@ export type GameInput = Omit<Game, 'id' | 'hostId' | 'playerIds' | 'createdAt'>
 
 export type Ok<T = undefined> = { ok: true; value: T } | { ok: false; error: string }
 
-const EMPTY_DB: DB = { users: [], courts: [], games: [], friendships: [], messages: [], results: [], playlists: [], favoriteCourts: [], shoes: [], shoeModels: [], cards: [], events: [], myEvents: [] }
+const EMPTY_DB: DB = { users: [], courts: [], games: [], friendships: [], messages: [], results: [], playlists: [], favoriteCourts: [], shoes: [], shoeModels: [], cards: [], events: [], myEvents: [], blocked: [] }
 
 /**
  * How often to pull fresh data (new players, messages…) while the page is visible. Every open app polls,
@@ -113,6 +113,8 @@ interface Store {
   sendFriendRequest: (toId: string) => Promise<Ok>
   acceptFriend: (fromId: string) => Promise<Ok>
   removeFriend: (otherId: string) => Promise<Ok>
+  blockUser: (userId: string) => Promise<Ok>
+  unblockUser: (userId: string) => Promise<Ok>
   sendMessage: (toId: string, msg: Pick<Message, 'kind' | 'text' | 'gameId'>) => Promise<Ok>
   shareGame: (gameId: string, toIds: string[]) => Promise<Ok>
   /** Import a Spotify / Apple Music / YouTube Music playlist or album from its link. Resolves to the new playlist's id. */
@@ -505,6 +507,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     sendFriendRequest: (toId) => act('sendFriendRequest', { toId }),
     acceptFriend: (fromId) => act('acceptFriend', { fromId }),
     removeFriend: (otherId) => act('removeFriend', { otherId }),
+    blockUser: (userId) => act('blockUser', { userId }),
+    unblockUser: (userId) => act('unblockUser', { userId }),
     sendMessage: (toId, msg) => act('sendMessage', { toId, ...msg }),
     shareGame: (gameId, toIds) => act('shareGame', { gameId, toIds }),
     addPlaylist: (url, isPublic) => act<string>('addPlaylist', { url, isPublic }),

@@ -241,6 +241,14 @@ async function otherUser(id: unknown, me: string): Promise<string> {
   return id
 }
 
+/** 封鎖, either way round: nothing passes between the two players. */
+async function assertNotBlocked(me: string, other: string, message: string) {
+  const rows = await db()`
+    select 1 from blocks
+    where (blocker_id = ${me} and blocked_id = ${other}) or (blocker_id = ${other} and blocked_id = ${me}) limit 1`
+  if (rows.length) throw new Fail(message, 403)
+}
+
 async function updateProfile(me: string, patch: Args, complete: boolean) {
   const sets: string[] = []
   const params: unknown[] = [me]
@@ -328,6 +336,8 @@ const actions: Record<string, Handler> = {
   async joinGame(me, a) {
     const id = str(a, 'id')
     const sql = db()
+    const [host] = (await sql`select host_id from games where id = ${id}`) as { host_id: string }[]
+    if (host && host.host_id !== me) await assertNotBlocked(me, host.host_id, '無法加入這場球局')
     // Lock the game row so two people can't take the last spot at the same time.
     const [, added, [state]] = await sql.transaction([
       sql`select id from games where id = ${id} for update`,
@@ -383,6 +393,7 @@ const actions: Record<string, Handler> = {
 
   async sendFriendRequest(me, a) {
     const to = await otherUser(a.toId, me)
+    await assertNotBlocked(me, to, '無法加這位球友為好友')
     const sql = db()
     const rows = await sql`
       insert into friendships (pair_key, from_id, to_id, status)
@@ -403,6 +414,7 @@ const actions: Record<string, Handler> = {
 
   async acceptFriend(me, a) {
     const from = str(a, 'fromId')
+    await assertNotBlocked(me, from, '無法加這位球友為好友')
     const sql = db()
     const rows = await sql`
       update friendships set status = 'accepted', accepted_at = now()
@@ -424,8 +436,24 @@ const actions: Record<string, Handler> = {
     await db()`delete from friendships where pair_key = ${threadKeyOf(me, other)}`
   },
 
+  /** 封鎖: also ends any friendship or friend request between the two. */
+  async blockUser(me, a) {
+    const other = await otherUser(a.userId, me)
+    const sql = db()
+    await sql.transaction([
+      sql`insert into blocks (blocker_id, blocked_id) values (${me}, ${other}) on conflict do nothing`,
+      sql`delete from friendships where pair_key = ${threadKeyOf(me, other)}`,
+    ])
+  },
+
+  async unblockUser(me, a) {
+    const other = str(a, 'userId')
+    await db()`delete from blocks where blocker_id = ${me} and blocked_id = ${other}`
+  },
+
   async sendMessage(me, a) {
     const to = await otherUser(a.toId, me)
+    await assertNotBlocked(me, to, '無法傳訊息給這位球友')
     const kind = oneOf(a, 'kind', ['text', 'game'])
     const text = kind === 'text' ? str(a, 'text', { min: 1, max: 1000 }) : ''
     const gameId = kind === 'game' ? str(a, 'gameId', { min: 1 }) : null
@@ -469,6 +497,10 @@ const actions: Record<string, Handler> = {
     ])
     if (!games.length) throw new Fail('找不到這個球局', 404)
     if (users.length !== toIds.length) throw new Fail('找不到這位球友', 404)
+    const blocked = await sql`
+      select 1 from blocks
+      where (blocker_id = ${me} and blocked_id = any(${toIds})) or (blocked_id = ${me} and blocker_id = any(${toIds})) limit 1`
+    if (blocked.length) throw new Fail('無法分享給其中幾位球友', 403)
     const title = (games[0] as { title: string }).title
     const sender = (senders[0] as { display_name: string } | undefined)?.display_name ?? 'HOOPERALLY.'
 

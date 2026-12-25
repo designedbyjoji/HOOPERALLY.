@@ -4,11 +4,6 @@ import { useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { useUI } from '../components/ui'
 import { IconBack } from '../components/Icons'
-import dbjSvg from '../assets/DBJ.svg'
-import wordmarkSvg from '../assets/HOOPERALLY..svg'
-
-/** The developer's Instagram (Designed by Joji). */
-const INSTAGRAM_URL = 'https://www.instagram.com/jojicoltd'
 
 type Kind = 'idea' | 'bug' | 'other'
 
@@ -73,27 +68,6 @@ export function Feedback() {
       </header>
 
       <form className="page set-body fb-body" onSubmit={submit} noValidate>
-        <section className="fb-dev" aria-label="開發者">
-          {/* the same pair as the 關於 page's footer */}
-          <div className="hf-marks fb-marks">
-            <img className="hf-wordmark" src={wordmarkSvg} alt="HOOPERALLY." />
-            <span className="hf-divider" aria-hidden />
-            <img className="hf-credit" src={dbjSvg} alt="Designed by Joji presents" />
-          </div>
-          <p className="fb-intro">
-            HOOPERALLY. 由 Designed by Joji (DbJ.) 獨立設計與開發，你的每一則意見都會被看到。
-            想要的功能、遇到的問題、哪裡不好用，都歡迎直接告訴我。
-          </p>
-          <p className="fb-follow">關注 Designed by Joji</p>
-          <a className="fb-ig" href={INSTAGRAM_URL} target="_blank" rel="noopener noreferrer">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <rect x="3" y="3" width="18" height="18" rx="5" />
-              <circle cx="12" cy="12" r="4.2" />
-              <circle cx="17.4" cy="6.6" r="1.1" fill="currentColor" stroke="none" />
-            </svg>
-            @jojicoltd
-          </a>
-        </section>
 
         <div className="fb-main">
         {sent && (

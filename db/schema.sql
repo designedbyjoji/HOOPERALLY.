@@ -216,6 +216,15 @@ create index if not exists player_cards_user on player_cards (user_id, created_a
 -- the card's 隊名 and 背號, shown under its name when opened ('' on cards kept before they were saved)
 alter table player_cards add column if not exists team text not null default '';
 alter table player_cards add column if not exists number text not null default '';
+-- 封鎖: blocker_id no longer sees blocked_id, and the other way round (chats, profiles, search, games
+-- they host); neither can message, friend or join the other. Listed under 設定與動態 → 已封鎖的用戶.
+create table if not exists blocks (
+  blocker_id text not null references users (id) on delete cascade,
+  blocked_id text not null references users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (blocker_id, blocked_id)
+);
+create index if not exists blocks_blocked on blocks (blocked_id);
 -- 檢舉 of a public card: one per player per card.
 create table if not exists card_reports (
   card_id     text not null references player_cards (id) on delete cascade,

@@ -94,12 +94,17 @@ export function tidyUsers(users: unknown[]): unknown[] {
   return users
 }
 
+/** Ids of the players the signed-in user ($1) blocked, or who blocked them: hidden both ways. */
+export const BLOCKED = `
+  select blocked_id from blocks where blocker_id = $1
+  union select blocker_id from blocks where blocked_id = $1`
+
 /**
  * Ids of the games sent to the signed-in user ($1): upcoming ones (from $2, yesterday's date in Taipei,
  * so a game running past midnight stays), the user's own, and those shared in their chats.
  */
 const GAME_IDS = `
-  select id from games where date >= $2
+  select id from games where date >= $2 and host_id not in (${BLOCKED})
   union select id from games where host_id = $1
   union select game_id from game_players where user_id = $1
   union select game_id from messages where (from_id = $1 or to_id = $1) and game_id is not null`
@@ -140,6 +145,8 @@ export interface State {
   events: unknown[]
   /** The signed-in user's own 賽事刊登, any status, newest first. */
   myEvents: unknown[]
+  /** Players the signed-in user blocked (not those who blocked them), latest first. */
+  blocked: unknown[]
 }
 
 export async function loadState(me: string, opts: { shoeModels?: boolean } = {}): Promise<State | null> {
@@ -169,7 +176,9 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
     sql.query(
       `select id, thread_key as "threadKey", from_id as "fromId", kind, text, game_id as "gameId",
               ${MS('created_at')} as at
-       from messages where from_id = $1 or to_id = $1 order by created_at`,
+       from messages where (from_id = $1 or to_id = $1)
+         and (case when from_id = $1 then to_id else from_id end) not in (${BLOCKED})
+       order by created_at`,
       [me],
     ),
     sql.query(`select user_id as "userId", game_id as "gameId", result from results where user_id = $1`, [me]),
@@ -196,6 +205,13 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
        from event_listings where user_id = $1 order by created_at desc`,
       [me],
     ),
+    sql.query(
+      `select u.id, u.handle, u.display_name as "displayName", u.avatar_url as "avatarUrl", u.avatar_hue as "avatarHue",
+              ${MS('b.created_at')} as at
+       from blocks b join users u on u.id = b.blocked_id
+       where b.blocker_id = $1 order by b.created_at desc`,
+      [me],
+    ),
   ]
   if (opts.shoeModels) {
     queries.push(
@@ -205,7 +221,7 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
       ),
     )
   }
-  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, shoeModels] =
+  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, shoeModels] =
     await sql.transaction(queries, { readOnly: true })
 
   if (!users.some((u) => (u as { id: string }).id === me)) return null // account no longer exists
@@ -214,5 +230,6 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
   for (const c of courts as { placeId: string | null }[]) if (c.placeId === null) delete (c as { placeId?: string }).placeId
   tidyPlaylists(playlists)
   tidyShoes(shoes)
-  return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, ...(shoeModels ? { shoeModels } : {}) }
+  for (const b of blocked as { avatarUrl: string | null }[]) if (b.avatarUrl === null) delete (b as { avatarUrl?: string }).avatarUrl
+  return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, ...(shoeModels ? { shoeModels } : {}) }
 }

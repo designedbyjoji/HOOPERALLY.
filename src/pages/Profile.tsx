@@ -15,12 +15,18 @@ import { ShareProfileButton } from '../components/ShareProfile'
 import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { MyShelves, PlayerShelves } from '../components/ProfileShelves'
-import { AppleLogo, FigmaCamera, FigmaInvite, FigmaCourt, FigmaGear, IconBack, IconBell, IconFeedback, IconMenu, IconPinSolid, IconTrophy, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
-import { isNative } from '../lib/native'
+import { AppleLogo, FigmaBackEnd, FigmaBillboard, FigmaBlock, FigmaCamera, FigmaContactDev, FigmaCourt, FigmaGear, FigmaInvite, FigmaNotifications, FigmaPrivacy, FigmaTerms, IconAboutDev, IconAccount, IconBack, IconClose, IconMenu, IconMore, IconPinSolid, IconSearch, IconUserPlus, IconVersion, IconWalkie } from '../components/Icons'
+import { AboutDevSheet, BlockedSheet } from '../components/SettingsSheets'
+import { isNative, SITE_ORIGIN } from '../lib/native'
 import { currentPosition } from '../lib/geo'
 import { ProfileSkeleton } from '../components/Loader'
 
 /* ---------- shared pieces ---------- */
+
+/** 版本資訊 in 設定與動態: keep in step with MARKETING_VERSION in the iOS project. */
+const APP_VERSION = '1.0'
+/** 帳號綁定: the login the account belongs to. */
+const PROVIDER_NAME: Record<User['provider'], string> = { google: 'Google', apple: 'Apple', line: 'LINE' }
 
 const GENDER_EN: Record<Gender, string> = { male: 'Men', female: 'Women', other: 'Other' }
 
@@ -119,17 +125,21 @@ export function MyProfile() {
  * (收藏球場, 刊登賽事, 訊息通知, 聯繫開發者, 管理後台), then 登出 and 刪除帳號.
  */
 function ProfileMenu({ onClose }: { onClose: () => void }) {
-  const { logout, deleteAccount } = useStore()
+  const { db, logout, deleteAccount, addAccount } = useStore()
   const me = useMe()
   const nav = useNavigate()
   const { confirm, toast } = useUI()
   const [deleting, setDeleting] = useState(false)
+  /** 已封鎖的用戶 or 關於開發者, open over 設定與動態 */
+  const [sub, setSub] = useState<'blocked' | 'about' | null>(null)
+  const admin = isAdmin(me.id)
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // Escape closes what's on top first
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (sub ? setSub(null) : onClose())
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, sub])
 
   const onLogout = async () => {
     onClose()
@@ -165,38 +175,87 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
     nav('/login', { replace: true })
   }
 
+  const onAdd = async () => {
+    onClose()
+    const res = await addAccount()
+    if (!res.ok) return toast(res.error)
+    nav('/login', { replace: true })
+  }
+
+  const legal = (page: string) => (isNative ? SITE_ORIGIN : '') + page
+
   return (
+    <>
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet pf-menu" role="dialog" aria-modal="true" aria-labelledby="pf-menu-title" onClick={(e) => e.stopPropagation()}>
-        <span className="pf-menu-grip" aria-hidden />
-        <h2 id="pf-menu-title" className="pf-menu-title">Hooper 休息室</h2>
-        <nav className="pf-menu-list" aria-label="選單">
-          <Link to="/me/courts" className="pf-menu-item" onClick={onClose}>
-            <span className="pf-menu-icon"><FigmaCourt width={38} /></span>
-            收藏球場
+      <div className="sheet st-sheet st-menu" role="dialog" aria-modal="true" aria-labelledby="st-title" onClick={(e) => e.stopPropagation()}>
+        <header className="st-head">
+          <button type="button" className="st-close" onClick={onClose} aria-label="關閉"><IconClose width={24} height={24} /></button>
+          <h2 id="st-title">設定與動態</h2>
+        </header>
+
+        <section className="st-group" aria-labelledby="st-g-lounge">
+          <h3 id="st-g-lounge">HOOPER 休息室</h3>
+          <Link to="/me/courts" className="st-item" onClick={onClose}>
+            <span className="st-icon"><FigmaCourt width={44} /></span>收藏球場
           </Link>
-          <Link to="/me/events" className="pf-menu-item" onClick={onClose}>
-            <span className="pf-menu-icon"><IconTrophy /></span>
-            刊登賽事
+          <Link to="/me/events" className="st-item" onClick={onClose}>
+            <span className="st-icon"><FigmaBillboard /></span>刊登賽事
           </Link>
+        </section>
+
+        <section className="st-group" aria-labelledby="st-g-account">
+          <h3 id="st-g-account">帳號與隱私</h3>
           <NotificationsItem />
-          <Link to="/me/feedback" className="pf-menu-item" onClick={onClose}>
-            <span className="pf-menu-icon"><IconFeedback /></span>
-            聯繫開發者
+          <div className="st-item static">
+            <span className="st-icon"><IconAccount /></span>帳號綁定
+            <span className="st-value">{PROVIDER_NAME[me.provider]}</span>
+          </div>
+          <button type="button" className="st-item" onClick={() => setSub('blocked')}>
+            <span className="st-icon"><FigmaBlock /></span>已封鎖的用戶
+            {(db.blocked?.length ?? 0) > 0 && <span className="st-value">{db.blocked!.length}</span>}
+          </button>
+        </section>
+
+        <section className="st-group" aria-labelledby="st-g-support">
+          <h3 id="st-g-support">支援與條款</h3>
+          <a href={legal('/terms.html')} target="_blank" rel="noreferrer" className="st-item">
+            <span className="st-icon"><FigmaTerms /></span>服務條款
+          </a>
+          <a href={legal('/privacy.html')} target="_blank" rel="noreferrer" className="st-item">
+            <span className="st-icon"><FigmaPrivacy /></span>隱私權政策
+          </a>
+          <Link to="/me/feedback" className="st-item" onClick={onClose}>
+            <span className="st-icon"><FigmaContactDev /></span>聯繫開發者
           </Link>
-          {isAdmin(me.id) && (
-            <Link to="/admin" className="pf-menu-item" onClick={onClose}>
-              <span className="pf-menu-icon"><FigmaGear width={24} height={24} /></span>
-              管理後台
+        </section>
+
+        <section className="st-group" aria-labelledby="st-g-dev">
+          <h3 id="st-g-dev">{admin ? '開發者/管理員' : '開發者'}</h3>
+          {admin && (
+            <Link to="/admin" className="st-item" onClick={onClose}>
+              <span className="st-icon"><FigmaBackEnd /></span>管理後台
             </Link>
           )}
-        </nav>
-        <div className="pf-menu-end">
-          <button className="me-logout" onClick={onLogout}>登出</button>
-          <button className="me-delete" onClick={onDelete} disabled={deleting}>{deleting ? '刪除中…' : '刪除帳號'}</button>
-        </div>
+          <div className="st-item static">
+            <span className="st-icon"><IconVersion /></span>版本資訊
+            <span className="st-value">{APP_VERSION}</span>
+          </div>
+          <button type="button" className="st-item" onClick={() => setSub('about')}>
+            <span className="st-icon"><IconAboutDev /></span>關於開發者
+          </button>
+        </section>
+
+        <section className="st-group st-sign" aria-labelledby="st-g-sign">
+          <h3 id="st-g-sign">登入</h3>
+          <button type="button" className="st-link add" onClick={onAdd}>新增帳號</button>
+          <button type="button" className="st-link danger" onClick={onLogout}>登出</button>
+          <button type="button" className="st-link danger" onClick={onDelete} disabled={deleting}>{deleting ? '刪除中…' : '刪除帳號'}</button>
+        </section>
       </div>
     </div>
+    {sub === 'blocked' && <BlockedSheet onClose={() => setSub(null)} />}
+    {sub === 'about' && <AboutDevSheet onClose={() => setSub(null)} />}
+    </>
   )
 }
 
@@ -242,8 +301,8 @@ function NotificationsItem() {
   }
 
   return (
-    <button type="button" className="pf-menu-item" onClick={onTap} disabled={busy} role="switch" aria-checked={pushOn}>
-      <span className="pf-menu-icon"><IconBell /></span>
+    <button type="button" className="st-item" onClick={onTap} disabled={busy} role="switch" aria-checked={pushOn}>
+      <span className="st-icon"><FigmaNotifications width={24} height={24} /></span>
       訊息通知
       <span className={'toggle' + (pushOn ? ' on' : '')} aria-hidden><i /></span>
     </button>
@@ -622,11 +681,12 @@ const IconCheckCircle = () => (
 
 export function UserProfile() {
   const { id } = useParams()
-  const { db, sendFriendRequest, acceptFriend, removeFriend, sendMessage } = useStore()
+  const { db, sendFriendRequest, acceptFriend, removeFriend, sendMessage, blockUser, unblockUser } = useStore()
   const me = useMe()
   const nav = useNavigate()
   const { confirm, toast } = useUI()
   const [inviting, setInviting] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   // someone the app has not loaded yet (e.g. a profile opened from a link) is fetched
   const { user, loading } = useUser(id)
 
@@ -634,6 +694,24 @@ export function UserProfile() {
   if (user.id === me.id) return <Navigate to="/me" replace />
 
   const status = friendStatus(db, me.id, user.id)
+  const blocked = (db.blocked ?? []).some((b) => b.id === user.id)
+
+  const onBlock = async () => {
+    setMoreOpen(false)
+    if (blocked) {
+      const r = await unblockUser(user.id)
+      return toast(r.ok ? `已解除封鎖 ${user.displayName}` : r.error)
+    }
+    const sure = await confirm({
+      title: `封鎖 ${user.displayName}？`,
+      message: '對方將無法傳訊息給你、加你好友或加入你開的球局，你們也會互相看不到檔案與聊天紀錄。好友關係會一併解除。對方不會收到通知。',
+      confirmText: '封鎖',
+      danger: true,
+    })
+    if (!sure) return
+    const r = await blockUser(user.id)
+    toast(r.ok ? `已封鎖 ${user.displayName}` : r.error)
+  }
   const recruiting = recruitingHostedBy(db, me.id).filter((g) => !g.playerIds.includes(user.id))
 
   const onFriend = async () => {
@@ -680,12 +758,21 @@ export function UserProfile() {
           <span className="wordmark">HOOPER PROFILE</span>
           <span className="gmap-sub">球友檔案</span>
         </h1>
+        <button type="button" className="gmap-back up-more" onClick={() => setMoreOpen(true)} aria-label="更多">
+          <IconMore width={22} height={22} />
+        </button>
       </header>
 
       <div className="page pf-page me-layout up-layout">
         <div className="me-side">
           <PlayerCard user={user} own={false} />
-          {/* 好友 · 傳訊息 · 邀請打球 (the round one) */}
+          {blocked ? (
+            <div className="up-blocked">
+              <p>你已封鎖這位球友</p>
+              <button type="button" className="glass-chip" onClick={onBlock}>解除封鎖</button>
+            </div>
+          ) : (
+          // 好友 · 傳訊息 · 邀請打球 (the round one)
           <div className="up-actions">
             <button className={'up-btn' + (status === 'friends' || status === 'incoming' ? ' solid' : '')} onClick={onFriend} disabled={status === 'outgoing'}>
               {friendBtn.icon} {friendBtn.label}
@@ -697,9 +784,22 @@ export function UserProfile() {
               <FigmaInvite width={30} height={17} />
             </button>
           </div>
+          )}
         </div>
-        <PlayerShelves userId={user.id} name={user.displayName} />
+        {!blocked && <PlayerShelves userId={user.id} name={user.displayName} />}
       </div>
+
+      {moreOpen && (
+        <div className="sheet-backdrop" onClick={() => setMoreOpen(false)}>
+          <div className="sheet glass-sheet" role="dialog" aria-modal="true" aria-label={`${user.displayName} 的選項`} onClick={(e) => e.stopPropagation()}>
+            <div className="stack-8">
+              <button className="sheet-option" onClick={onBlock}>
+                <b className={blocked ? '' : 'pl-danger'}>{blocked ? '解除封鎖' : `封鎖 ${user.displayName}`}</b>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {inviting && (
         <div className="sheet-backdrop" onClick={() => setInviting(false)}>
