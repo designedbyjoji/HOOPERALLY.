@@ -18,3 +18,18 @@ export const fontsReady: Promise<void> =
         new Promise<void>((r) => setTimeout(r, 2500)),
       ]).catch(() => undefined)
     : Promise.resolve()
+
+/**
+ * 賽事錄影's team and game names are drawn in Dela Gothic, often in Chinese, and each character
+ * can sit in its own small file. Fetch the saved names' files now, without holding the app, so the
+ * scorebug has them by the time it opens instead of drawing a fallback font first.
+ */
+if (typeof document !== 'undefined' && document.fonts) {
+  try {
+    const bug = JSON.parse(localStorage.getItem('hooperally.gamecam') ?? 'null') as { game?: string; away?: string; home?: string } | null
+    const names = `${bug?.game ?? ''}${bug?.away ?? ''}${bug?.home ?? ''}`.toUpperCase().replace(/\s/g, '')
+    if (names) document.fonts.load("400 20px 'Dela Gothic One'", names).catch(() => {})
+  } catch {
+    // no saved scorebug, or storage is off
+  }
+}

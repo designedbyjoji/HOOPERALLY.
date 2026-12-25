@@ -3790,19 +3790,9 @@ span.gd-host-chip:hover { background-color: transparent; }
 .gc-pad-btn:active { transform: scale(.92); background: rgb(255 255 255 / .3); }
 .gc-pad-btn:focus-visible { outline: 2px solid #ffd60a; outline-offset: 1px; }
 .gc-pad.tall .gc-pad-btn { min-width: 52px; height: 42px; font-size: 17px; }
-/* 「−N 復原」: on each team's outer side, so its +1 +2 +3 stay where the thumb expects them */
-.gc-pad-undo {
-  height: 34px; padding: 0 10px; border-radius: 8px; white-space: nowrap;
-  background: #fff; color: #161616;
-  font-size: 13px; font-weight: 700; letter-spacing: .06em;
-  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  animation: sb-undo-in .2s ease-out;
-}
-.gc-pad-undo:active { transform: scale(.92); }
-.gc-pad-undo:focus-visible { outline: 2px solid #ffd60a; outline-offset: 1px; }
-.gc-pad:not(.beside) .gc-pad-team.away .gc-pad-undo { order: 1; }
-.gc-pad.beside { align-items: flex-end; }
-.gc-pad.tall .gc-pad-undo { height: 42px; font-size: 14px; }
+/* −N: stands in for the +1 a few seconds after an add */
+.gc-pad-btn.undo { background: #fff; color: #161616; animation: sb-undo-in .2s ease-out; }
+.gc-pad-btn.undo:active { background: #ddd; }
 
 .gc-back {
   position: absolute; top: var(--gc-t); left: var(--gc-l); z-index: 2;

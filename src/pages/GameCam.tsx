@@ -27,7 +27,7 @@ import { WordmarkLoader } from '../components/Loader'
  */
 
 const HOLD_MS = 500
-/** how long a team's 「−N 復原」 chip stays after points are added */
+/** how long a team's −N button stays (in place of its +1) after points are added */
 const UNDO_MS = 4000
 const BITRATE = 6_000_000
 
@@ -180,7 +180,7 @@ export function GameCam() {
   }, [running])
 
   const name = (side: Side) => b[side].trim() || (side === 'away' ? 'AWAY' : 'HOME')
-  // the points just added, per team, newest last: the 「−N 復原」 chip takes them back one by one,
+  // the points just added, per team, newest last: the −N button (in the +1's place) takes them back one by one,
   // and goes away a few seconds after the last add or undo
   const [undo, setUndo] = useState<Record<Side, number[]>>({ away: [], home: [] })
   const undoTimers = useRef<Record<Side, number | undefined>>({ away: undefined, home: undefined })
@@ -502,8 +502,8 @@ function ZoomControl({ tall, zoom, range, presets, dial, onZoom, onDial }: {
 
 /**
  * Each team's +1 / +2 / +3 above the scorebug: page buttons, not on the canvas, so they are never in
- * the recording. +3 plays the scorebug's three-pointer. Right after an add, the team also gets a
- * 「−N 復原」 chip that takes the last add back (on the outer side, so the +1 +2 +3 never move).
+ * the recording. +3 plays the scorebug's three-pointer. Right after an add, the team's +1 turns into a
+ * white −N for a few seconds that takes the last add back.
  */
 function ScorePad({ name, onScore, undo, onUndo, style, tall, side: beside }: {
   name: (s: Side) => string
@@ -521,16 +521,17 @@ function ScorePad({ name, onScore, undo, onUndo, style, tall, side: beside }: {
     <div className={'gc-pad' + (tall ? ' tall' : '') + (beside ? ' beside' : '')} style={style}>
       {(['away', 'home'] as const).map((side) => (
         <div key={side} className={'gc-pad-team ' + side} role="group" aria-label={`${name(side)} 加分`}>
-          {undo[side].length > 0 && (
-            <button className="gc-pad-undo" onClick={() => onUndo(side)} aria-label={`${name(side)} 扣回 ${undo[side].at(-1)} 分`}>
-              −{undo[side].at(-1)} 復原
-            </button>
+          {[1, 2, 3].map((d) =>
+            d === 1 && undo[side].length > 0 ? (
+              <button key="undo" className="gc-pad-btn undo" onClick={() => onUndo(side)} aria-label={`${name(side)} 扣回 ${undo[side].at(-1)} 分`}>
+                −{undo[side].at(-1)}
+              </button>
+            ) : (
+              <button key={d} className={'gc-pad-btn' + (d === 3 ? ' three' : '')} onClick={() => onScore(side, d)} aria-label={`${name(side)} 加 ${d} 分`}>
+                +{d}
+              </button>
+            ),
           )}
-          {[1, 2, 3].map((d) => (
-            <button key={d} className={'gc-pad-btn' + (d === 3 ? ' three' : '')} onClick={() => onScore(side, d)} aria-label={`${name(side)} 加 ${d} 分`}>
-              +{d}
-            </button>
-          ))}
         </div>
       ))}
     </div>
