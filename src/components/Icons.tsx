@@ -19,6 +19,8 @@ import termsSvg from '../assets/icons/terms of service.svg?raw'
 import privacySvg from '../assets/icons/privacy.svg?raw'
 import contactDevSvg from '../assets/icons/contact developer.svg?raw'
 import backEndSvg from '../assets/icons/back-end.svg?raw'
+import versionSvg from '../assets/icons/version.svg?raw'
+import aboutDevSvg from '../assets/icons/about developer.svg?raw'
 
 type P = SVGProps<SVGSVGElement>
 const base = (p: P) => ({
@@ -292,6 +294,8 @@ const TERMS = restroke(termsSvg)
 const PRIVACY = restroke(privacySvg)
 const CONTACT_DEV = restroke(contactDevSvg)
 const BACK_END = restroke(backEndSvg)
+const VERSION = restroke(versionSvg)
+const ABOUT_DEV = restroke(aboutDevSvg)
 
 export const FigmaScoreboard = (p: { width?: number; height?: number }) => <SvgFile svg={SCOREBOARD} {...p} />
 export const FigmaTactics = (p: { width?: number; height?: number }) => <SvgFile svg={TACTICS} {...p} />
@@ -316,18 +320,14 @@ export const FigmaTerms = ({ width = 26, height = 26 }: { width?: number; height
 export const FigmaPrivacy = ({ width = 21, height = 25 }: { width?: number; height?: number }) => <SvgFile svg={PRIVACY} width={width} height={height} />
 export const FigmaContactDev = ({ width = 25, height = 25 }: { width?: number; height?: number }) => <SvgFile svg={CONTACT_DEV} width={width} height={height} />
 export const FigmaBackEnd = ({ width = 26, height = 27 }: { width?: number; height?: number }) => <SvgFile svg={BACK_END} width={width} height={height} />
-/* stand-ins until their Figma files are in src/assets/icons: 帳號綁定, 版本資訊, 關於開發者 */
+/* 版本資訊, 關於開發者 (src/assets/icons); 帳號綁定 is a stand-in until its file is there */
 export const IconAccount = (p: P) => (
   <svg width={26} height={26} viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}>
     <path fillRule="evenodd" d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21ZM12 5.5a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2Zm0 15a8.4 8.4 0 0 1-6.3-2.85c.9-1.95 3.3-3.15 6.3-3.15s5.4 1.2 6.3 3.15A8.4 8.4 0 0 1 12 20.5Z" />
   </svg>
 )
-export const IconVersion = (p: P) => (
-  <svg {...base(p)} strokeWidth={1.5}><rect x="3.5" y="8.5" width="9" height="12.5" rx="1.5" /><path d="M9 8.5V4.5A1.5 1.5 0 0 1 10.5 3h3M17 3h1.5A1.5 1.5 0 0 1 20 4.5v10a1.5 1.5 0 0 1-1.5 1.5h-6" /></svg>
-)
-export const IconAboutDev = (p: P) => (
-  <svg {...base(p)} strokeWidth={1.4}><circle cx="9.5" cy="6.5" r="3.5" /><path d="M2.5 20.5c0-3.9 3.1-7 7-7 1.6 0 3 .5 4.2 1.4" /><path d="M18 21v-4.5M18 16.5c0-2-1.4-3.2-3.4-3.2 0 2 1.4 3.2 3.4 3.2ZM18 18c0-1.7 1.2-2.8 3-2.8 0 1.7-1.2 2.8-3 2.8Z" /></svg>
-)
+export const FigmaVersion = ({ width = 22, height = 25 }: { width?: number; height?: number }) => <SvgFile svg={VERSION} width={width} height={height} />
+export const FigmaAboutDev = ({ width = 28, height = 27 }: { width?: number; height?: number }) => <SvgFile svg={ABOUT_DEV} width={width} height={height} />
 export const FigmaCourt = ({ width = 60 }: { width?: number }) => <img className="svg-file" src={courtPng} width={width} alt="" />
 
 /** Apple logo, for Sign in with Apple and the account badge. Takes the text colour. */

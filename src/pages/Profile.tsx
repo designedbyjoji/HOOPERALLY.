@@ -15,7 +15,7 @@ import { ShareProfileButton } from '../components/ShareProfile'
 import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { MyShelves, PlayerShelves } from '../components/ProfileShelves'
-import { AppleLogo, FigmaBackEnd, FigmaBillboard, FigmaBlock, FigmaCamera, FigmaContactDev, FigmaCourt, FigmaGear, FigmaInvite, FigmaNotifications, FigmaPrivacy, FigmaTerms, IconAboutDev, IconAccount, IconBack, IconClose, IconMenu, IconMore, IconPinSolid, IconSearch, IconUserPlus, IconVersion, IconWalkie } from '../components/Icons'
+import { AppleLogo, FigmaBackEnd, FigmaBillboard, FigmaBlock, FigmaCamera, FigmaAboutDev, FigmaContactDev, FigmaCourt, FigmaGear, FigmaInvite, FigmaNotifications, FigmaPrivacy, FigmaTerms, FigmaVersion, IconAccount, IconBack, IconClose, IconMenu, IconMore, IconPinSolid, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 import { AboutDevSheet, BlockedSheet } from '../components/SettingsSheets'
 import { isNative, SITE_ORIGIN } from '../lib/native'
 import { currentPosition } from '../lib/geo'
@@ -187,69 +187,69 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
   return (
     <>
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet st-sheet st-menu" role="dialog" aria-modal="true" aria-labelledby="st-title" onClick={(e) => e.stopPropagation()}>
-        <header className="st-head">
-          <button type="button" className="st-close" onClick={onClose} aria-label="關閉"><IconClose width={24} height={24} /></button>
-          <h2 id="st-title">設定與動態</h2>
+      <div className="sheet sg-sheet sg-menu" role="dialog" aria-modal="true" aria-labelledby="sg-title" onClick={(e) => e.stopPropagation()}>
+        <header className="sg-head">
+          <button type="button" className="sg-close" onClick={onClose} aria-label="關閉"><IconClose width={24} height={24} /></button>
+          <h2 id="sg-title">設定與動態</h2>
         </header>
 
-        <section className="st-group" aria-labelledby="st-g-lounge">
-          <h3 id="st-g-lounge">HOOPER 休息室</h3>
-          <Link to="/me/courts" className="st-item" onClick={onClose}>
-            <span className="st-icon"><FigmaCourt width={44} /></span>收藏球場
+        <section className="sg-group" aria-labelledby="sg-g-lounge">
+          <h3 id="sg-g-lounge">HOOPER 休息室</h3>
+          <Link to="/me/courts" className="sg-item" onClick={onClose}>
+            <span className="sg-icon"><FigmaCourt width={44} /></span>收藏球場
           </Link>
-          <Link to="/me/events" className="st-item" onClick={onClose}>
-            <span className="st-icon"><FigmaBillboard /></span>刊登賽事
+          <Link to="/me/events" className="sg-item" onClick={onClose}>
+            <span className="sg-icon"><FigmaBillboard /></span>刊登賽事
           </Link>
         </section>
 
-        <section className="st-group" aria-labelledby="st-g-account">
-          <h3 id="st-g-account">帳號與隱私</h3>
+        <section className="sg-group" aria-labelledby="sg-g-account">
+          <h3 id="sg-g-account">帳號與隱私</h3>
           <NotificationsItem />
-          <div className="st-item static">
-            <span className="st-icon"><IconAccount /></span>帳號綁定
-            <span className="st-value">{PROVIDER_NAME[me.provider]}</span>
+          <div className="sg-item static">
+            <span className="sg-icon"><IconAccount /></span>帳號綁定
+            <span className="sg-value">{PROVIDER_NAME[me.provider]}</span>
           </div>
-          <button type="button" className="st-item" onClick={() => setSub('blocked')}>
-            <span className="st-icon"><FigmaBlock /></span>已封鎖的用戶
-            {(db.blocked?.length ?? 0) > 0 && <span className="st-value">{db.blocked!.length}</span>}
+          <button type="button" className="sg-item" onClick={() => setSub('blocked')}>
+            <span className="sg-icon"><FigmaBlock /></span>已封鎖的用戶
+            {(db.blocked?.length ?? 0) > 0 && <span className="sg-value">{db.blocked!.length}</span>}
           </button>
         </section>
 
-        <section className="st-group" aria-labelledby="st-g-support">
-          <h3 id="st-g-support">支援與條款</h3>
-          <a href={legal('/terms.html')} target="_blank" rel="noreferrer" className="st-item">
-            <span className="st-icon"><FigmaTerms /></span>服務條款
+        <section className="sg-group" aria-labelledby="sg-g-support">
+          <h3 id="sg-g-support">支援與條款</h3>
+          <a href={legal('/terms.html')} target="_blank" rel="noreferrer" className="sg-item">
+            <span className="sg-icon"><FigmaTerms /></span>服務條款
           </a>
-          <a href={legal('/privacy.html')} target="_blank" rel="noreferrer" className="st-item">
-            <span className="st-icon"><FigmaPrivacy /></span>隱私權政策
+          <a href={legal('/privacy.html')} target="_blank" rel="noreferrer" className="sg-item">
+            <span className="sg-icon"><FigmaPrivacy /></span>隱私權政策
           </a>
-          <Link to="/me/feedback" className="st-item" onClick={onClose}>
-            <span className="st-icon"><FigmaContactDev /></span>聯繫開發者
+          <Link to="/me/feedback" className="sg-item" onClick={onClose}>
+            <span className="sg-icon"><FigmaContactDev /></span>聯繫開發者
           </Link>
         </section>
 
-        <section className="st-group" aria-labelledby="st-g-dev">
-          <h3 id="st-g-dev">{admin ? '開發者/管理員' : '開發者'}</h3>
+        <section className="sg-group" aria-labelledby="sg-g-dev">
+          <h3 id="sg-g-dev">{admin ? '開發者/管理員' : '開發者'}</h3>
           {admin && (
-            <Link to="/admin" className="st-item" onClick={onClose}>
-              <span className="st-icon"><FigmaBackEnd /></span>管理後台
+            <Link to="/admin" className="sg-item" onClick={onClose}>
+              <span className="sg-icon"><FigmaBackEnd /></span>管理後台
             </Link>
           )}
-          <div className="st-item static">
-            <span className="st-icon"><IconVersion /></span>版本資訊
-            <span className="st-value">{APP_VERSION}</span>
+          <div className="sg-item static">
+            <span className="sg-icon"><FigmaVersion /></span>版本資訊
+            <span className="sg-value">{APP_VERSION}</span>
           </div>
-          <button type="button" className="st-item" onClick={() => setSub('about')}>
-            <span className="st-icon"><IconAboutDev /></span>關於開發者
+          <button type="button" className="sg-item" onClick={() => setSub('about')}>
+            <span className="sg-icon"><FigmaAboutDev /></span>關於開發者
           </button>
         </section>
 
-        <section className="st-group st-sign" aria-labelledby="st-g-sign">
-          <h3 id="st-g-sign">登入</h3>
-          <button type="button" className="st-link add" onClick={onAdd}>新增帳號</button>
-          <button type="button" className="st-link danger" onClick={onLogout}>登出</button>
-          <button type="button" className="st-link danger" onClick={onDelete} disabled={deleting}>{deleting ? '刪除中…' : '刪除帳號'}</button>
+        <section className="sg-group sg-sign" aria-labelledby="sg-g-sign">
+          <h3 id="sg-g-sign">登入</h3>
+          <button type="button" className="sg-link add" onClick={onAdd}>新增帳號</button>
+          <button type="button" className="sg-link danger" onClick={onLogout}>登出</button>
+          <button type="button" className="sg-link danger" onClick={onDelete} disabled={deleting}>{deleting ? '刪除中…' : '刪除帳號'}</button>
         </section>
       </div>
     </div>
@@ -301,8 +301,8 @@ function NotificationsItem() {
   }
 
   return (
-    <button type="button" className="st-item" onClick={onTap} disabled={busy} role="switch" aria-checked={pushOn}>
-      <span className="st-icon"><FigmaNotifications width={24} height={24} /></span>
+    <button type="button" className="sg-item" onClick={onTap} disabled={busy} role="switch" aria-checked={pushOn}>
+      <span className="sg-icon"><FigmaNotifications width={24} height={24} /></span>
       訊息通知
       <span className={'toggle' + (pushOn ? ' on' : '')} aria-hidden><i /></span>
     </button>
