@@ -167,8 +167,9 @@ function AppRoutes() {
       <Route element={<RequireAuth />}>
         <Route path="/welcome" element={<Welcome />} />
         {/* full screen camera: no nav. The box is what the page slide moves the camera out of (lib/pageTransition.ts) */}
-        <Route path="/gamecam" element={<div className="cam-route"><GameCam /></div>} />
-        <Route path="/gamecam/edit" element={<div className="cam-route"><GameEdit /></div>} />
+        <Route path="/gamecam" element={<div key="cam" className="cam-route"><GameCam /></div>} />
+        {/* each its own box (key): the slide moves the old page's nodes out, so React mustn't reuse the box */}
+        <Route path="/gamecam/edit" element={<div key="edit" className="cam-route"><GameEdit /></div>} />
         <Route element={<Shell />}>
           <Route path="/" element={<Home />} />
           <Route path="/explore" element={<Explore />} />

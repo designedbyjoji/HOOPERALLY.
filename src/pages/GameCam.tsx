@@ -401,7 +401,20 @@ export function GameCam() {
         </div>
       )}
 
-      <button ref={bugBtn} className="gc-bug-btn" onClick={() => setSettings(true)}>
+      {/* 匯入: bottom left, as the phone's camera keeps its last picture */}
+      {hasGameClip && rec.phase === 'idle' && (
+        <button type="button" className="gc-lib" onClick={() => void importVideo()} aria-label="從相簿選比賽影片，重看、挑精華">
+          {thumb?.image ? (
+            <img src={thumb.image} alt="" />
+          ) : (
+            <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="3" y="4" width="18" height="16" rx="3" /><path d="m10 9.5 4.5 2.5-4.5 2.5z" fill="currentColor" />
+            </svg>
+          )}
+        </button>
+      )}
+
+      <button ref={bugBtn} className={'gc-bug-btn' + (hasGameClip ? ' by-lib' : '')} onClick={() => setSettings(true)}>
         <IconBack width={20} height={20} />
         <span>SCOREBUG</span>
       </button>
@@ -418,17 +431,6 @@ export function GameCam() {
         >
           <span className="gc-rec-dot" aria-hidden />
         </button>
-        {hasGameClip && rec.phase === 'idle' && (
-          <button type="button" className="gc-lib" onClick={() => void importVideo()} aria-label="從相簿選比賽影片，重看、挑精華">
-            {thumb?.image ? (
-              <img src={thumb.image} alt="" />
-            ) : (
-              <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <rect x="3" y="4" width="18" height="16" rx="3" /><path d="m10 9.5 4.5 2.5-4.5 2.5z" fill="currentColor" />
-              </svg>
-            )}
-          </button>
-        )}
         {live && (
           <button type="button" className="gc-mark" onClick={markHighlight} aria-label={`標記精華${rec.markCount ? `（已標記 ${rec.markCount} 個）` : ''}`}>
             <span>精華</span>

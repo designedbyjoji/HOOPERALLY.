@@ -5544,17 +5544,19 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .admin-return-area:focus { border-color: rgb(255 255 255 / .4); }
 
 /* ---------- 賽事錄影: 匯入 (a video from the library) ----------
-   the button by the record button: the newest video in the library (or a video icon), under it
-   sideways like the phone's camera, to its left upright (where 精華 is on the right while recording) */
+   bottom left: the newest video in the library (or a video icon), as the phone's camera keeps its last picture */
 .gc-lib {
-  position: absolute; right: 9px; top: calc(50% + 37px + 18px);
-  display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 14px; overflow: hidden;
+  position: absolute; left: var(--gc-l); bottom: var(--gc-b); z-index: 2;
+  display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border-radius: 12px; overflow: hidden;
   border: 2px solid rgb(255 255 255 / .85); background: rgb(0 0 0 / .4); color: #fff;
   -webkit-tap-highlight-color: transparent; transition: transform .1s;
 }
 .gc-lib:active { transform: scale(.92); }
 .gc-lib img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.gc-page.tall .gc-lib { top: auto; right: calc(50% + 37px + 26px); bottom: 9px; }
+/* sideways the SCOREBUG button is bottom left too: it moves over beside it */
+.gc-bug-btn.by-lib { left: calc(var(--gc-l) + 52px + 12px); }
+/* upright: level with the record button, as on the phone's camera */
+.gc-page.tall .gc-lib { left: calc(var(--gc-l) + 10px); bottom: calc(var(--gc-b) + 12px + 11px); }
 .gc-set-remove { align-self: center; margin-top: calc(28 * var(--u)); }
 
 /* the editor: top bar, the picture (still), then the 精華 picked, the timeline and the buttons */
