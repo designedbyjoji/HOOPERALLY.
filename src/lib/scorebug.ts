@@ -384,11 +384,12 @@ const rolls: Partial<Record<Side, { from: number; to: number; at: number }>> = {
 const seen: Partial<Record<Side, number>> = {}
 
 /*
- * A three (the +3 button: the score goes up by 3 at once): its team's part of the scorebug is wiped
- * over by a team-colour panel with a row of 3s sweeping across it, which wipes away again to show
- * the score rolling up from before the three.
+ * A three (the +3 button: the score goes up by 3 at once): a slanted team-colour panel with a white
+ * edge sweeps over its team's part of the scorebug; a single slanted 3 steps quickly across it, each
+ * new one in as the last fades away (3 · 3 · 3 …); then the panel sweeps on out the same way, and the
+ * score under it has already gone up by 3. About 0.9 s in all.
  */
-const THREE = { in: 280, lead: 70, outAt: 1450, out: 300 }
+const THREE = { in: 170, lead: 45, run: 120, runFor: 580, outAt: 730, out: 190 }
 const THREE_MS = THREE.outAt + THREE.out + THREE.lead
 const threes: Partial<Record<Side, number>> = {}
 
@@ -423,13 +424,12 @@ function rollKey(t: number): string {
 }
 
 const outCubic = (p: number) => 1 - (1 - p) ** 3
-const inCubic = (p: number) => p ** 3
 const clamp01 = (p: number) => Math.min(1, Math.max(0, p))
 
 /**
- * The three's panel over a team's part of the scorebug (x, y, w, h, in bug units), coming in from
- * the left (`fromLeft`) or the right and leaving the same way it went: a white edge runs just ahead
- * of it in and just behind it out.
+ * The three's panel over a team's part of the scorebug (x, y, w, h, in bug units), coming in from the
+ * left (`fromLeft`) or the right and leaving the same way it went, a white edge just ahead of it in and
+ * just behind it out. The 3s step across in the same direction.
  */
 function drawThree(ctx: CanvasRenderingContext2D, side: Side, t: number, x: number, y: number, w: number, h: number, fromLeft = true) {
   const at = threes[side]
@@ -437,9 +437,9 @@ function drawThree(ctx: CanvasRenderingContext2D, side: Side, t: number, x: numb
   const e = t - at
   if (e < 0 || e >= THREE_MS) return
   const slant = h * 0.38
+  const X = (d: number) => (fromLeft ? x + d : x + w - d)
   // a slanted slab between a trailing and a leading edge, measured from where it comes in
   const slab = (trail: number, lead: number) => {
-    const X = (d: number) => (fromLeft ? x + d : x + w - d)
     ctx.beginPath()
     ctx.moveTo(X(trail), y + h)
     ctx.lineTo(X(trail + slant), y)
@@ -467,66 +467,47 @@ function drawThree(ctx: CanvasRenderingContext2D, side: Side, t: number, x: numb
   slab(trail, lead)
   ctx.clip()
   const g = ctx.createLinearGradient(x, y, x + w, y + h)
-  const c = teamColor(side)
-  g.addColorStop(0, c)
+  g.addColorStop(0, teamColor(side))
   g.addColorStop(1, side === 'away' ? '#22508f' : '#7a2523')
   ctx.fillStyle = g
   ctx.fillRect(x, y, w, h)
-  // fine diagonal lines drifting along, for texture
+  // fine diagonal lines, for texture
   ctx.strokeStyle = 'rgba(255,255,255,.07)'
   ctx.lineWidth = 3
-  const drift = (e / 40) % 12
   ctx.beginPath()
-  for (let d = -h - 12 + drift; d < w + 12; d += 12) {
+  for (let d = -h; d < w + 12; d += 12) {
     ctx.moveTo(x + d, y + h)
     ctx.lineTo(x + d + h, y)
   }
   ctx.stroke()
-  // a shine sweeping across once the panel is in
-  const sp = clamp01((e - 420) / 520)
-  if (sp > 0 && sp < 1) {
-    const sx = x - h + (w + h * 2) * inCubic(sp) ** 0.6
-    const sg = ctx.createLinearGradient(sx - h * 0.5, 0, sx + h * 0.5, 0)
-    sg.addColorStop(0, 'rgba(255,255,255,0)')
-    sg.addColorStop(0.5, 'rgba(255,255,255,.35)')
-    sg.addColorStop(1, 'rgba(255,255,255,0)')
-    ctx.fillStyle = sg
-    ctx.beginPath()
-    ctx.moveTo(sx - h * 0.5, y + h)
-    ctx.lineTo(sx - h * 0.1, y)
-    ctx.lineTo(sx + h * 0.5, y)
-    ctx.lineTo(sx + h * 0.1, y + h)
-    ctx.fill()
-  }
 
-  // a row of 3s sweeping across the panel, the way it came in: 3 3 3 3 3 3
-  const tp = clamp01((e - THREE.in * 0.6) / 260)
-  if (tp > 0) {
-    const size = Math.min(h * 0.74, w * 0.5)
-    const pitch = size * 0.92
-    // the row runs on while the panel is up, quickest at first and easing to a glide
-    const run = (e / 1000) * pitch * 2.2 + pitch * 1.6 * outCubic(clamp01(e / 900))
-    const off = run % pitch
-    ctx.save()
-    ctx.globalAlpha = clamp01(tp * 2.5)
+  // 3 · 3 · 3: one at a time across the panel, each fading in as the one before fades out
+  const p = (e - THREE.run) / THREE.runFor
+  if (p >= 0 && p < 1) {
+    const size = Math.min(h * 0.72, w * 0.45)
+    const pitch = size * 0.95
+    const steps = Math.ceil((w + pitch) / pitch) + 1
+    const k = p * steps
+    const step = Math.floor(k)
+    const f = k - step // how far into this step
     ctx.fillStyle = '#fff'
-    ctx.shadowColor = 'rgba(0,0,0,.3)'
-    ctx.shadowOffsetY = size * 0.05
     ctx.font = `${size}px ${DISPLAY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    // a slight lean, like the panel's edges
-    const cy = y + h / 2 + size * 0.04
-    for (let i = -1; i * pitch < w + pitch; i++) {
-      const d = i * pitch + off
-      const cx = fromLeft ? x + d : x + w - d
+    ctx.shadowColor = 'rgba(0,0,0,.3)'
+    ctx.shadowOffsetY = size * 0.05
+    const three = (i: number, alpha: number) => {
+      if (alpha <= 0) return
       ctx.save()
-      ctx.translate(cx, cy)
-      ctx.transform(1, 0, -0.12, 1, 0, 0)
+      ctx.globalAlpha = alpha
+      ctx.translate(X(-pitch / 2 + i * pitch), y + h / 2 + size * 0.04)
+      // leaning with the panel's edges
+      ctx.transform(1, 0, -0.2, 1, 0, 0)
       ctx.fillText('3', 0, 0)
       ctx.restore()
     }
-    ctx.restore()
+    three(step - 1, 0.5 * (1 - clamp01(f / 0.4))) // the last one, going
+    three(step, clamp01(f / 0.25)) // this one, coming
   }
   ctx.restore()
 }
