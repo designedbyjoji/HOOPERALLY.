@@ -296,6 +296,20 @@ function overlay(brand: Brand | null, b: Bug, t: number): HTMLCanvasElement {
   return layer
 }
 
+/**
+ * A video scored after the fact (賽事錄影's 匯入): the brand mark and / or the scorebug alone on a
+ * clear `w` × `h` frame, as they'd show over that video at time `t`. Pass `brand` null for the
+ * scorebug only, or `b` null for the brand only.
+ */
+export function paintOverlay(ctx: CanvasRenderingContext2D, brand: Brand | null, b: Bug | null, t: number, w: number, h: number) {
+  ctx.clearRect(0, 0, w, h)
+  if (brand) drawBrand(ctx, brand, w)
+  if (b) drawBug(ctx, b, t, bugBox(b, w, h))
+}
+
+/** What the scorebug shows at `t`, as text: it needs painting again when this changes. */
+export const overlayKey = (b: Bug, t: number) => bugKey(b, t)
+
 /** room round the big scorebug for its shadow, in bug units */
 export const PANEL_PAD = 14
 
@@ -326,9 +340,9 @@ export function paintPanel(canvas: HTMLCanvasElement, b: Bug, t: number) {
   ctx.drawImage(scratch, 0, 0)
 }
 
-/** HOOPERALLY. | joji, top right (positions from the design, 1544 px wide). */
-function drawBrand(ctx: CanvasRenderingContext2D, { wordmark, credit }: Brand) {
-  const k = FRAME.w / 1544
+/** HOOPERALLY. | joji, top right (positions from the design, 1544 px wide; scaled to a frame `w` wide). */
+function drawBrand(ctx: CanvasRenderingContext2D, { wordmark, credit }: Brand, w = FRAME.w) {
+  const k = w / 1544
   const cy = 57 * k
   ctx.save()
   ctx.shadowColor = 'rgba(0,0,0,.35)'
@@ -393,8 +407,36 @@ const THREE = { in: 170, lead: 45, run: 120, runFor: 580, outAt: 730, out: 190 }
 const THREE_MS = THREE.outAt + THREE.out + THREE.lead
 const threes: Partial<Record<Side, number>> = {}
 
+/** A video scored after the fact: score changes come from its timeline (setScoreMotion), not from what was seen last. */
+let timeline = false
+
+/**
+ * For a video scored after the fact, which can be played, stopped and jumped around: each team's
+ * last score change at or before the moment shown ({ from, to, at }, `at` on the same clock as the
+ * frames), so the roll and the three play as they would have live, wherever the video is. null: back
+ * to noticing changes as they come (live recording).
+ */
+export function setScoreMotion(m: Partial<Record<Side, { from: number; to: number; at: number }>> | null) {
+  timeline = m !== null
+  for (const side of ['away', 'home'] as const) {
+    const x = m?.[side]
+    seen[side] = undefined
+    if (!x) {
+      rolls[side] = undefined
+      threes[side] = undefined
+    } else if (x.to - x.from === 3) {
+      threes[side] = x.at
+      rolls[side] = { from: x.from, to: x.to, at: x.at + THREE.outAt }
+    } else {
+      threes[side] = undefined
+      rolls[side] = { ...x }
+    }
+  }
+}
+
 /** Notes score changes (the first score seen doesn't roll) and threes. */
 function trackScores(b: Bug, t: number) {
+  if (timeline) return
   for (const side of ['away', 'home'] as const) {
     const v = b.score[side]
     const was = seen[side]

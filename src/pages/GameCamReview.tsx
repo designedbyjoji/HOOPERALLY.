@@ -8,6 +8,7 @@ import {
 import type { NativeClip } from '../lib/gameClip'
 import { renderHighlightBackdrop } from '../lib/highlightStory'
 import type { StoryNames } from '../lib/highlightStory'
+import type { Range } from '../lib/gameEdit'
 
 /** A finished 賽事錄影. */
 export interface Clip {
@@ -21,6 +22,10 @@ export interface Clip {
   recovered: boolean
   /** 精華: moments marked while recording, seconds in */
   marks: number[]
+  /** a video from the library (匯入), already a file in the app: no recording to send over */
+  native?: NativeClip
+  /** 匯入's 精華, each with its own start and end (in place of `marks`) */
+  ranges?: Range[]
 }
 
 const mmss = (t: number) => {
@@ -36,7 +41,7 @@ const mmss = (t: number) => {
  * each 精華 as a short clip, and 分享到… (Instagram 限時動態, the phone's share menu). In a browser:
  * 儲存／分享 through the browser as before, and the 精華 jump the video to their moment.
  */
-export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }: {
+export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, cutPart }: {
   clip: Clip
   /** the SCOREBUG's game and team names, for the 限時動態 */
   names: StoryNames
@@ -46,8 +51,12 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }:
   onSaved: () => void
   onClose: () => void
   onDiscard: () => void
+  /** how a 精華 is cut out (匯入: with the scorebug laid over it); a plain cut otherwise */
+  cutPart?: (whole: NativeClip, r: Range) => Promise<NativeClip>
 }) {
   const { toast } = useUI()
+  const imported = !!clip.native
+  const ranges: Range[] = clip.ranges ?? clip.marks.map((at) => ({ start: Math.max(0, at - HIGHLIGHT_BEFORE), end: at + HIGHLIGHT_AFTER }))
   const videoRef = useRef<HTMLVideoElement>(null)
   // the recording as a file in the app (rewrapped to play smoothly), made as soon as this opens
   const native = useRef<Promise<NativeClip> | null>(null)
@@ -58,7 +67,7 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }:
   const [busy, setBusy] = useState<string | null>(null)
   const [sharing, setSharing] = useState<{ clip: NativeClip; title: string } | null>(null)
   // 精華: folded away at first, so the sheet stays short however many were marked
-  const [hlOpen, setHlOpen] = useState(false)
+  const [hlOpen, setHlOpen] = useState(imported)
   // every file made in the app, removed when this closes
   const made = useRef<NativeClip[]>([])
   const cuts = useRef(new Map<number, NativeClip>())
@@ -80,6 +89,7 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }:
   }
 
   const whole = (): Promise<NativeClip> => {
+    if (clip.native) return Promise.resolve(clip.native)
     native.current ??= (async () => {
       setProgress(0)
       try {
@@ -96,7 +106,7 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }:
 
   // in the app: straight away, so the preview plays smoothly and every action after is instant
   useEffect(() => {
-    if (!hasGameClip) return
+    if (!hasGameClip || clip.native) return
     let live = true
     whole().then((c) => live && setReady(c), () => live && setNativeFailed(true))
     return () => { live = false }
@@ -134,33 +144,50 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }:
     if (r.completed) onSaved()
   })
 
-  const highlight = (i: number) => run(`hl${i}`, async () => {
-    const at = clip.marks[i]
-    let part = cuts.current.get(i)
-    if (!part) {
-      part = keep(await cutClip(await whole(), Math.max(0, at - HIGHLIGHT_BEFORE), at + HIGHLIGHT_AFTER))
-      cuts.current.set(i, part)
+  /** the 精華 as a clip of its own, cut once */
+  const part = async (i: number) => {
+    let c = cuts.current.get(i)
+    if (!c) {
+      const r = ranges[i]
+      const src = await whole()
+      c = keep(await (cutPart ? cutPart(src, r) : cutClip(src, r.start, r.end)))
+      cuts.current.set(i, c)
     }
-    setSharing({ clip: part, title: `精華 ${i + 1}` })
+    return c
+  }
+
+  const highlight = (i: number) => run(`hl${i}`, async () => {
+    setSharing({ clip: await part(i), title: `精華 ${i + 1}` })
+  })
+
+  // 匯入: every 精華 into the library, one after another
+  const [allDone, setAllDone] = useState(0)
+  const allToPhotos = () => run('all', async () => {
+    for (let i = 0; i < ranges.length; i++) {
+      setAllDone(i)
+      await saveToPhotos(await part(i))
+    }
+    onSaved()
+    toast(`${ranges.length} 個精華已存到相簿`)
   })
 
   const play = (i: number) => {
     const v = videoRef.current
     if (!v) return
-    v.currentTime = Math.max(0, clip.marks[i] - HIGHLIGHT_BEFORE)
+    v.currentTime = ranges[i].start
     void v.play().catch(() => {})
   }
 
   const shareable = typeof navigator !== 'undefined' && !!navigator.canShare
   // the app plays its own rewrapped file; the browser (or the app if that failed) the recording itself
-  const src = hasGameClip && !nativeFailed ? (ready ? clipSrc(ready) : null) : clip.url
+  const src = clip.native ? clipSrc(clip.native) : hasGameClip && !nativeFailed ? (ready ? clipSrc(ready) : null) : clip.url
 
   return (
-    <div className="sheet-backdrop gc-review-backdrop" onClick={onDiscard}>
+    <div className="sheet-backdrop gc-review-backdrop" onClick={imported ? onClose : onDiscard}>
       <div className="sheet cb-review gc-review" role="dialog" aria-modal="true" aria-labelledby="gc-review-title" onClick={(e) => e.stopPropagation()}>
         {/* stays put; what's under it scrolls */}
         <div className="gc-review-top">
-          <h2 id="gc-review-title">{clip.recovered ? '上次沒存的比賽錄影' : '比賽錄影'}</h2>
+          <h2 id="gc-review-title">{imported ? '精華剪輯' : clip.recovered ? '上次沒存的比賽錄影' : '比賽錄影'}</h2>
           {src ? (
             <video ref={videoRef} className="cb-review-video" src={src} controls playsInline preload="metadata" />
           ) : (
@@ -171,7 +198,15 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }:
         </div>
 
         <div className="gc-review-scroll">
-          {hasGameClip ? (
+          {imported ? (
+            ranges.length > 0 ? (
+              <button className="btn btn-primary btn-block" onClick={allToPhotos} disabled={!!busy}>
+                {busy === 'all' ? <><Bounce />存到相簿中 {allDone + 1}/{ranges.length}</> : ranges.length > 1 ? `${ranges.length} 個精華全部存到相簿` : '精華存到相簿'}
+              </button>
+            ) : (
+              <p className="cb-review-hint">還沒有精華。回去邊看邊按「精華」標記。</p>
+            )
+          ) : hasGameClip ? (
             <>
               <button className="btn btn-primary btn-block" onClick={toPhotos} disabled={!!busy}>
                 {busy === 'photos' ? <><Bounce />存到相簿中</> : clip.saved ? '再存一次到相簿' : '存到相簿'}
@@ -187,24 +222,24 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }:
             </button>
           )}
 
-          {clip.marks.length > 0 && (
+          {ranges.length > 0 && (
             <section className={'gc-hl' + (hlOpen ? ' open' : '')} aria-label="精華片段">
               <button type="button" className="gc-hl-head" onClick={() => setHlOpen((o) => !o)} aria-expanded={hlOpen}>
                 <b>精華片段</b>
-                <small>{clip.marks.length} 個・每個是標記前 {HIGHLIGHT_BEFORE} 秒到後 {HIGHLIGHT_AFTER} 秒</small>
+                <small>{imported ? `${ranges.length} 個` : `${ranges.length} 個・每個是標記前 ${HIGHLIGHT_BEFORE} 秒到後 ${HIGHLIGHT_AFTER} 秒`}</small>
                 <svg width={14} height={9} viewBox="0 0 14 9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m1 1.5 6 6 6-6" /></svg>
               </button>
               {/* always there, so opening and closing can slide */}
               <div className="gc-hl-body" inert={!hlOpen}>
                 <div>
                   <ul>
-                    {clip.marks.map((at, i) => (
+                    {ranges.map((r, i) => (
                       <li key={i}>
                         <button type="button" className="gc-hl-play" onClick={() => play(i)} aria-label={`播放精華 ${i + 1}`}>
                           <svg width={14} height={16} viewBox="0 0 14 16" aria-hidden><path d="M1 1.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 1 1.5Z" fill="currentColor" /></svg>
                         </button>
                         <span className="gc-hl-name">精華 {i + 1}</span>
-                        <span className="gc-hl-time">{mmss(at)}</span>
+                        <span className="gc-hl-time">{imported ? `${mmss(r.start)}–${mmss(r.end)}` : mmss(r.end - HIGHLIGHT_AFTER)}</span>
                         {hasGameClip && (
                           <button type="button" className="glass-chip gc-hl-share" onClick={() => highlight(i)} disabled={!!busy}>
                             {busy === `hl${i}` ? <Bounce /> : '分享'}
@@ -219,8 +254,8 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }:
             </section>
           )}
 
-          <button className="btn btn-ghost btn-block" onClick={clip.saved ? onClose : onDiscard} disabled={!!busy}>
-            {clip.saved ? '完成' : '刪除'}
+          <button className="btn btn-ghost btn-block" onClick={clip.saved || imported ? onClose : onDiscard} disabled={!!busy}>
+            {imported ? '回去繼續剪' : clip.saved ? '完成' : '刪除'}
           </button>
         </div>
       </div>

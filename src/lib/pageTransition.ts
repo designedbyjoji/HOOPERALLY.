@@ -76,7 +76,7 @@ export function useTransitionLocation(): Location {
     // copied before the direction is set: that mark gives every .page-enter, the one being left too,
     // the plain slide-in, which would first shift it 24px and the copy with it (a jump as the slide starts)
     // to or from the full-screen camera, outside the shell: its layer goes on the page itself
-    const ghost = stack ? copyPage(location.pathname === CAM_PATH || prev.pathname === CAM_PATH) : null
+    const ghost = stack ? copyPage(isCam(location.pathname) || isCam(prev.pathname)) : null
     if (!ghost) document.body.style.minHeight = ''
     if (swipe) delete root.dataset.pageNav // swipe: no slide
     else root.dataset.pageNav = dir
@@ -108,8 +108,8 @@ export function useTransitionLocation(): Location {
  */
 
 const PAGE = '.shell-main > .page-enter'
-/** 賽事錄影: full screen, outside the shell (App.tsx), but it slides like the shell's pages */
-const CAM_PATH = '/gamecam'
+/** 賽事錄影 (and its 匯入 editor): full screen, outside the shell (App.tsx), but they slide like the shell's pages */
+const isCam = (path: string) => path === '/gamecam' || path.startsWith('/gamecam/')
 const CAM = '.cam-route'
 let finishStack = () => {}
 
@@ -163,7 +163,7 @@ function startStack(ghost: HTMLElement, dir: 'forward' | 'back', top: number) {
   const page = document.querySelector<HTMLElement>(PAGE)
   const main = page?.parentElement
   const cam = document.querySelector<HTMLElement>(`${CAM} > .gc-page`)
-  if (!page && cam && dir === 'forward' && ghost.parentElement === document.body) return camIn(ghost, cam)
+  if (!page && cam && ghost.parentElement === document.body) return dir === 'forward' ? camIn(ghost, cam) : camBack(ghost, cam)
   // back from the camera: its copy, on the page, goes over the shell's page as any other would
   const fromCam = ghost.parentElement === document.body && !!page
   if (!page || !main || (ghost.parentElement !== main && !fromCam)) {
@@ -206,6 +206,29 @@ function startStack(ghost: HTMLElement, dir: 'forward' | 'back', top: number) {
   const onEnd = (e: AnimationEvent) => { if (e.target === page) finish() }
   page.addEventListener('animationend', onEnd)
   const timer = setTimeout(finish, 700) // in case the animation never runs (tab in the background)
+  finishStack = finish
+}
+
+/** From one full-screen camera page back to the other (匯入 → 賽事錄影): the one left slides off to the right over it. */
+function camBack(ghost: HTMLElement, cam: HTMLElement) {
+  const root = document.documentElement
+  document.body.style.minHeight = ''
+  ghost.classList.add('over-cam')
+  root.dataset.pageStack = 'back'
+  let done = false
+  const finish = () => {
+    if (done) return
+    done = true
+    clearTimeout(timer)
+    cam.removeEventListener('animationend', onEnd)
+    ghost.remove()
+    delete root.dataset.pageStack
+    delete root.dataset.pageNav
+    finishStack = () => {}
+  }
+  const onEnd = (e: AnimationEvent) => { if (e.target === cam) finish() }
+  cam.addEventListener('animationend', onEnd)
+  const timer = setTimeout(finish, 700)
   finishStack = finish
 }
 

@@ -3783,6 +3783,9 @@ span.gd-host-chip:hover { background-color: transparent; }
   animation: stack-in .4s cubic-bezier(.32, .72, 0, 1); box-shadow: -10px 0 30px rgb(0 0 0 / .35);
 }
 body > .page-ghost { z-index: 39; } /* under the camera (z-index 40) and over everything else */
+/* back from 匯入 to the camera: the editor's copy slides off over the camera, which comes back from the left */
+body > .page-ghost.over-cam { z-index: 41; }
+:root[data-page-stack="back"] .cam-route > .gc-page { animation: stack-uncover .4s cubic-bezier(.32, .72, 0, 1); }
 /* in the copy, the camera is held in its moving layer rather than the screen */
 .page-ghost-copy > .gc-page { position: absolute; }
 :root[data-page-stack="forward"] .page-ghost-layer { animation: stack-under .4s cubic-bezier(.32, .72, 0, 1) forwards; }
@@ -5539,3 +5542,107 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .admin-return-sub { margin: -6px 0 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
 .admin-return-area { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 15px; line-height: 1.7; resize: vertical; outline: 0; }
 .admin-return-area:focus { border-color: rgb(255 255 255 / .4); }
+
+/* ---------- 賽事錄影: 匯入 (a video from the library) ----------
+   the button by the record button: the newest video in the library (or a video icon), under it
+   sideways like the phone's camera, to its left upright (where 精華 is on the right while recording) */
+.gc-lib {
+  position: absolute; right: 9px; top: calc(50% + 37px + 18px);
+  display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 14px; overflow: hidden;
+  border: 2px solid rgb(255 255 255 / .85); background: rgb(0 0 0 / .4); color: #fff;
+  -webkit-tap-highlight-color: transparent; transition: transform .1s;
+}
+.gc-lib:active { transform: scale(.92); }
+.gc-lib img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gc-page.tall .gc-lib { top: auto; right: calc(50% + 37px + 26px); bottom: 9px; }
+.gc-set-remove { align-self: center; margin-top: calc(28 * var(--u)); }
+
+/* the editor: top bar, the picture (still), then the 精華 picked, the timeline and the buttons */
+.gc-page.ge { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; }
+.ge-top {
+  flex: none; position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: var(--gc-t) var(--gc-r) 10px var(--gc-l);
+}
+.ge-top .gc-back { position: static; }
+.ge-clock { font: 600 14px/1 var(--font-num); font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .5); }
+.ge-clock b { font-weight: 700; color: #fff; }
+.ge-done { padding: 12px 22px; font-size: 15px; font-weight: 700; letter-spacing: .12em; transition: transform .1s; }
+.ge-done:active { transform: scale(.94); }
+
+.ge-view { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+.ge-stage { position: relative; flex: none; aspect-ratio: var(--ar); width: min(100vw, 52dvh * var(--arn)); background: #000; }
+.gc-page.ge.scored.tall .ge-stage { width: min(100vw, 34dvh * var(--arn)); }
+.ge-video { display: block; width: 100%; height: 100%; object-fit: fill; background: #000; }
+.ge-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ge-play-big {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: grid; place-items: center;
+  width: 66px; height: 66px; border-radius: 50%; color: #fff;
+  background: rgb(0 0 0 / .45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  animation: ge-fade .2s ease-out;
+}
+.ge-play-big svg { translate: 2px 0; }
+@keyframes ge-fade { from { opacity: 0; scale: .9; } }
+
+.ge-tools { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 14px 0 calc(var(--gc-b) + 4px); }
+/* the 精華 picked on the timeline: slides up into view */
+.ge-sel {
+  display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 var(--gc-r) 0 var(--gc-l);
+  opacity: 0; translate: 0 8px; transition: opacity .2s, translate .3s cubic-bezier(.32, .72, 0, 1);
+}
+.ge-sel.on { opacity: 1; translate: 0 0; }
+.ge-sel b { font-weight: 700; letter-spacing: .06em; color: #ffcc33; }
+.ge-sel span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 500 13px/1 var(--font-num); font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .6); }
+.ge-sel .glass-chip { padding: 9px 15px; font-size: 13px; font-weight: 700; letter-spacing: .08em; }
+.ge-sel .ge-del { color: #ff8b7b; }
+
+/* the timeline: it slides under the fixed white line in the middle */
+.ge-time { position: relative; height: 76px; }
+.ge-strip {
+  height: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; touch-action: pan-x;
+}
+.ge-strip::-webkit-scrollbar { display: none; }
+.ge-track { position: relative; height: 100%; }
+.ge-ticks {
+  position: absolute; top: 22px; height: 42px; border-radius: 10px; background-color: rgb(255 255 255 / .06);
+  background-image:
+    repeating-linear-gradient(to right, rgb(255 255 255 / .32) 0 1px, transparent 1px 120px),
+    repeating-linear-gradient(to right, rgb(255 255 255 / .14) 0 1px, transparent 1px 12px);
+  background-size: 100% 100%, 100% 36%; background-position: 0 0, 0 50%; background-repeat: no-repeat;
+}
+.ge-label { position: absolute; top: 3px; translate: -50% 0; font: 600 11px/1 var(--font-num); font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .42); pointer-events: none; }
+.ge-dot { position: absolute; top: 68px; width: 6px; height: 6px; border-radius: 50%; translate: -50% 0; background: #3d82dc; pointer-events: none; }
+.ge-dot.home { background: #b83c3a; }
+.ge-dot.three { top: 67px; width: 8px; height: 8px; box-shadow: 0 0 0 1.5px #fff; }
+.ge-band {
+  position: absolute; top: 22px; height: 42px; border-radius: 10px; min-width: 6px;
+  background: rgb(255 204 51 / .24); box-shadow: inset 0 0 0 2px rgb(255 204 51 / .85);
+  -webkit-tap-highlight-color: transparent; transition: background .2s, box-shadow .2s;
+}
+.ge-band span { position: absolute; left: 8px; top: 50%; translate: 0 -50%; font: 700 12px/1 var(--font-num); color: #ffcc33; pointer-events: none; }
+.ge-band.on { z-index: 1; background: rgb(255 204 51 / .4); box-shadow: inset 0 0 0 3px #ffcc33, 0 4px 14px rgb(0 0 0 / .5); }
+/* a picked band's ends: wide to grab, a slim pill to see */
+.ge-grip { position: absolute; top: -8px; bottom: -8px; width: 30px; touch-action: none; animation: ge-fade .2s ease-out; }
+.ge-grip.start { left: -16px; }
+.ge-grip.end { right: -16px; }
+.ge-grip::before {
+  content: ''; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 12px; translate: -50% 0; border-radius: 6px;
+  background: #ffcc33 linear-gradient(#161616, #161616) center / 2px 14px no-repeat; box-shadow: 0 2px 8px rgb(0 0 0 / .5);
+}
+.ge-head { position: absolute; left: 50%; top: 14px; bottom: 4px; width: 3px; translate: -50% 0; border-radius: 2px; background: #fff; box-shadow: 0 0 6px rgb(0 0 0 / .6); pointer-events: none; }
+
+/* SCOREBUG · play · 精華, as on the recording screen */
+.ge-controls { position: relative; display: flex; align-items: center; justify-content: center; height: 84px; }
+.ge-play { color: #fff; }
+.ge-play svg { display: block; }
+.gc-page.ge .ge-bug { left: var(--gc-l); right: auto; top: 50%; bottom: auto; translate: 0 -50%; padding: 11px 15px 11px 11px; font-size: 12px; gap: 8px; }
+.ge-bug.off { background: rgb(255 255 255 / .1); box-shadow: none; color: rgb(255 255 255 / .8); }
+.ge-plus { font-family: var(--font-sans); font-size: 15px; line-height: 1; }
+.gc-page.ge .ge-mark { left: auto; right: var(--gc-r); top: 50%; bottom: auto; translate: 0 -50%; width: 62px; height: 62px; }
+
+/* sideways: the picture on the left, the timeline and buttons in a column on the right */
+.gc-page.ge.wide { display: grid; grid-template-columns: 1fr min(360px, 40vw); grid-template-rows: auto 1fr; }
+.gc-page.ge.wide .ge-top { grid-column: 1 / -1; }
+.gc-page.ge.wide .ge-view { grid-row: 2; padding: 0 0 var(--gc-b) var(--gc-l); }
+.gc-page.ge.wide .ge-stage { width: min(100%, (100dvh - var(--gc-t) - var(--gc-b) - 80px) * var(--arn)); }
+.gc-page.ge.wide .ge-tools { grid-row: 2; justify-content: center; padding: 0 0 var(--gc-b); }

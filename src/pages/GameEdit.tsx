@@ -1,0 +1,595 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { useUI } from '../components/ui'
+import { IconBack } from '../components/Icons'
+import { BugHits, BugSettings, ScorePad, useDarkChrome, useMedia, useNativeViewport } from './GameCam'
+import { ClipReview } from './GameCamReview'
+import type { Clip } from './GameCamReview'
+import { PANEL_PAD, asPanel, bugBox, bugSize, fontsChanged, overlayKey, paintOverlay, paintPanel, setScoreMotion } from '../lib/scorebug'
+import type { Bug, Side } from '../lib/scorebug'
+import { burnClip, clipSrc } from '../lib/gameClip'
+import type { NativeClip } from '../lib/gameClip'
+import {
+  RANGE_MAX, RANGE_MIN, bugAt, bugFrames, brandPicture, cleanBug, loadBrand, loadProject, rangeAround, saveProject, scoreDots,
+} from '../lib/gameEdit'
+import type { EditProject, Range, TapKind } from '../lib/gameEdit'
+
+/**
+ * 賽事錄影's 匯入: a game video from the library, watched again to pick its 精華 and, if wanted, to
+ * score it after the fact. The picture stays still at the top; under it a timeline that slides under
+ * a fixed line (the moment shown), with each 精華 on it as a band whose ends can be dragged. The
+ * scorebug, when on, is scored just as when recording (the same buttons), each tap kept at its moment.
+ * 完成 opens the same review as a recording, where each 精華 is cut (with the scorebug over it).
+ */
+export function GameEdit() {
+  const [project] = useState(loadProject)
+  if (!project) return <Navigate to="/gamecam" replace />
+  return <Editor first={project} />
+}
+
+/** the timeline's scale: pixels per second of video */
+const PX = 12
+/** how long a team's −N button stays after points are added */
+const UNDO_MS = 4000
+
+const mmss = (t: number) => {
+  const s = Math.max(0, Math.floor(t))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return h ? `${h}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`
+}
+
+function Editor({ first }: { first: EditProject }) {
+  useDarkChrome()
+  useNativeViewport()
+  const nav = useNavigate()
+  const { toast, confirm } = useUI()
+  const portrait = useMedia('(orientation: portrait)')
+  const [p, setP] = useState(first)
+  const pRef = useRef(p)
+  useLayoutEffect(() => {
+    pRef.current = p
+  })
+  useEffect(() => saveProject(p), [p])
+  const { width: W, height: H, duration } = p.video
+
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const overRef = useRef<HTMLCanvasElement>(null)
+  const panelRef = useRef<HTMLCanvasElement>(null)
+  const stripRef = useRef<HTMLDivElement>(null)
+  // the moment shown, exactly (the state below follows it a tenth of a second at a time)
+  const tRef = useRef(0)
+  const [time, setTime] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [broken, setBroken] = useState(false)
+  const [selected, setSelected] = useState<number | null>(null)
+  const [settings, setSettings] = useState(false)
+  const [review, setReview] = useState(false)
+  const bugBtn = useRef<HTMLButtonElement>(null)
+  const closeSettings = useCallback(() => setSettings(false), [])
+
+  const cur = useMemo(() => bugAt(p, time).b, [p, time])
+  // where the page itself last put the timeline: a scroll to there isn't a finger's
+  const autoLeft = useRef(-1)
+
+  /* ---------- the picture: the video, with the scorebug and the brand mark over it ---------- */
+
+  // the overlay is drawn small (it's only a preview; the 精華 get it at the video's own size)
+  const scale = Math.min(1, 1280 / Math.max(W, H))
+  const ow = Math.round(W * scale)
+  const oh = Math.round(H * scale)
+  useEffect(() => {
+    const over = overRef.current
+    const ctx = over?.getContext('2d')
+    if (!over || !ctx) return
+    over.width = ow
+    over.height = oh
+    let raf = 0
+    let last = 0
+    let painted = ''
+    let brand: Awaited<ReturnType<typeof loadBrand>> | null = null
+    void loadBrand().then((b) => (brand = b))
+    void document.fonts?.load('20px "Dela Gothic One"')
+    const frame = (now = performance.now()) => {
+      raf = requestAnimationFrame(frame)
+      if (now - last < 1000 / 30 - 4) return
+      last = now
+      const v = videoRef.current
+      const t = v ? v.currentTime : tRef.current
+      tRef.current = t
+      // the timeline follows the video while it plays
+      const strip = stripRef.current
+      if (v && !v.paused && strip) {
+        const x = t * PX
+        autoLeft.current = x
+        strip.scrollLeft = x
+      }
+      // the state behind the page's buttons, a tenth of a second at a time
+      setTime((s) => (Math.abs(s - t) >= 0.1 ? t : s))
+      const proj = pRef.current
+      if (!proj.bugOn) {
+        if (painted !== 'off') {
+          ctx.clearRect(0, 0, ow, oh)
+          painted = 'off'
+        }
+        return
+      }
+      const { b, motion } = bugAt(proj, t)
+      setScoreMotion(motion)
+      const ms = t * 1000
+      const key = [overlayKey(b, ms), !!brand?.wordmark.complete].join('|')
+      if (key !== painted) {
+        painted = key
+        paintOverlay(ctx, brand, b, ms, ow, oh)
+      }
+      const pc = panelRef.current
+      if (pc && pc.clientWidth) {
+        const dpr = Math.min(2, window.devicePixelRatio || 1)
+        const w = Math.round(pc.clientWidth * dpr)
+        const h = Math.round(pc.clientHeight * dpr)
+        if (pc.width !== w || pc.height !== h) {
+          pc.width = w
+          pc.height = h
+        }
+        paintPanel(pc, asPanel(b), ms)
+      }
+    }
+    frame()
+    return () => {
+      cancelAnimationFrame(raf)
+      setScoreMotion(null)
+    }
+  }, [ow, oh])
+
+  // the names' characters, for the canvas (it doesn't make the browser fetch fonts by itself)
+  const names = p.bug.game + p.bug.away + p.bug.home
+  useEffect(() => {
+    document.fonts?.load('20px "Dela Gothic One"', names.toUpperCase() || 'A').then(fontsChanged, () => {})
+  }, [names])
+
+  /* ---------- playing and moving through it ---------- */
+
+  const settle = useRef<number | undefined>(undefined)
+  useEffect(() => () => clearTimeout(settle.current), [])
+
+  const seek = (t: number, rough = false) => {
+    const v = videoRef.current
+    const to = Math.min(duration, Math.max(0, t))
+    tRef.current = to
+    if (!v) return
+    if (rough && 'fastSeek' in v) v.fastSeek(to)
+    else v.currentTime = to
+  }
+  /** jump to `t`, the timeline with it */
+  const jump = (t: number) => {
+    seek(t)
+    const strip = stripRef.current
+    if (strip) {
+      autoLeft.current = t * PX
+      strip.scrollLeft = t * PX
+    }
+    setTime(t)
+  }
+
+  const toggle = () => {
+    const v = videoRef.current
+    if (!v) return
+    if (v.paused) {
+      if (v.ended || v.currentTime >= duration - 0.05) v.currentTime = 0
+      void v.play().catch(() => toast('無法播放這段影片'))
+    } else v.pause()
+  }
+
+  // the timeline moved by a finger (or its glide after): the picture goes there
+  const onStripScroll = () => {
+    const strip = stripRef.current
+    if (!strip) return
+    const x = strip.scrollLeft
+    if (Math.abs(x - autoLeft.current) < 1) return
+    autoLeft.current = -1
+    const t = x / PX
+    seek(t, true)
+    setTime(t)
+    clearTimeout(settle.current)
+    // when it stops: exactly there
+    settle.current = window.setTimeout(() => seek(strip.scrollLeft / PX), 140)
+  }
+  const grabStrip = () => videoRef.current?.pause()
+
+  /* ---------- 精華 ---------- */
+
+  const sorted = (hs: Range[]) => [...hs].sort((a, b) => a.start - b.start)
+  const markHighlight = () => {
+    const t = tRef.current
+    const inside = p.highlights.findIndex((r) => t >= r.start && t <= r.end)
+    if (inside >= 0) {
+      setSelected(inside)
+      return toast(`這裡已經是精華 ${inside + 1}`)
+    }
+    const r = rangeAround(t, duration)
+    const list = sorted([...p.highlights, r])
+    setP((s) => ({ ...s, highlights: list }))
+    setSelected(list.indexOf(r))
+    navigator.vibrate?.(20)
+  }
+  const setRange = (i: number, r: Range) => setP((s) => ({ ...s, highlights: s.highlights.map((h, j) => (j === i ? r : h)) }))
+  const removeHighlight = (i: number) => {
+    setP((s) => ({ ...s, highlights: s.highlights.filter((_, j) => j !== i) }))
+    setSelected(null)
+  }
+  const playHighlight = (i: number) => {
+    jump(p.highlights[i].start)
+    void videoRef.current?.play().catch(() => {})
+  }
+  // a band's end dragged past the other band's: kept in order once let go
+  const tidy = () => setP((s) => ({ ...s, highlights: sorted(s.highlights) }))
+
+  /* ---------- the scorebug, scored at the moment shown ---------- */
+
+  const nextId = useRef(Math.max(0, ...p.taps.map((t) => t.id)) + 1)
+  const tap = (k: TapKind) => {
+    const id = nextId.current++
+    setP((s) => ({ ...s, taps: [...s.taps, { ...k, id, t: tRef.current } as EditProject['taps'][number]] }))
+    return id
+  }
+  const now = () => bugAt(pRef.current, tRef.current).b
+  const name = (side: Side) => p.bug[side].trim() || (side === 'away' ? 'AWAY' : 'HOME')
+
+  // each team's points just added (the −N button takes them back, one by one)
+  const [undo, setUndo] = useState<Record<Side, { id: number; d: number }[]>>({ away: [], home: [] })
+  const undoTimers = useRef<Record<Side, number | undefined>>({ away: undefined, home: undefined })
+  useEffect(() => () => Object.values(undoTimers.current).forEach((t) => clearTimeout(t)), [])
+  const keepUndo = (side: Side) => {
+    clearTimeout(undoTimers.current[side])
+    undoTimers.current[side] = window.setTimeout(() => setUndo((u) => ({ ...u, [side]: [] })), UNDO_MS)
+  }
+  const score = (side: Side, d: number) => {
+    const id = tap({ k: 'score', side, d })
+    navigator.vibrate?.(d === 3 ? [20, 40, 20, 40, 20] : d === 2 ? [20, 40, 20] : d > 0 ? 15 : [30, 40, 30])
+    if (d > 0) {
+      setUndo((u) => ({ ...u, [side]: [...u[side], { id, d }] }))
+      keepUndo(side)
+    }
+  }
+  const undoScore = (side: Side) => {
+    const last = undo[side].at(-1)
+    if (!last) return
+    setP((s) => ({ ...s, taps: s.taps.filter((t) => t.id !== last.id) }))
+    setUndo((u) => ({ ...u, [side]: u[side].slice(0, -1) }))
+    navigator.vibrate?.([30, 40, 30])
+    keepUndo(side)
+  }
+  const tapClock = () => {
+    const b = now()
+    if (b.endAt === null && b.left <= 0) return toast('這一節結束了，點節次換下一節')
+    tap({ k: 'clock' })
+    navigator.vibrate?.(15)
+  }
+  const tapPeriod = () => {
+    const b = now()
+    if (b.endAt !== null) return toast('先暫停計時，再換下一節')
+    tap({ k: 'period', to: (b.period + 1) % (b.periods + 1) })
+  }
+  const timeout = (side: Side, d: 1 | -1) => {
+    const b = now()
+    const used = b.used[side] + d
+    if (used > b.timeouts) return toast(b.timeouts ? `${name(side)} 的暫停已經用完` : '沒有設定暫停次數')
+    if (used < 0) return
+    tap({ k: 'timeout', side, d })
+    navigator.vibrate?.(d === 1 ? 15 : [30, 40, 30])
+    toast(d === 1 ? `${name(side)} 暫停，剩 ${b.timeouts - used} 次` : `${name(side)} 退回一次暫停`)
+  }
+  // the settings card changes the names, the look and the format; picking a period is a tap at this moment
+  const setBug = (f: (b: Bug) => Bug) => {
+    const b = now()
+    const next = f(b)
+    if (next.period !== b.period) tap({ k: 'period', to: next.period })
+    setP((s) => ({ ...s, bug: cleanBug({ ...s.bug, style: next.style, game: next.game, away: next.away, home: next.home, timeouts: next.timeouts, periods: next.periods, minutes: next.minutes, shot: next.shot, show: next.show }) }))
+  }
+  const resetScore = async () => {
+    if (await confirm({ title: '清掉這段影片的計分？', message: '比分、計時、節次與暫停都會清掉，隊名和賽制會保留。', confirmText: '清掉', danger: true })) {
+      setP((s) => ({ ...s, taps: [] }))
+      setUndo({ away: [], home: [] })
+    }
+  }
+  const bugOn = () => {
+    setP((s) => ({ ...s, bugOn: true }))
+    setSettings(true)
+  }
+  const bugOff = () => {
+    setP((s) => ({ ...s, bugOn: false }))
+    setSettings(false)
+    toast('精華不會加上 SCOREBUG，計分紀錄還留著')
+  }
+
+  /* ---------- 完成: the review, where the 精華 are cut ---------- */
+
+  const openReview = () => {
+    videoRef.current?.pause()
+    setSelected(null)
+    setReview(true)
+  }
+  const reviewClip = useMemo<Clip>(
+    () => ({ blob: new Blob(), url: '', type: 'video/mp4', ext: 'mp4', name: '', saved: false, recovered: false, marks: [], native: p.video, ranges: p.highlights }),
+    [p.video, p.highlights],
+  )
+  const burn = async (src: NativeClip, r: Range) => {
+    const proj = pRef.current
+    const frames = await bugFrames(proj, r)
+    const brand = brandPicture(await loadBrand(), proj.video.width, proj.video.height)
+    return burnClip(src, r.start, r.end, frames, brand)
+  }
+
+  const back = () => {
+    if (history.length > 1) nav(-1)
+    else nav('/gamecam')
+  }
+
+  const box = bugBox(cur, W, H)
+  const panelB = asPanel(cur)
+  const size = bugSize(panelB)
+  const hitProps = {
+    b: cur,
+    running: cur.endAt !== null,
+    name,
+    onScore: score,
+    onClock: tapClock,
+    onClockHold: () => tap({ k: 'clockReset' }),
+    onPeriod: tapPeriod,
+    onShot: () => {
+      tap({ k: 'shot' })
+      navigator.vibrate?.(15)
+    },
+    onTimeout: timeout,
+    onSettings: () => setSettings(true),
+  }
+  const sel = selected !== null ? p.highlights[selected] : null
+
+  return (
+    <div className={'gc-page ge' + (portrait ? ' tall' : ' wide') + (p.bugOn ? ' scored' : '')} style={{ ['--ar' as string]: `${W} / ${H}`, ['--arn' as string]: W / H }}>
+      <header className="ge-top">
+        <button className="gc-back" onClick={back} aria-label="返回">
+          <IconBack width={26} height={26} />
+        </button>
+        <div className="ge-clock" aria-live="off">
+          <b>{mmss(time)}</b> / {mmss(duration)}
+        </div>
+        <button className="glass-chip ge-done" onClick={openReview}>完成</button>
+      </header>
+
+      <div className="ge-view">
+        <div className="ge-stage">
+          <video
+            ref={videoRef}
+            className="ge-video"
+            src={clipSrc(p.video)}
+            playsInline
+            preload="auto"
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onEnded={() => setPlaying(false)}
+            onError={() => setBroken(true)}
+            onClick={toggle}
+          />
+          <canvas ref={overRef} className="ge-over" aria-hidden />
+          {p.bugOn && (
+            <div className="gc-hits" style={{ left: `${(box.x / W) * 100}%`, top: `${(box.y / H) * 100}%`, width: `${(box.w / W) * 100}%`, height: `${(box.h / H) * 100}%` }}>
+              <BugHits {...hitProps} />
+            </div>
+          )}
+          {p.bugOn && !portrait && (
+            <ScorePad
+              side={cur.style === 'stack'}
+              name={name}
+              onScore={score}
+              undo={{ away: undo.away.map((u) => u.d), home: undo.home.map((u) => u.d) }}
+              onUndo={undoScore}
+              style={
+                cur.style === 'stack'
+                  ? { right: `${(1 - box.x / W) * 100}%`, top: `${((box.y + box.h / 2) / H) * 100}%`, translate: '0 -50%' }
+                  : { left: `${((box.x + box.w / 2) / W) * 100}%`, width: `${(box.w / W) * 100}%`, bottom: `${(1 - box.y / H) * 100}%`, translate: '-50% 0' }
+              }
+            />
+          )}
+          {!playing && !broken && (
+            <button className="ge-play-big" onClick={toggle} aria-label="播放">
+              <svg width={26} height={30} viewBox="0 0 14 16" aria-hidden><path d="M1 1.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 1 1.5Z" fill="currentColor" /></svg>
+            </button>
+          )}
+          {broken && (
+            <div className="gc-msg" role="alert">
+              <p>這段影片已經不在 App 裡了（手機可能清掉了暫存），請回到賽事錄影重新選一次。</p>
+            </div>
+          )}
+        </div>
+
+        {p.bugOn && portrait && (
+          <>
+            <ScorePad name={name} onScore={score} undo={{ away: undo.away.map((u) => u.d), home: undo.home.map((u) => u.d) }} onUndo={undoScore} tall />
+            <div className="gc-panel" style={{ aspectRatio: `${size.w + PANEL_PAD * 2} / ${size.h + PANEL_PAD * 2}` }}>
+              <canvas ref={panelRef} aria-hidden />
+              <div
+                className="gc-hits"
+                style={{
+                  left: `${(PANEL_PAD / (size.w + PANEL_PAD * 2)) * 100}%`,
+                  top: `${(PANEL_PAD / (size.h + PANEL_PAD * 2)) * 100}%`,
+                  width: `${(size.w / (size.w + PANEL_PAD * 2)) * 100}%`,
+                  height: `${(size.h / (size.h + PANEL_PAD * 2)) * 100}%`,
+                }}
+              >
+                <BugHits {...hitProps} b={panelB} />
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="ge-tools">
+        {/* the 精華 picked on the timeline */}
+        <div className={'ge-sel' + (sel ? ' on' : '')} inert={!sel}>
+          {sel && selected !== null && (
+            <>
+              <b>精華 {selected + 1}</b>
+              <span>{mmss(sel.start)}–{mmss(sel.end)}・{Math.round(sel.end - sel.start)} 秒</span>
+              <button className="glass-chip" onClick={() => playHighlight(selected)}>播放</button>
+              <button className="glass-chip ge-del" onClick={() => removeHighlight(selected)}>刪除</button>
+            </>
+          )}
+        </div>
+
+        <Timeline
+          stripRef={stripRef}
+          duration={duration}
+          highlights={p.highlights}
+          dots={p.bugOn ? scoreDots(p.taps) : []}
+          selected={selected}
+          onScroll={onStripScroll}
+          onGrab={grabStrip}
+          onSelect={setSelected}
+          onRange={(i, r, edge) => {
+            setRange(i, r)
+            seek(edge === 'start' ? r.start : r.end, true)
+            setTime(edge === 'start' ? r.start : r.end)
+          }}
+          onRangeDone={tidy}
+        />
+
+        <div className="ge-controls">
+          <button ref={bugBtn} className={'gc-bug-btn ge-bug' + (p.bugOn ? '' : ' off')} onClick={p.bugOn ? () => setSettings(true) : bugOn}>
+            {p.bugOn ? <IconBack width={18} height={18} /> : <span className="ge-plus" aria-hidden>＋</span>}
+            <span>SCOREBUG</span>
+          </button>
+          <button className="gc-rec ge-play" onClick={toggle} aria-label={playing ? '暫停' : '播放'} disabled={broken}>
+            {playing ? (
+              <svg width={26} height={28} viewBox="0 0 26 28" aria-hidden><rect x="3" y="2" width="7" height="24" rx="2" fill="currentColor" /><rect x="16" y="2" width="7" height="24" rx="2" fill="currentColor" /></svg>
+            ) : (
+              <svg width={28} height={32} viewBox="0 0 14 16" aria-hidden><path d="M2 1.5v13a1 1 0 0 0 1.5.86l10-6.5a1 1 0 0 0 0-1.72l-10-6.5A1 1 0 0 0 2 1.5Z" fill="currentColor" /></svg>
+            )}
+          </button>
+          <button type="button" className="gc-mark ge-mark" onClick={markHighlight} aria-label={`標記精華${p.highlights.length ? `（已標記 ${p.highlights.length} 個）` : ''}`}>
+            <span>精華</span>
+            {p.highlights.length > 0 && <b>{p.highlights.length}</b>}
+          </button>
+        </div>
+      </div>
+
+      <BugSettings
+        open={settings}
+        b={cur}
+        setB={setBug}
+        origin={bugBtn}
+        onClose={closeSettings}
+        onReset={() => void resetScore()}
+        onRemove={bugOff}
+      />
+
+      {review && (
+        <ClipReview
+          clip={reviewClip}
+          names={{ game: p.bug.game, away: p.bug.away, home: p.bug.home }}
+          onSave={() => {}}
+          onSaved={() => {}}
+          onClose={() => setReview(false)}
+          onDiscard={() => setReview(false)}
+          cutPart={p.bugOn ? burn : undefined}
+        />
+      )}
+    </div>
+  )
+}
+
+/**
+ * The timeline: it slides under a fixed line in the middle (the moment shown) — swipe it to move
+ * through the video, it glides on like any list. Seconds ticked along it, the scores as dots in
+ * their team's colour, each 精華 a band; a picked band has handles at both ends to drag.
+ */
+function Timeline({ stripRef, duration, highlights, dots, selected, onScroll, onGrab, onSelect, onRange, onRangeDone }: {
+  stripRef: RefObject<HTMLDivElement | null>
+  duration: number
+  highlights: Range[]
+  dots: { t: number; side: Side; d: number; id: number }[]
+  selected: number | null
+  onScroll: () => void
+  onGrab: () => void
+  onSelect: (i: number | null) => void
+  onRange: (i: number, r: Range, edge: 'start' | 'end') => void
+  onRangeDone: () => void
+}) {
+  // half the strip on each side, so the start and the end can reach the middle line
+  const [half, setHalf] = useState(0)
+  useLayoutEffect(() => {
+    const el = stripRef.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setHalf(el.clientWidth / 2))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [stripRef])
+
+  const labels = useMemo(() => {
+    const every = duration > 1800 ? 60 : 30
+    const out: number[] = []
+    for (let t = 0; t <= duration; t += every) out.push(t)
+    return out
+  }, [duration])
+
+  const drag = useRef<{ i: number; edge: 'start' | 'end'; x: number; r: Range } | null>(null)
+  const grab = (e: ReactPointerEvent, i: number, edge: 'start' | 'end') => {
+    e.stopPropagation()
+    onGrab()
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    drag.current = { i, edge, x: e.clientX, r: highlights[i] }
+  }
+  const move = (e: ReactPointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    const dt = (e.clientX - d.x) / PX
+    const { start, end } = d.r
+    const r = d.edge === 'start'
+      ? { start: Math.min(end - RANGE_MIN, Math.max(0, end - RANGE_MAX, start + dt)), end }
+      : { start, end: Math.max(start + RANGE_MIN, Math.min(duration, start + RANGE_MAX, end + dt)) }
+    onRange(d.i, r, d.edge)
+  }
+  const drop = () => {
+    if (!drag.current) return
+    drag.current = null
+    onRangeDone()
+  }
+
+  return (
+    <div className="ge-time">
+      <div className="ge-strip" ref={stripRef} onScroll={onScroll} onTouchStart={onGrab} onPointerDown={onGrab} onClick={() => onSelect(null)}>
+        <div className="ge-track" style={{ width: duration * PX + half * 2, ['--half' as string]: `${half}px` }}>
+          <div className="ge-ticks" style={{ left: half, width: duration * PX }} />
+          {labels.map((t) => (
+            <span key={t} className="ge-label" style={{ left: half + t * PX }}>{mmss(t)}</span>
+          ))}
+          {dots.map((d) => (
+            <i key={d.id} className={'ge-dot ' + d.side + (d.d === 3 ? ' three' : '')} style={{ left: half + d.t * PX }} />
+          ))}
+          {highlights.map((r, i) => (
+            <div
+              key={i}
+              className={'ge-band' + (selected === i ? ' on' : '')}
+              style={{ left: half + r.start * PX, width: (r.end - r.start) * PX }}
+              onClick={(e) => {
+                e.stopPropagation()
+                onSelect(selected === i ? null : i)
+              }}
+            >
+              <span>{i + 1}</span>
+              {selected === i && (
+                <>
+                  <i className="ge-grip start" onPointerDown={(e) => grab(e, i, 'start')} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onClick={(e) => e.stopPropagation()} aria-label="拖動精華開頭" />
+                  <i className="ge-grip end" onPointerDown={(e) => grab(e, i, 'end')} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} onClick={(e) => e.stopPropagation()} aria-label="拖動精華結尾" />
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="ge-head" aria-hidden />
+    </div>
+  )
+}

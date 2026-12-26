@@ -2,15 +2,19 @@ import UIKit
 import AVFoundation
 import Photos
 import CoreImage
+import PhotosUI
+import UniformTypeIdentifiers
 import Capacitor
 
 /// 賽事錄影 in the app: what a web page can't do with a recording.
 /// The recording (hundreds of MB) comes over from the page in pieces into a file of its own
 /// (begin / append / finish), then: 存到相簿, 剪片段 with iOS's own trimmer, cut a 精華 out by time,
 /// the phone's share menu, or straight into an Instagram story (a clip of 20 s at most).
+/// A game video from the phone's library can come in too (`pick`), to be watched again, marked and
+/// scored after the fact: its 精華 are cut with the scorebug laid over them (`frames` + `burn`).
 /// Files live in tmp/gameclips and are removed with `remove` (iOS also clears tmp by itself).
 @objc(GameClipPlugin)
-public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControllerDelegate, UINavigationControllerDelegate, UIAdaptivePresentationControllerDelegate {
+public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControllerDelegate, UINavigationControllerDelegate, UIAdaptivePresentationControllerDelegate, PHPickerViewControllerDelegate {
     public let identifier = "GameClipPlugin"
     public let jsName = "GameClip"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -24,11 +28,19 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
         CAPPluginMethod(name: "igStory", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "story", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "latest", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pick", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "frames", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "burn", returnType: CAPPluginReturnPromise),
     ]
 
     private var writers: [String: FileHandle] = [:]
     private var paths: [String: URL] = [:]
     private var trimCall: CAPPluginCall?
+    private var pickCall: CAPPluginCall?
+    private var pickProgress: NSKeyValueObservation?
+    /// scorebug pictures sent over for a `burn`, by job: (seconds into the video, top-left x, y, PNG)
+    private var jobs: [String: [(at: Double, x: Double, y: Double, png: Data)]] = [:]
 
     private var folder: URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("gameclips", isDirectory: true)
@@ -208,7 +220,7 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
     }
 
     public func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
-        endTrim()
+        if presentationController.presentedViewController is PHPickerViewController { endPick() } else { endTrim() }
     }
 
     // MARK: 精華: a part cut out by time
@@ -344,6 +356,203 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
                 call.resolve(["path": out.path, "duration": self.duration(out)])
             } else {
                 call.reject("無法製作限動影片")
+            }
+        }
+    }
+
+    // MARK: the library: the newest video's picture (for the button by the record button), and picking one
+
+    /**
+     * The newest video in the library as a small square picture. `ask`: ask for access if never asked.
+     * status: ok (image, if there is a video), ask (never asked), denied.
+     */
+    @objc func latest(_ call: CAPPluginCall) {
+        let ask = call.getBool("ask") ?? false
+        let go = { (status: PHAuthorizationStatus) in
+            guard status == .authorized || status == .limited else {
+                call.resolve(["status": status == .notDetermined ? "ask" : "denied"])
+                return
+            }
+            let opts = PHFetchOptions()
+            opts.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+            opts.fetchLimit = 1
+            guard let asset = PHAsset.fetchAssets(with: .video, options: opts).firstObject else {
+                call.resolve(["status": "ok"])
+                return
+            }
+            let o = PHImageRequestOptions()
+            o.deliveryMode = .highQualityFormat
+            o.resizeMode = .fast
+            o.isNetworkAccessAllowed = true
+            PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: 180, height: 180), contentMode: .aspectFill, options: o) { image, _ in
+                guard let jpeg = image?.jpegData(compressionQuality: 0.8) else {
+                    call.resolve(["status": "ok"])
+                    return
+                }
+                call.resolve(["status": "ok", "image": jpeg.base64EncodedString()])
+            }
+        }
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        if status == .notDetermined && ask {
+            PHPhotoLibrary.requestAuthorization(for: .readWrite) { go($0) }
+        } else {
+            go(status)
+        }
+    }
+
+    /**
+     * iOS's own picker, videos only; the one picked is copied in as it is (no re-encoding).
+     * While it copies (a video in iCloud downloads first), "importProgress" events say how far (0–1).
+     * Resolves { path, duration, width, height } (the picture as it is seen, turned upright), or { cancelled }.
+     */
+    @objc func pick(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let vc = self.bridge?.viewController else {
+                call.reject("無法開啟相簿")
+                return
+            }
+            self.endPick(["cancelled": true])
+            var config = PHPickerConfiguration(photoLibrary: .shared())
+            config.filter = .videos
+            config.selectionLimit = 1
+            config.preferredAssetRepresentationMode = .current
+            let picker = PHPickerViewController(configuration: config)
+            picker.delegate = self
+            picker.presentationController?.delegate = self
+            self.pickCall = call
+            vc.present(picker, animated: true)
+        }
+    }
+
+    private func endPick(_ result: [String: Any]? = nil, error: String? = nil) {
+        pickProgress = nil
+        guard let call = pickCall else { return }
+        pickCall = nil
+        if let error { call.reject(error) } else { call.resolve(result ?? ["cancelled": true]) }
+    }
+
+    public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let item = results.first?.itemProvider else {
+            endPick()
+            return
+        }
+        let type = item.registeredTypeIdentifiers.first { UTType($0)?.conforms(to: .movie) == true } ?? UTType.movie.identifier
+        notifyListeners("importProgress", data: ["done": 0])
+        let progress = item.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
+            guard let url else {
+                DispatchQueue.main.async { self.endPick(error: "無法讀取這段影片") }
+                return
+            }
+            // the picker's file goes away when this returns: keep a copy
+            let ext = url.pathExtension.isEmpty ? "mov" : url.pathExtension.lowercased()
+            let out = self.newFile(ext)
+            do {
+                try FileManager.default.copyItem(at: url, to: out)
+            } catch {
+                DispatchQueue.main.async { self.endPick(error: "手機空間不足，無法匯入影片") }
+                return
+            }
+            let asset = AVURLAsset(url: out)
+            var size = CGSize(width: 1920, height: 1080)
+            if let track = asset.tracks(withMediaType: .video).first {
+                let s = track.naturalSize.applying(track.preferredTransform)
+                size = CGSize(width: abs(s.width), height: abs(s.height))
+            }
+            let result: [String: Any] = ["path": out.path, "duration": CMTimeGetSeconds(asset.duration), "width": size.width, "height": size.height]
+            DispatchQueue.main.async { self.endPick(result) }
+        }
+        pickProgress = progress.observe(\.fractionCompleted) { [weak self] p, _ in
+            self?.notifyListeners("importProgress", data: ["done": p.fractionCompleted])
+        }
+    }
+
+    // MARK: 精華 with the scorebug: the page's pictures of it, laid over the video by time
+
+    /** Pictures of the scorebug for a `burn`, a batch at a time: [{ at, x, y, png }]. Resolves { job }. */
+    @objc func frames(_ call: CAPPluginCall) {
+        let job = call.getString("job") ?? UUID().uuidString
+        var list = jobs[job] ?? []
+        for f in call.getArray("frames", JSObject.self) ?? [] {
+            guard let b64 = f["png"] as? String, let png = Data(base64Encoded: b64) else { continue }
+            list.append((at: (f["at"] as? Double) ?? 0, x: (f["x"] as? Double) ?? 0, y: (f["y"] as? Double) ?? 0, png: png))
+        }
+        jobs[job] = list
+        call.resolve(["job": job])
+    }
+
+    /**
+     * start–end (seconds) of the video, with the job's pictures over it: each from its time until the
+     * next one's, at its place (from the top left). `brand`: a picture the frame's size, over all of it.
+     */
+    @objc func burn(_ call: CAPPluginCall) {
+        guard let url = file(call) else { return }
+        let job = call.getString("job") ?? ""
+        let list = (jobs.removeValue(forKey: job) ?? []).sorted { $0.at < $1.at }
+        let asset = AVURLAsset(url: url)
+        guard let track = asset.tracks(withMediaType: .video).first else {
+            call.reject("這段影片沒有畫面")
+            return
+        }
+        let turned = track.naturalSize.applying(track.preferredTransform)
+        let W = abs(turned.width)
+        let H = abs(turned.height)
+        // Core Image's y runs up from the bottom
+        let pictures: [(at: Double, image: CIImage)] = list.compactMap { f in
+            guard let img = CIImage(data: f.png) else { return nil }
+            let e = img.extent
+            return (f.at, img.transformed(by: CGAffineTransform(translationX: CGFloat(f.x), y: H - CGFloat(f.y) - e.height)))
+        }
+        var brand: CIImage?
+        if let b64 = call.getString("brand"), let png = Data(base64Encoded: b64), let img = CIImage(data: png) {
+            brand = img.transformed(by: CGAffineTransform(scaleX: W / img.extent.width, y: H / img.extent.height))
+        }
+        let full = CGRect(x: 0, y: 0, width: W, height: H)
+        let times = pictures.map { $0.at }
+        let composition = AVMutableVideoComposition(asset: asset) { request in
+            var frame = request.sourceImage
+            let e = frame.extent
+            // upright already, as it should be; if not, fitted to the frame anyway
+            if abs(e.width - W) > 1 || abs(e.height - H) > 1 || e.minX != 0 || e.minY != 0 {
+                frame = frame
+                    .transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY))
+                    .transformed(by: CGAffineTransform(scaleX: W / e.width, y: H / e.height))
+            }
+            let t = CMTimeGetSeconds(request.compositionTime)
+            // the last picture at or before this moment
+            var lo = 0, hi = times.count - 1, pick = -1
+            while lo <= hi {
+                let mid = (lo + hi) / 2
+                if times[mid] <= t + 0.0005 { pick = mid; lo = mid + 1 } else { hi = mid - 1 }
+            }
+            if pick < 0, !pictures.isEmpty { pick = 0 }
+            var out = frame
+            if let brand { out = brand.composited(over: out) }
+            if pick >= 0 { out = pictures[pick].image.composited(over: out) }
+            request.finish(with: out.cropped(to: full), context: nil)
+        }
+        composition.renderSize = CGSize(width: W, height: H)
+        let fps = track.nominalFrameRate
+        composition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(fps > 0 ? min(60, max(24, fps.rounded())) : 30))
+
+        let total = CMTimeGetSeconds(asset.duration)
+        let start = max(0, call.getDouble("start") ?? 0)
+        let end = min(total.isFinite && total > 0 ? total : .greatestFiniteMagnitude, call.getDouble("end") ?? total)
+        guard end > start, let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
+            call.reject("無法剪出這段精華")
+            return
+        }
+        let out = newFile("mp4")
+        export.outputURL = out
+        export.outputFileType = .mp4
+        export.shouldOptimizeForNetworkUse = true
+        export.videoComposition = composition
+        export.timeRange = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), end: CMTime(seconds: end, preferredTimescale: 600))
+        export.exportAsynchronously {
+            if export.status == .completed {
+                call.resolve(["path": out.path, "duration": self.duration(out)])
+            } else {
+                call.reject("無法剪出這段精華")
             }
         }
     }

@@ -23,6 +23,7 @@ import { Chat, ChatList } from './pages/Chat'
 import { Scoreboard } from './pages/Scoreboard'
 import { Clipboard } from './pages/Clipboard'
 import { GameCam } from './pages/GameCam'
+import { GameEdit } from './pages/GameEdit'
 import { TeamSplit } from './pages/TeamSplit'
 import { PlayerCard } from './pages/PlayerCard'
 import { CardShelf } from './pages/CardShelf'
@@ -167,6 +168,7 @@ function AppRoutes() {
         <Route path="/welcome" element={<Welcome />} />
         {/* full screen camera: no nav. The box is what the page slide moves the camera out of (lib/pageTransition.ts) */}
         <Route path="/gamecam" element={<div className="cam-route"><GameCam /></div>} />
+        <Route path="/gamecam/edit" element={<div className="cam-route"><GameEdit /></div>} />
         <Route element={<Shell />}>
           <Route path="/" element={<Home />} />
           <Route path="/explore" element={<Explore />} />

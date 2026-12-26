@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
+import type { PluginListenerHandle } from '@capacitor/core'
 import { META_APP_ID } from './igStory'
 import { STORY_H, STORY_VIDEO, STORY_W } from './highlightStory'
 
@@ -26,6 +27,27 @@ interface GameClip {
   igStory(o: { path: string; appId: string }): Promise<{ opened: boolean }>
   story(o: { path: string; overlay: string; width: number; height: number; x: number; y: number; w: number; h: number }): Promise<NativeClip>
   remove(o: { path: string }): Promise<void>
+  latest(o: { ask?: boolean }): Promise<{ status: 'ok' | 'ask' | 'denied'; image?: string }>
+  pick(): Promise<Picked | { cancelled: true }>
+  frames(o: { job?: string; frames: BugFrame[] }): Promise<{ job: string }>
+  burn(o: { path: string; start: number; end: number; job: string; brand?: string }): Promise<NativeClip>
+  addListener(event: 'importProgress', fn: (e: { done: number }) => void): Promise<PluginListenerHandle>
+}
+
+/** A video picked from the library, copied into the app. */
+export interface Picked extends NativeClip {
+  /** the picture as it is seen (turned upright), in pixels */
+  width: number
+  height: number
+}
+
+/** A picture of the scorebug, shown from `at` (seconds into the video) at x, y (pixels from the top left). */
+export interface BugFrame {
+  at: number
+  x: number
+  y: number
+  /** base64 PNG */
+  png: string
 }
 
 const plugin = registerPlugin<GameClip>('GameClip')
@@ -87,3 +109,36 @@ export const removeClip = (c: NativeClip) => plugin.remove({ path: c.path }).cat
 
 /** A clip's file as something a <video> can play. */
 export const clipSrc = (c: NativeClip) => Capacitor.convertFileSrc(c.path)
+
+/**
+ * The newest video in the library, as a small picture (a data URL) for the button by the record button.
+ * `ask`: ask for access to the library if it never was. null: no access, no video, or no app.
+ */
+export async function latestVideo(ask = false): Promise<{ image: string | null; status: 'ok' | 'ask' | 'denied' }> {
+  if (!hasGameClip) return { image: null, status: 'denied' }
+  const r = await plugin.latest({ ask })
+  return { image: r.image ? `data:image/jpeg;base64,${r.image}` : null, status: r.status }
+}
+
+/** iOS's picker, videos only; null if nothing was picked. `onProgress`: copying it in (0–1). */
+export async function pickVideo(onProgress?: (done: number) => void): Promise<Picked | null> {
+  const h = onProgress ? await plugin.addListener('importProgress', (e) => onProgress(e.done)) : null
+  try {
+    const r = await plugin.pick()
+    return 'cancelled' in r ? null : r
+  } finally {
+    void h?.remove()
+  }
+}
+
+/** Pictures sent over per call: a few MB at most. */
+const FRAMES_PER_CALL = 24
+
+/** start–end of `c` with the scorebug's pictures over it (and `brand`, a picture the frame's size, over all). */
+export async function burnClip(c: NativeClip, start: number, end: number, frames: BugFrame[], brand?: string): Promise<NativeClip> {
+  let job: string | undefined
+  for (let i = 0; i < frames.length || job === undefined; i += FRAMES_PER_CALL) {
+    job = (await plugin.frames({ job, frames: frames.slice(i, i + FRAMES_PER_CALL) })).job
+  }
+  return plugin.burn({ path: c.path, start, end, job, brand })
+}

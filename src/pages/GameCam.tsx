@@ -17,6 +17,8 @@ import type { Brand, Bug, Periods, Show, Side } from '../lib/scorebug'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import dbjSvg from '../assets/DBJ.svg'
 import { WordmarkLoader } from '../components/Loader'
+import { hasGameClip, latestVideo, pickVideo, removeClip } from '../lib/gameClip'
+import { dropProject, loadProject, newProject, saveProject } from '../lib/gameEdit'
 
 /**
  * 賽事錄影: the phone's back camera, held sideways, with a SCOREBUG at the bottom that is scored live
@@ -83,18 +85,7 @@ export function GameCam() {
     return () => clearTimeout(t)
   }, [rec.phase, revive])
 
-  // this page is made for lying sideways: the phone's own width, not the zoomed-out desktop layout
-  // other pages get when the phone turns (that layout pushed this page off the screen's edge)
-  useLayoutEffect(() => {
-    const root = document.documentElement
-    const fit = (window as Window & { __fitViewport?: () => void }).__fitViewport
-    root.classList.add('vp-native')
-    fit?.()
-    return () => {
-      root.classList.remove('vp-native')
-      fit?.()
-    }
-  }, [])
+  useNativeViewport()
 
   // the zoom dial shows while the zoom is being turned, and a moment after
   const [dial, setDial] = useState(false)
@@ -280,6 +271,47 @@ export function GameCam() {
     toast(`已標記精華 ${n}`)
   }
 
+  // 匯入: a game video from the library, to pick its 精華 (and score it) at leisure. The button shows
+  // the newest video's picture once the library may be read
+  const [thumb, setThumb] = useState<{ image: string | null; status: 'ok' | 'ask' | 'denied' } | null>(null)
+  const [importing, setImporting] = useState<number | null>(null)
+  const refreshThumb = useCallback(() => {
+    if (hasGameClip) void latestVideo().then(setThumb, () => {})
+  }, [])
+  useEffect(() => {
+    if (rec.phase !== 'idle') return
+    refreshThumb()
+    const onShow = () => !document.hidden && refreshThumb()
+    document.addEventListener('visibilitychange', onShow)
+    return () => document.removeEventListener('visibilitychange', onShow)
+  }, [rec.phase, refreshThumb])
+
+  const importVideo = async () => {
+    if (importing !== null) return
+    const old = loadProject()
+    if (old && (await confirm({ title: '繼續上次的精華剪輯？', message: '也可以從相簿選一段新的比賽影片。', confirmText: '繼續剪輯', cancelText: '選新影片' }))) {
+      return nav('/gamecam/edit')
+    }
+    // asked here, once: then the button can show the newest video
+    if (thumb?.status === 'ask') setThumb(await latestVideo(true).catch(() => thumb))
+    let v
+    try {
+      v = await pickVideo((d) => setImporting(d))
+    } catch (e) {
+      toast((e as Error)?.message || '無法匯入這段影片')
+      return
+    } finally {
+      setImporting(null)
+    }
+    if (!v) return
+    if (old) {
+      void removeClip(old.video)
+      dropProject()
+    }
+    saveProject(newProject(v))
+    nav('/gamecam/edit')
+  }
+
   const startRec = () => {
     if (cam.status !== 'on') return toast('相機還沒開啟')
     rec.start()
@@ -386,6 +418,17 @@ export function GameCam() {
         >
           <span className="gc-rec-dot" aria-hidden />
         </button>
+        {hasGameClip && rec.phase === 'idle' && (
+          <button type="button" className="gc-lib" onClick={() => void importVideo()} aria-label="從相簿選比賽影片，重看、挑精華">
+            {thumb?.image ? (
+              <img src={thumb.image} alt="" />
+            ) : (
+              <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <rect x="3" y="4" width="18" height="16" rx="3" /><path d="m10 9.5 4.5 2.5-4.5 2.5z" fill="currentColor" />
+              </svg>
+            )}
+          </button>
+        )}
         {live && (
           <button type="button" className="gc-mark" onClick={markHighlight} aria-label={`標記精華${rec.markCount ? `（已標記 ${rec.markCount} 個）` : ''}`}>
             <span>精華</span>
@@ -393,6 +436,12 @@ export function GameCam() {
           </button>
         )}
       </div>
+
+      {importing !== null && (
+        <div className="gc-msg">
+          <WordmarkLoader label={`匯入影片中${importing > 0 ? ` ${Math.round(importing * 100)}%` : ''}`} />
+        </div>
+      )}
 
       {rec.phase === 'saving' && (
         <div className="gc-msg">
@@ -546,7 +595,7 @@ function ZoomControl({ tall, zoom, range, presets, dial, onZoom, onDial }: {
  * the recording. +3 plays the scorebug's three-pointer. Right after an add, the team's +1 turns into a
  * white −N for a few seconds that takes the last add back.
  */
-function ScorePad({ name, onScore, undo, onUndo, style, tall, side: beside }: {
+export function ScorePad({ name, onScore, undo, onUndo, style, tall, side: beside }: {
   name: (s: Side) => string
   onScore: (s: Side, d: number) => void
   /** each team's adds that can still be taken back, newest last */
@@ -582,7 +631,7 @@ function ScorePad({ name, onScore, undo, onUndo, style, tall, side: beside }: {
 /* ---------- the scorebug's tap targets ---------- */
 
 /** Clear buttons over each part of a scorebug (the small one in the picture, or the big one under it). */
-function BugHits({ b, running, name, onScore, onClock, onClockHold, onPeriod, onShot, onTimeout, onSettings }: {
+export function BugHits({ b, running, name, onScore, onClock, onClockHold, onPeriod, onShot, onTimeout, onSettings }: {
   b: Bug
   running: boolean
   name: (s: Side) => string
@@ -671,7 +720,7 @@ const MORPH = { duration: 380, easing: 'cubic-bezier(.22, .8, .24, 1)' }
  * 計分版's SHOT CLOCK panel: the dark box moves and stretches from the button's place and size to the
  * card's (radius kept round while it stretches), and the contents fade in once it is nearly open.
  */
-function BugSettings({ open, b, setB, origin, onClose, onReset }: {
+export function BugSettings({ open, b, setB, origin, onClose, onReset, onRemove }: {
   open: boolean
   b: Bug
   setB: (f: (b: Bug) => Bug) => void
@@ -679,6 +728,8 @@ function BugSettings({ open, b, setB, origin, onClose, onReset }: {
   origin: RefObject<HTMLElement | null>
   onClose: () => void
   onReset: () => void
+  /** 匯入: the scorebug is optional there, and this takes it off */
+  onRemove?: () => void
 }) {
   const { toast } = useUI()
   const card = useRef<HTMLElement>(null)
@@ -913,6 +964,7 @@ function BugSettings({ open, b, setB, origin, onClose, onReset }: {
             })}
           </div>
         </div>
+        {onRemove && <button className="gc-set-reset gc-set-remove" onClick={onRemove}>不加 SCOREBUG</button>}
       </section>
     </div>
   )
@@ -1404,8 +1456,25 @@ function download(url: string, name: string) {
 
 /* ---------- page bits ---------- */
 
+/**
+ * This page is made for lying sideways: the phone's own width, not the zoomed-out desktop layout
+ * other pages get when the phone turns (that layout pushed this page off the screen's edge).
+ */
+export function useNativeViewport() {
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const fit = (window as Window & { __fitViewport?: () => void }).__fitViewport
+    root.classList.add('vp-native')
+    fit?.()
+    return () => {
+      root.classList.remove('vp-native')
+      fit?.()
+    }
+  }, [])
+}
+
 /** A black page: the browser's bars and the overscroll match the camera. */
-function useDarkChrome() {
+export function useDarkChrome() {
   useLayoutEffect(() => {
     const root = document.documentElement
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
@@ -1421,7 +1490,7 @@ function useDarkChrome() {
   }, [])
 }
 
-function useMedia(query: string): boolean {
+export function useMedia(query: string): boolean {
   const [on, setOn] = useState(() => window.matchMedia(query).matches)
   useEffect(() => {
     const m = window.matchMedia(query)
