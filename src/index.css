@@ -3995,14 +3995,21 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
    rather than growing, and nothing in it is squeezed to fit */
 .gc-review {
   position: relative; max-width: 520px; max-height: calc(100dvh - var(--safe-t) - 66px);
-  overflow-y: auto; overscroll-behavior: contain;
+  gap: 0; padding-bottom: 0; overflow: hidden;
 }
-.gc-review > * { flex-shrink: 0; }
-.gc-review .cb-review-video { max-height: 34dvh; }
-/* the recording on its way to the app's own file, before 存到相簿 / 剪片段 */
-.gc-prep {
-  position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px;
-  border-radius: inherit; background: rgb(0 0 0 / .72); color: #fff; font: 700 16px/1 var(--font-sans); letter-spacing: .06em;
+/* the title and the video stay put… */
+.gc-review-top { flex: none; display: flex; flex-direction: column; gap: 14px; padding-bottom: 14px; }
+.gc-review .cb-review-video { width: 100%; aspect-ratio: 16 / 9; max-height: 34dvh; object-fit: contain; }
+/* …the buttons and 精華片段 under them scroll, nothing squeezed */
+.gc-review-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  display: flex; flex-direction: column; gap: 14px; margin: 0 -18px; padding: 2px 18px calc(18px + var(--safe-b));
+}
+.gc-review-scroll > * { flex-shrink: 0; }
+/* the recording being readied in the app, in the video's place */
+.gc-review-wait {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  color: rgb(255 255 255 / .8); font: 700 15px/1 var(--font-sans); letter-spacing: .06em;
 }
 /* 精華: each marked moment, to play here or share as a short clip */
 .gc-hl { border-radius: 16px; background: rgb(0 0 0 / .22); }
@@ -4012,17 +4019,30 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 }
 .gc-hl-head b { font-size: 16px; font-weight: 700; letter-spacing: .06em; }
 .gc-hl-head small { flex: 1; font-size: 12px; font-weight: 500; color: rgb(255 255 255 / .55); }
-.gc-hl-head svg { flex: none; color: rgb(255 255 255 / .6); transition: rotate .2s; }
+.gc-hl-head svg { flex: none; color: rgb(255 255 255 / .6); transition: rotate .32s cubic-bezier(.32, .72, 0, 1); }
 .gc-hl.open .gc-hl-head svg { rotate: 180deg; }
+/* opening and closing slide: the rows grow from nothing to their height, fading in as they come */
+.gc-hl-body {
+  display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows .36s cubic-bezier(.32, .72, 0, 1);
+}
+.gc-hl.open .gc-hl-body { grid-template-rows: 1fr; }
+.gc-hl-body > div { min-height: 0; overflow: hidden; opacity: 0; translate: 0 -6px; transition: opacity .24s, translate .36s cubic-bezier(.32, .72, 0, 1); }
+.gc-hl.open .gc-hl-body > div { opacity: 1; translate: 0 0; transition-delay: .04s; }
 .gc-hl ul { margin: 0; padding: 0 8px 8px; list-style: none; display: flex; flex-direction: column; gap: 8px; }
-.gc-hl > .cb-review-hint { margin: 0; padding: 0 16px 14px; }
+.gc-hl-note { margin: 0; padding: 0 16px 14px; }
 .gc-hl li { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 8px; border-radius: 14px; background: rgb(255 255 255 / .07); }
 .gc-hl-play { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: rgb(255 255 255 / .14); color: #fff; }
 .gc-hl-play svg { translate: 1px 0; }
 .gc-hl-name { font-weight: 700; letter-spacing: .04em; }
 .gc-hl-time { flex: 1; font: 500 14px/1 var(--font-num); font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .6); }
-.gc-hl-share { min-width: 64px; height: 34px; padding: 0 14px; border-radius: 99px; background: #fff; color: #161616; font-weight: 700; font-size: 14px; }
-.gc-hl-share:disabled { opacity: .6; }
+/* 分享: a glass pill */
+.gc-hl-share {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 68px; height: 36px; padding: 0 16px;
+  font-size: 14px; font-weight: 700; letter-spacing: .08em; transition: transform .1s, opacity .2s;
+}
+.gc-hl-share:active:not(:disabled) { transform: scale(.94); }
+.gc-hl-share:disabled { opacity: .55; }
 /* a short clip's 分享到… */
 .gc-clip-menu h3 small { margin-left: 8px; font-size: 13px; font-weight: 500; color: rgb(255 255 255 / .6); }
 .gc-clip-video { display: block; width: 100%; max-height: 32dvh; border-radius: 14px; background: #000; }

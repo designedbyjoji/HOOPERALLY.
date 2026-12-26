@@ -49,9 +49,12 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }:
 }) {
   const { toast } = useUI()
   const videoRef = useRef<HTMLVideoElement>(null)
-  // the recording as a file in the app, made once, on the first thing that needs it
+  // the recording as a file in the app (rewrapped to play smoothly), made as soon as this opens
   const native = useRef<Promise<NativeClip> | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
+  // that file, once ready: what the preview plays in the app (the browser's copy is choppy there)
+  const [ready, setReady] = useState<NativeClip | null>(null)
+  const [nativeFailed, setNativeFailed] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [sharing, setSharing] = useState<{ clip: NativeClip; title: string } | null>(null)
   // 精華: folded away at first, so the sheet stays short however many were marked
@@ -90,6 +93,16 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }:
     })
     return native.current
   }
+
+  // in the app: straight away, so the preview plays smoothly and every action after is instant
+  useEffect(() => {
+    if (!hasGameClip) return
+    let live = true
+    whole().then((c) => live && setReady(c), () => live && setNativeFailed(true))
+    return () => { live = false }
+    // once per recording
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clip])
 
   /** one thing at a time; errors become a toast */
   const run = async (label: string, fn: () => Promise<void>) => {
@@ -138,74 +151,78 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }:
     void v.play().catch(() => {})
   }
 
-  const mb = Math.max(1, Math.round(clip.blob.size / 1_048_576))
   const shareable = typeof navigator !== 'undefined' && !!navigator.canShare
+  // the app plays its own rewrapped file; the browser (or the app if that failed) the recording itself
+  const src = hasGameClip && !nativeFailed ? (ready ? clipSrc(ready) : null) : clip.url
 
   return (
     <div className="sheet-backdrop gc-review-backdrop" onClick={onDiscard}>
       <div className="sheet cb-review gc-review" role="dialog" aria-modal="true" aria-labelledby="gc-review-title" onClick={(e) => e.stopPropagation()}>
-        <h2 id="gc-review-title">{clip.recovered ? '上次沒存的比賽錄影' : '比賽錄影'}</h2>
-        <video ref={videoRef} className="cb-review-video" src={clip.url} controls playsInline preload="metadata" />
-        {hasGameClip ? (
-          <>
-            <p className="cb-review-hint">{mb} MB・發 Instagram 限動要先剪成 {IG_STORY_MAX} 秒內的片段。</p>
-            <button className="btn btn-primary btn-block" onClick={toPhotos} disabled={!!busy}>
-              {busy === 'photos' ? <><Bounce />存到相簿中</> : clip.saved ? '再存一次到相簿' : '存到相簿'}
-            </button>
-            <div className="btn-pair">
-              <button className="btn btn-ghost" onClick={trim} disabled={!!busy}>{busy === 'trim' ? <><Bounce />剪輯中</> : '剪片段分享'}</button>
-              <button className="btn btn-ghost" onClick={shareWhole} disabled={!!busy}>{busy === 'whole' ? <><Bounce />開啟中</> : '分享整段…'}</button>
+        {/* stays put; what's under it scrolls */}
+        <div className="gc-review-top">
+          <h2 id="gc-review-title">{clip.recovered ? '上次沒存的比賽錄影' : '比賽錄影'}</h2>
+          {src ? (
+            <video ref={videoRef} className="cb-review-video" src={src} controls playsInline preload="metadata" />
+          ) : (
+            <div className="cb-review-video gc-review-wait" role="status">
+              <Bounce /> 處理影片中{progress !== null ? ` ${Math.round(progress * 100)}%` : ''}
             </div>
-          </>
-        ) : (
-          <>
-            <p className="cb-review-hint">
-              {mb} MB{shareable && clip.ext === 'mp4' ? '・在分享選單選「儲存影片」就會存進照片，也可以直接傳到 LINE 群組。' : ''}
-            </p>
+          )}
+        </div>
+
+        <div className="gc-review-scroll">
+          {hasGameClip ? (
+            <>
+              <button className="btn btn-primary btn-block" onClick={toPhotos} disabled={!!busy}>
+                {busy === 'photos' ? <><Bounce />存到相簿中</> : clip.saved ? '再存一次到相簿' : '存到相簿'}
+              </button>
+              <div className="btn-pair">
+                <button className="btn btn-ghost" onClick={trim} disabled={!!busy}>{busy === 'trim' ? <><Bounce />剪輯中</> : '剪片段分享'}</button>
+                <button className="btn btn-ghost" onClick={shareWhole} disabled={!!busy}>{busy === 'whole' ? <><Bounce />開啟中</> : '分享整段…'}</button>
+              </div>
+            </>
+          ) : (
             <button className="btn btn-primary btn-block" onClick={onSave}>
               {clip.saved ? '再存／分享一次' : shareable ? '儲存／分享' : '下載影片'}
             </button>
-          </>
-        )}
+          )}
 
-        {clip.marks.length > 0 && (
-          <section className={'gc-hl' + (hlOpen ? ' open' : '')} aria-label="精華">
-            <button type="button" className="gc-hl-head" onClick={() => setHlOpen((o) => !o)} aria-expanded={hlOpen}>
-              <b>精華 {clip.marks.length}</b>
-              <small>每個是標記前 {HIGHLIGHT_BEFORE} 秒到後 {HIGHLIGHT_AFTER} 秒</small>
-              <svg width={14} height={9} viewBox="0 0 14 9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m1 1.5 6 6 6-6" /></svg>
-            </button>
-            {hlOpen && (
-            <ul>
-              {clip.marks.map((at, i) => (
-                <li key={i}>
-                  <button type="button" className="gc-hl-play" onClick={() => play(i)} aria-label={`播放精華 ${i + 1}`}>
-                    <svg width={14} height={16} viewBox="0 0 14 16" aria-hidden><path d="M1 1.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 1 1.5Z" fill="currentColor" /></svg>
-                  </button>
-                  <span className="gc-hl-name">精華 {i + 1}</span>
-                  <span className="gc-hl-time">{mmss(at)}</span>
-                  {hasGameClip && (
-                    <button type="button" className="gc-hl-share" onClick={() => highlight(i)} disabled={!!busy}>
-                      {busy === `hl${i}` ? <Bounce /> : '分享'}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-            )}
-            {hlOpen && !hasGameClip && <p className="cb-review-hint">在 HOOPERALLY. App 裡可以把精華剪成短片，直接發 Instagram 限動。</p>}
-          </section>
-        )}
+          {clip.marks.length > 0 && (
+            <section className={'gc-hl' + (hlOpen ? ' open' : '')} aria-label="精華片段">
+              <button type="button" className="gc-hl-head" onClick={() => setHlOpen((o) => !o)} aria-expanded={hlOpen}>
+                <b>精華片段</b>
+                <small>{clip.marks.length} 個・每個是標記前 {HIGHLIGHT_BEFORE} 秒到後 {HIGHLIGHT_AFTER} 秒</small>
+                <svg width={14} height={9} viewBox="0 0 14 9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m1 1.5 6 6 6-6" /></svg>
+              </button>
+              {/* always there, so opening and closing can slide */}
+              <div className="gc-hl-body" inert={!hlOpen}>
+                <div>
+                  <ul>
+                    {clip.marks.map((at, i) => (
+                      <li key={i}>
+                        <button type="button" className="gc-hl-play" onClick={() => play(i)} aria-label={`播放精華 ${i + 1}`}>
+                          <svg width={14} height={16} viewBox="0 0 14 16" aria-hidden><path d="M1 1.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 1 1.5Z" fill="currentColor" /></svg>
+                        </button>
+                        <span className="gc-hl-name">精華 {i + 1}</span>
+                        <span className="gc-hl-time">{mmss(at)}</span>
+                        {hasGameClip && (
+                          <button type="button" className="glass-chip gc-hl-share" onClick={() => highlight(i)} disabled={!!busy}>
+                            {busy === `hl${i}` ? <Bounce /> : '分享'}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {!hasGameClip && <p className="cb-review-hint gc-hl-note">在 HOOPERALLY. App 裡可以把精華剪成短片，直接發 Instagram 限動。</p>}
+                </div>
+              </div>
+            </section>
+          )}
 
-        <button className="btn btn-ghost btn-block" onClick={clip.saved ? onClose : onDiscard} disabled={!!busy}>
-          {clip.saved ? '完成' : '刪除'}
-        </button>
-
-        {progress !== null && (
-          <div className="gc-prep" role="status">
-            <Bounce /> 準備影片中 {Math.round(progress * 100)}%
-          </div>
-        )}
+          <button className="btn btn-ghost btn-block" onClick={clip.saved ? onClose : onDiscard} disabled={!!busy}>
+            {clip.saved ? '完成' : '刪除'}
+          </button>
+        </div>
       </div>
 
       {sharing && (

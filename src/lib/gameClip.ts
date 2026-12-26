@@ -18,7 +18,7 @@ export interface NativeClip {
 interface GameClip {
   begin(o: { ext: string }): Promise<{ id: string }>
   append(o: { id: string; data: string }): Promise<void>
-  finish(o: { id: string }): Promise<NativeClip>
+  finish(o: { id: string; remux?: boolean }): Promise<NativeClip>
   saveToPhotos(o: { path: string }): Promise<void>
   trim(o: { path: string; maxDuration?: number }): Promise<NativeClip | { cancelled: true }>
   cut(o: { path: string; start: number; end: number }): Promise<NativeClip>
@@ -51,14 +51,17 @@ function base64(blob: Blob): Promise<string> {
   })
 }
 
-/** The recording as a file in the app, in pieces (a whole game is hundreds of MB). `onProgress`: 0–1. */
+/**
+ * The recording as a file in the app, in pieces (a whole game is hundreds of MB), rewrapped there as a
+ * plain MP4 that plays smoothly. `onProgress`: 0–1.
+ */
 export async function toNativeClip(blob: Blob, ext: string, onProgress?: (done: number) => void): Promise<NativeClip> {
   const { id } = await plugin.begin({ ext })
   for (let at = 0; at < blob.size; at += PIECE) {
     await plugin.append({ id, data: await base64(blob.slice(at, at + PIECE)) })
     onProgress?.(Math.min(1, (at + PIECE) / blob.size))
   }
-  return plugin.finish({ id })
+  return plugin.finish({ id, remux: true })
 }
 
 export const saveToPhotos = (c: NativeClip) => plugin.saveToPhotos({ path: c.path })

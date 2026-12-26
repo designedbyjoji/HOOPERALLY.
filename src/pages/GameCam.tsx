@@ -139,7 +139,8 @@ export function GameCam() {
     }
   }
 
-  // draw every frame; the scorebug reads the latest state straight from the ref
+  // draw 30 times a second (as the camera sends and the recording keeps: the screen's 60 would only
+  // double the work and the heat); the scorebug reads the latest state straight from the ref
   useEffect(() => {
     const c = canvasRef.current
     const ctx = c?.getContext('2d')
@@ -151,13 +152,19 @@ export function GameCam() {
     brand.credit.src = dbjSvg
     void document.fonts?.load('20px "Dela Gothic One"')
     let raf = 0
-    const frame = () => {
+    let last = 0
+    const frame = (now = performance.now()) => {
+      raf = requestAnimationFrame(frame)
+      // a frame every 1/30 s, give or take the screen's own beat
+      if (now - last < 1000 / 30 - 4) return
+      last = now
       const t = Date.now()
       drawFrame(ctx, videoRef.current, cam.digital.current, brand, bugRef.current, t)
       // the big scorebug under the picture (phone upright), at its own size on the screen
       const pc = panelRef.current
       if (pc && pc.clientWidth) {
-        const dpr = Math.min(3, window.devicePixelRatio || 1)
+        // 2× is sharp enough for the scorebug, and a third fewer pixels than 3×
+        const dpr = Math.min(2, window.devicePixelRatio || 1)
         const w = Math.round(pc.clientWidth * dpr)
         const h = Math.round(pc.clientHeight * dpr)
         if (pc.width !== w || pc.height !== h) {
@@ -166,7 +173,6 @@ export function GameCam() {
         }
         paintPanel(pc, asPanel(bugRef.current), t)
       }
-      raf = requestAnimationFrame(frame)
     }
     frame()
     return () => cancelAnimationFrame(raf)

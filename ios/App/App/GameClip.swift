@@ -90,7 +90,30 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
         try? handle.close()
         writers[id] = nil
         paths[id] = nil
-        call.resolve(["path": url.path, "duration": duration(url)])
+        guard call.getBool("remux") ?? false else {
+            call.resolve(["path": url.path, "duration": duration(url)])
+            return
+        }
+        // The recorder writes its file in pieces with no index, which plays choppily (and the sound
+        // drifts) in the page. Rewrapped as a plain MP4, same picture and sound, no re-encoding: quick.
+        let asset = AVURLAsset(url: url)
+        guard let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetPassthrough) else {
+            call.resolve(["path": url.path, "duration": duration(url)])
+            return
+        }
+        let out = newFile("mp4")
+        export.outputURL = out
+        export.outputFileType = .mp4
+        export.shouldOptimizeForNetworkUse = true
+        export.exportAsynchronously {
+            if export.status == .completed {
+                try? FileManager.default.removeItem(at: url)
+                call.resolve(["path": out.path, "duration": self.duration(out)])
+            } else {
+                // still the recording, just as it came
+                call.resolve(["path": url.path, "duration": self.duration(url)])
+            }
+        }
     }
 
     // MARK: 存到相簿
