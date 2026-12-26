@@ -1,6 +1,7 @@
 import UIKit
 import AVFoundation
 import Photos
+import CoreImage
 import Capacitor
 
 /// 賽事錄影 in the app: what a web page can't do with a recording.
@@ -21,6 +22,7 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
         CAPPluginMethod(name: "cut", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "share", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "igStory", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "story", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
     ]
 
@@ -256,6 +258,70 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
                 options: [.expirationDate: Date().addingTimeInterval(300)]
             )
             UIApplication.shared.open(open) { ok in call.resolve(["opened": ok]) }
+        }
+    }
+
+    // MARK: 精華 → 限時動態: the sideways clip in an upright story
+
+    /**
+     * The clip laid under `overlay` (a 1080 × 1920 PNG from the page, the story's backdrop with a clear
+     * hole) at x, y, w, h (from the top left), as an upright video with the clip's sound.
+     * Done frame by frame with Core Image, whose y runs up from the bottom: turned round here.
+     */
+    @objc func story(_ call: CAPPluginCall) {
+        guard let url = file(call) else { return }
+        guard let b64 = call.getString("overlay"), let png = Data(base64Encoded: b64),
+              let overlayImage = CIImage(data: png) else {
+            call.reject("限動背景不正確")
+            return
+        }
+        let W = CGFloat(call.getDouble("width") ?? 1080)
+        let H = CGFloat(call.getDouble("height") ?? 1920)
+        let hole = CGRect(
+            x: CGFloat(call.getDouble("x") ?? 0),
+            y: CGFloat(call.getDouble("y") ?? 0),
+            width: CGFloat(call.getDouble("w") ?? Double(W)),
+            height: CGFloat(call.getDouble("h") ?? Double(W) * 9 / 16)
+        )
+        let full = CGRect(x: 0, y: 0, width: W, height: H)
+        let overlay = overlayImage.transformed(by: CGAffineTransform(scaleX: W / overlayImage.extent.width, y: H / overlayImage.extent.height))
+        let black = CIImage(color: .black).cropped(to: full)
+        // the hole, in Core Image's bottom-up coordinates
+        let slot = CGRect(x: hole.minX, y: H - hole.maxY, width: hole.width, height: hole.height)
+
+        let asset = AVURLAsset(url: url)
+        let composition = AVMutableVideoComposition(asset: asset) { request in
+            let frame = request.sourceImage
+            let e = frame.extent
+            // fill the slot (cover), centred
+            let k = max(slot.width / e.width, slot.height / e.height)
+            let placed = frame
+                .transformed(by: CGAffineTransform(translationX: -e.minX, y: -e.minY))
+                .transformed(by: CGAffineTransform(scaleX: k, y: k))
+                .transformed(by: CGAffineTransform(
+                    translationX: slot.midX - e.width * k / 2,
+                    y: slot.midY - e.height * k / 2))
+                .cropped(to: slot)
+            request.finish(with: overlay.composited(over: placed.composited(over: black)).cropped(to: full), context: nil)
+        }
+        composition.renderSize = CGSize(width: W, height: H)
+        composition.frameDuration = CMTime(value: 1, timescale: 30)
+
+        guard let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
+            call.reject("無法製作限動影片")
+            return
+        }
+        let out = newFile("mp4")
+        export.outputURL = out
+        export.outputFileType = .mp4
+        export.shouldOptimizeForNetworkUse = true
+        export.videoComposition = composition
+        export.exportAsynchronously {
+            if export.status == .completed {
+                call.resolve(["path": out.path, "duration": self.duration(out)])
+            } else {
+                call.reject("無法製作限動影片")
+            }
         }
     }
 

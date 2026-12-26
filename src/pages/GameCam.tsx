@@ -60,11 +60,28 @@ export function GameCam() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const panelRef = useRef<HTMLCanvasElement>(null)
   const liveRef = useRef(false)
-  const cam = useCamera(videoRef, liveRef)
+  // while the recording is being reviewed: screens of the phone's own (trimmer, share menu) may cut the
+  // camera off for a while, and reopening it then would fight them
+  const reviewRef = useRef(false)
+  const cam = useCamera(videoRef, liveRef, reviewRef)
   const rec = useRecorder(canvasRef)
   useLayoutEffect(() => {
     liveRef.current = rec.phase === 'recording'
+    reviewRef.current = rec.phase === 'review'
   })
+
+  // recording ended (stop, back, or the app sent to the background): the game clock stops with it,
+  // and the picture comes back if ending the microphone cut the camera off
+  const lastPhase = useRef(rec.phase)
+  const revive = cam.revive
+  useEffect(() => {
+    const was = lastPhase.current
+    lastPhase.current = rec.phase
+    if (was === 'recording' && rec.phase !== 'recording') setB((s) => pause(s, Date.now()))
+    if (rec.phase !== 'review' && rec.phase !== 'idle') return
+    const t = window.setTimeout(revive, 600)
+    return () => clearTimeout(t)
+  }, [rec.phase, revive])
 
   // this page is made for lying sideways: the phone's own width, not the zoomed-out desktop layout
   // other pages get when the phone turns (that layout pushed this page off the screen's edge)
@@ -380,7 +397,7 @@ export function GameCam() {
       <BugSettings open={settings} b={b} setB={setB} origin={bugBtn} onClose={closeSettings} onReset={() => void resetGame()} />
 
       {rec.phase === 'review' && rec.clip && (
-        <ClipReview clip={rec.clip} onSave={rec.save} onSaved={rec.markSaved} onClose={rec.close} onDiscard={rec.discard} />
+        <ClipReview clip={rec.clip} names={{ game: b.game, away: b.away, home: b.home }} onSave={rec.save} onSaved={rec.markSaved} onClose={rec.close} onDiscard={rec.discard} />
       )}
     </div>
   )
@@ -936,7 +953,7 @@ const MAX_ZOOM = 10
 /** how much wider a separate ultra-wide camera sees than the main one */
 const WIDE_LENS = 0.5
 
-function useCamera(videoRef: RefObject<HTMLVideoElement | null>, recordingRef: RefObject<boolean>) {
+function useCamera(videoRef: RefObject<HTMLVideoElement | null>, recordingRef: RefObject<boolean>, holdRef: RefObject<boolean>) {
   const { toast } = useUI()
   const [status, setStatus] = useState<'starting' | 'on' | 'error'>('starting')
   const [message, setMessage] = useState('')
@@ -1021,16 +1038,43 @@ function useCamera(videoRef: RefObject<HTMLVideoElement | null>, recordingRef: R
     }
   }, [start])
 
+  /**
+   * The picture back if the camera was cut off: in the iOS app, ending the recording's microphone, or a
+   * screen of the phone's own over the page (the trimmer, the share menu), can end or mute the camera
+   * too, leaving the picture black. Reopened from scratch (zoom back to 1), as when the page opened.
+   */
+  const revive = useCallback(() => {
+    if (document.hidden || gen.current === 0) return
+    const track = stream.current?.getVideoTracks()[0]
+    if (!track || track.readyState === 'ended' || track.muted) return void start()
+    const v = videoRef.current
+    if (v?.paused) void v.play().catch(() => {})
+  }, [start, videoRef])
+
   // back from the background: the browser may have ended the camera
   useEffect(() => {
-    const onVis = () => {
-      if (document.hidden) return
-      const track = stream.current?.getVideoTracks()[0]
-      if (track && track.readyState === 'ended') void open(lens.current.current).catch(() => void start())
+    document.addEventListener('visibilitychange', revive)
+    return () => document.removeEventListener('visibilitychange', revive)
+  }, [revive])
+
+  // the camera cut off while the page is on screen: a muted one often comes back by itself, so a moment's grace
+  useEffect(() => {
+    if (status !== 'on') return
+    const track = stream.current?.getVideoTracks()[0]
+    if (!track) return
+    let timer: number | undefined
+    const later = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(() => !holdRef.current && revive(), 800)
     }
-    document.addEventListener('visibilitychange', onVis)
-    return () => document.removeEventListener('visibilitychange', onVis)
-  }, [open, start])
+    track.addEventListener('ended', later)
+    track.addEventListener('mute', later)
+    return () => {
+      clearTimeout(timer)
+      track.removeEventListener('ended', later)
+      track.removeEventListener('mute', later)
+    }
+  }, [status, revive, holdRef])
 
   /*
    * Zoom is one number, as in the phone's camera app: 0.5 (ultra-wide) up to MAX_ZOOM. Where the
@@ -1098,7 +1142,7 @@ function useCamera(videoRef: RefObject<HTMLVideoElement | null>, recordingRef: R
     })()
   }
 
-  return { status, message, zoom, range, presets: range.min < 1 ? [0.5, 1, 2] : [1, 2], digital, zoomTo, retry: () => void start() }
+  return { status, message, zoom, range, presets: range.min < 1 ? [0.5, 1, 2] : [1, 2], digital, zoomTo, revive, retry: () => void start() }
 }
 
 function cameraProblem(e: unknown): string {

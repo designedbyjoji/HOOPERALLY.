@@ -3,9 +3,11 @@ import { useUI } from '../components/ui'
 import { Bounce } from '../components/Loader'
 import {
   HIGHLIGHT_AFTER, HIGHLIGHT_BEFORE, IG_STORY_MAX, clipSrc, clipToIgStory, cutClip, hasGameClip, removeClip,
-  saveToPhotos, shareClip, toNativeClip, trimClip,
+  saveToPhotos, shareClip, storyClip, toNativeClip, trimClip,
 } from '../lib/gameClip'
 import type { NativeClip } from '../lib/gameClip'
+import { renderHighlightBackdrop } from '../lib/highlightStory'
+import type { StoryNames } from '../lib/highlightStory'
 
 /** A finished 賽事錄影. */
 export interface Clip {
@@ -34,8 +36,10 @@ const mmss = (t: number) => {
  * each 精華 as a short clip, and 分享到… (Instagram 限時動態, the phone's share menu). In a browser:
  * 儲存／分享 through the browser as before, and the 精華 jump the video to their moment.
  */
-export function ClipReview({ clip, onSave, onSaved, onClose, onDiscard }: {
+export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard }: {
   clip: Clip
+  /** the SCOREBUG's game and team names, for the 限時動態 */
+  names: StoryNames
   /** the browser's way: the share menu, or a download */
   onSave: () => void
   /** saved or shared somewhere: closing no longer asks to delete it */
@@ -50,9 +54,20 @@ export function ClipReview({ clip, onSave, onSaved, onClose, onDiscard }: {
   const [progress, setProgress] = useState<number | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [sharing, setSharing] = useState<{ clip: NativeClip; title: string } | null>(null)
+  // 精華: folded away at first, so the sheet stays short however many were marked
+  const [hlOpen, setHlOpen] = useState(false)
   // every file made in the app, removed when this closes
   const made = useRef<NativeClip[]>([])
   const cuts = useRef(new Map<number, NativeClip>())
+  // the 限時動態's backdrop: drawn once, the first time it's wanted
+  const backdrop = useRef<Promise<string> | null>(null)
+  const storyBackdrop = () => {
+    backdrop.current ??= renderHighlightBackdrop(names).catch((e) => {
+      backdrop.current = null
+      throw e
+    })
+    return backdrop.current
+  }
 
   useEffect(() => () => { for (const c of made.current) void removeClip(c) }, [])
 
@@ -154,8 +169,13 @@ export function ClipReview({ clip, onSave, onSaved, onClose, onDiscard }: {
         )}
 
         {clip.marks.length > 0 && (
-          <section className="gc-hl" aria-label="精華">
-            <h3>精華 <small>{clip.marks.length} 個・每個是標記前 {HIGHLIGHT_BEFORE} 秒到後 {HIGHLIGHT_AFTER} 秒</small></h3>
+          <section className={'gc-hl' + (hlOpen ? ' open' : '')} aria-label="精華">
+            <button type="button" className="gc-hl-head" onClick={() => setHlOpen((o) => !o)} aria-expanded={hlOpen}>
+              <b>精華 {clip.marks.length}</b>
+              <small>每個是標記前 {HIGHLIGHT_BEFORE} 秒到後 {HIGHLIGHT_AFTER} 秒</small>
+              <svg width={14} height={9} viewBox="0 0 14 9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m1 1.5 6 6 6-6" /></svg>
+            </button>
+            {hlOpen && (
             <ul>
               {clip.marks.map((at, i) => (
                 <li key={i}>
@@ -172,7 +192,8 @@ export function ClipReview({ clip, onSave, onSaved, onClose, onDiscard }: {
                 </li>
               ))}
             </ul>
-            {!hasGameClip && <p className="cb-review-hint">在 HOOPERALLY. App 裡可以把精華剪成短片，直接發 Instagram 限動。</p>}
+            )}
+            {hlOpen && !hasGameClip && <p className="cb-review-hint">在 HOOPERALLY. App 裡可以把精華剪成短片，直接發 Instagram 限動。</p>}
           </section>
         )}
 
@@ -192,6 +213,7 @@ export function ClipReview({ clip, onSave, onSaved, onClose, onDiscard }: {
           clip={sharing.clip}
           title={sharing.title}
           onKeep={keep}
+          backdrop={storyBackdrop}
           onSaved={onSaved}
           onClose={() => setSharing(null)}
         />
@@ -201,51 +223,57 @@ export function ClipReview({ clip, onSave, onSaved, onClose, onDiscard }: {
 }
 
 /**
- * A short clip (a 精華 or a trimmed part): Instagram 限時動態 (trimmed again to 20 s if longer),
- * 存到相簿, or the phone's share menu (LINE, Instagram Reels / 貼文…).
+ * A short clip (a 精華 or a trimmed part): Instagram 限時動態 (trimmed again to 20 s if longer, and set
+ * upright in the story look), 存到相簿, or the phone's share menu (LINE, Instagram Reels / 貼文…).
  */
-function ClipShareMenu({ clip, title, onKeep, onSaved, onClose }: {
+function ClipShareMenu({ clip, title, onKeep, backdrop, onSaved, onClose }: {
   clip: NativeClip
   title: string
   onKeep: (c: NativeClip) => NativeClip
+  backdrop: () => Promise<string>
   onSaved: () => void
   onClose: () => void
 }) {
   const { toast } = useUI()
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
   const long = clip.duration > IG_STORY_MAX + 0.5
+  // the upright story made from this clip, kept for a second try
+  const upright = useRef<NativeClip | null>(null)
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (label: string, fn: () => Promise<void>) => {
     if (busy) return
-    setBusy(true)
+    setBusy(label)
     try {
       await fn()
     } catch (e) {
       const msg = (e as { message?: string; code?: string })
       toast(msg.code === 'denied' ? '請到「設定」允許 HOOPERALLY. 把影片存進照片' : msg.message || '出了點問題，請再試一次')
     } finally {
-      setBusy(false)
+      setBusy(null)
     }
   }
 
-  const toStory = () => run(async () => {
-    let c = clip
-    if (long) {
-      const part = await trimClip(clip, IG_STORY_MAX)
-      if (!part) return
-      c = onKeep(part)
+  const toStory = () => run('story', async () => {
+    if (!upright.current) {
+      let c = clip
+      if (long) {
+        const part = await trimClip(clip, IG_STORY_MAX)
+        if (!part) return
+        c = onKeep(part)
+      }
+      upright.current = onKeep(await storyClip(c, await backdrop()))
     }
-    if (!(await clipToIgStory(c))) return toast('這支手機沒有安裝 Instagram')
+    if (!(await clipToIgStory(upright.current))) return toast('這支手機沒有安裝 Instagram')
     onSaved()
     onClose()
   })
-  const toPhotos = () => run(async () => {
+  const toPhotos = () => run('photos', async () => {
     await saveToPhotos(clip)
     onSaved()
     toast('已存到相簿')
     onClose()
   })
-  const toSystem = () => run(async () => {
+  const toSystem = () => run('system', async () => {
     const r = await shareClip(clip)
     if (r.completed) {
       onSaved()
@@ -258,12 +286,12 @@ function ClipShareMenu({ clip, title, onKeep, onSaved, onClose }: {
       <div className="out-menu gc-clip-menu" role="dialog" aria-modal="true" aria-labelledby="gc-clip-title" onClick={(e) => e.stopPropagation()}>
         <h3 id="gc-clip-title">{title}<small>{Math.round(clip.duration)} 秒</small></h3>
         <video className="gc-clip-video" src={clipSrc(clip)} controls playsInline autoPlay muted loop />
-        <button type="button" onClick={toStory} disabled={busy}>
-          {long ? `Instagram 限時動態（剪成 ${IG_STORY_MAX} 秒）` : 'Instagram 限時動態'}
+        <button type="button" onClick={toStory} disabled={!!busy}>
+          {busy === 'story' ? <><Bounce />製作限動影片中</> : long ? `Instagram 限時動態（剪成 ${IG_STORY_MAX} 秒）` : 'Instagram 限時動態'}
         </button>
-        <button type="button" onClick={toPhotos} disabled={busy}>存到相簿</button>
-        <button type="button" onClick={toSystem} disabled={busy}>分享到…</button>
-        <button type="button" onClick={onClose} disabled={busy}>{busy ? <Bounce /> : '取消'}</button>
+        <button type="button" onClick={toPhotos} disabled={!!busy}>{busy === 'photos' ? <><Bounce />存到相簿中</> : '存到相簿'}</button>
+        <button type="button" onClick={toSystem} disabled={!!busy}>分享到…</button>
+        <button type="button" onClick={onClose} disabled={!!busy}>取消</button>
       </div>
     </div>
   )

@@ -385,7 +385,7 @@ const seen: Partial<Record<Side, number>> = {}
 
 /*
  * A three (the +3 button: the score goes up by 3 at once): its team's part of the scorebug is wiped
- * over by a team-colour panel with "3PT" on it (the broadcast look), which wipes away again to show
+ * over by a team-colour panel with a row of 3s sweeping across it, which wipes away again to show
  * the score rolling up from before the three.
  */
 const THREE = { in: 280, lead: 70, outAt: 1450, out: 300 }
@@ -431,7 +431,7 @@ const clamp01 = (p: number) => Math.min(1, Math.max(0, p))
  * the left (`fromLeft`) or the right and leaving the same way it went: a white edge runs just ahead
  * of it in and just behind it out.
  */
-function drawThree(ctx: CanvasRenderingContext2D, side: Side, t: number, x: number, y: number, w: number, h: number, fromLeft = true, shift = 0) {
+function drawThree(ctx: CanvasRenderingContext2D, side: Side, t: number, x: number, y: number, w: number, h: number, fromLeft = true) {
   const at = threes[side]
   if (at === undefined) return
   const e = t - at
@@ -499,30 +499,32 @@ function drawThree(ctx: CanvasRenderingContext2D, side: Side, t: number, x: numb
     ctx.fill()
   }
 
-  // "3PT", punched in big and settling (and a caption under it where there is room)
+  // a row of 3s sweeping across the panel, the way it came in: 3 3 3 3 3 3
   const tp = clamp01((e - THREE.in * 0.6) / 260)
   if (tp > 0) {
-    const caption = h >= 80
-    const size = Math.min(h * (caption ? 0.46 : 0.62), w * 0.34)
-    const k = 1 + 0.5 * (1 - landing(tp))
+    const size = Math.min(h * 0.74, w * 0.5)
+    const pitch = size * 0.92
+    // the row runs on while the panel is up, quickest at first and easing to a glide
+    const run = (e / 1000) * pitch * 2.2 + pitch * 1.6 * outCubic(clamp01(e / 900))
+    const off = run % pitch
     ctx.save()
     ctx.globalAlpha = clamp01(tp * 2.5)
-    ctx.translate(x + w / 2 + shift, y + h / 2 - (caption ? h * 0.08 : 0))
-    ctx.scale(k, k)
     ctx.fillStyle = '#fff'
     ctx.shadowColor = 'rgba(0,0,0,.3)'
-    ctx.shadowOffsetY = size * 0.06
+    ctx.shadowOffsetY = size * 0.05
     ctx.font = `${size}px ${DISPLAY}`
-    ctx.letterSpacing = `${size * 0.03}px`
-    fitText(ctx, '3PT', 0, 0, w * 0.82)
-    ctx.letterSpacing = '0px'
-    ctx.shadowColor = 'transparent'
-    if (caption) {
-      ctx.font = `${size * 0.24}px ${DISPLAY}`
-      ctx.letterSpacing = `${size * 0.05}px`
-      ctx.globalAlpha = clamp01((tp - 0.3) * 2)
-      fitText(ctx, 'THREE POINTER', 0, size * 0.62, w * 0.8)
-      ctx.letterSpacing = '0px'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    // a slight lean, like the panel's edges
+    const cy = y + h / 2 + size * 0.04
+    for (let i = -1; i * pitch < w + pitch; i++) {
+      const d = i * pitch + off
+      const cx = fromLeft ? x + d : x + w - d
+      ctx.save()
+      ctx.translate(cx, cy)
+      ctx.transform(1, 0, -0.12, 1, 0, 0)
+      ctx.fillText('3', 0, 0)
+      ctx.restore()
     }
     ctx.restore()
   }
@@ -667,8 +669,8 @@ function drawClassic(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box)
   rr(ctx, 0, 0, BW, 112, 9)
   ctx.clip()
   // (the text centred on the part the centre box leaves showing)
-  drawThree(ctx, 'away', t, 0, 0, 212, 112, true, -8)
-  drawThree(ctx, 'home', t, 320, 0, 212, 112, false, 8)
+  drawThree(ctx, 'away', t, 0, 0, 212, 112, true)
+  drawThree(ctx, 'home', t, 320, 0, 212, 112, false)
   ctx.restore()
 
   // centre: clock, period, shot clock (whichever are on)

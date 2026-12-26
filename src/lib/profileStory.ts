@@ -34,11 +34,11 @@ const GENDER_EN: Record<Gender, string> = { male: 'Men', female: 'Women', other:
 const INTENSITY_COLOR = { high: '#ff3b1f', mid: '#c98200', low: '#2b8a9c' } as const
 
 /** Where the faint courts sit (x, y of the top-left corner, at 305px wide). Some are hidden behind the card. */
-const COURTS: [number, number][] = [
+export const COURTS: [number, number][] = [
   [-20, 30], [770, 10], [398, 200], [-5, 375], [790, 360], [560, 545],
   [-30, 770], [1000, 760], [1000, 1030], [-40, 1130], [420, 1235], [0, 1400], [710, 1400],
 ]
-const COURT_W = 305
+export const COURT_W = 305
 
 // the QR box in the card's top-right corner, level with the name
 const QR_X = 818
@@ -54,7 +54,7 @@ export interface ProfileStats {
   losses: number
 }
 
-function loadImage(src: string, cors = false): Promise<HTMLImageElement> {
+export function loadImage(src: string, cors = false): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
     if (cors) {
@@ -67,12 +67,12 @@ function loadImage(src: string, cors = false): Promise<HTMLImageElement> {
   })
 }
 
-function loadSvg(svg: string, color?: string): Promise<HTMLImageElement> {
+export function loadSvg(svg: string, color?: string): Promise<HTMLImageElement> {
   const src = color ? svg.replace(/fill="white"/g, `fill="${color}"`).replace(/\sfill-opacity="[^"]*"/g, '') : svg
   return loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(src))
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath()
   ctx.moveTo(x + r, y)
   ctx.arcTo(x + w, y, x + w, y + h, r)
@@ -82,7 +82,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath()
 }
 
-function spacing(ctx: CanvasRenderingContext2D, px: number) {
+export function spacing(ctx: CanvasRenderingContext2D, px: number) {
   if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${px}px`
 }
 
@@ -95,7 +95,7 @@ function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
 }
 
 /** The court drawing as faint light lines (the black lines become the alpha of a light colour). */
-function tintCourt(img: HTMLImageElement): HTMLCanvasElement {
+export function tintCourt(img: HTMLImageElement): HTMLCanvasElement {
   const c = document.createElement('canvas')
   c.width = img.naturalWidth
   c.height = img.naturalHeight

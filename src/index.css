@@ -3990,19 +3990,32 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 }
 .gc-set .gc-set-num:focus { box-shadow: 0 0 0 calc(3 * var(--u)) #3d82dc; }
 
-.gc-review-backdrop { z-index: 50; align-items: center; }
-.gc-review { max-width: 520px; max-height: calc(100dvh - 24px); overflow: auto; border-radius: 22px; }
-.gc-review .cb-review-video { max-height: 46dvh; }
-.gc-review { position: relative; }
+.gc-review-backdrop { z-index: 50; }
+/* a sheet from the bottom whose top stays as low as the 球員卡 viewer's (HOOPER. in view): it scrolls
+   rather than growing, and nothing in it is squeezed to fit */
+.gc-review {
+  position: relative; max-width: 520px; max-height: calc(100dvh - var(--safe-t) - 66px);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.gc-review > * { flex-shrink: 0; }
+.gc-review .cb-review-video { max-height: 34dvh; }
 /* the recording on its way to the app's own file, before 存到相簿 / 剪片段 */
 .gc-prep {
   position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px;
   border-radius: inherit; background: rgb(0 0 0 / .72); color: #fff; font: 700 16px/1 var(--font-sans); letter-spacing: .06em;
 }
 /* 精華: each marked moment, to play here or share as a short clip */
-.gc-hl h3 { margin: 4px 0 10px; font-size: 16px; font-weight: 700; letter-spacing: .06em; }
-.gc-hl h3 small { margin-left: 6px; font-size: 12px; font-weight: 500; letter-spacing: 0; color: rgb(255 255 255 / .55); }
-.gc-hl ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.gc-hl { border-radius: 16px; background: rgb(0 0 0 / .22); }
+.gc-hl-head {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 14px 16px; text-align: left; color: #fff;
+  -webkit-tap-highlight-color: transparent;
+}
+.gc-hl-head b { font-size: 16px; font-weight: 700; letter-spacing: .06em; }
+.gc-hl-head small { flex: 1; font-size: 12px; font-weight: 500; color: rgb(255 255 255 / .55); }
+.gc-hl-head svg { flex: none; color: rgb(255 255 255 / .6); transition: rotate .2s; }
+.gc-hl.open .gc-hl-head svg { rotate: 180deg; }
+.gc-hl ul { margin: 0; padding: 0 8px 8px; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.gc-hl > .cb-review-hint { margin: 0; padding: 0 16px 14px; }
 .gc-hl li { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 8px; border-radius: 14px; background: rgb(255 255 255 / .07); }
 .gc-hl-play { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: rgb(255 255 255 / .14); color: #fff; }
 .gc-hl-play svg { translate: 1px 0; }
