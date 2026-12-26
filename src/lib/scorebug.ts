@@ -173,7 +173,7 @@ export interface Box {
  */
 export function bugBox(b: Bug, w = FRAME.w, h = FRAME.h): Box {
   const s = bugSize(b)
-  const k = b.style === 'bar' ? (w * 0.42) / BAR_FULL : b.style === 'stack' ? (w * 0.2) / ST.w : (w * 0.345) / BW
+  const k = b.style === 'bar' ? (w * BAR_SHARE) / BAR_FULL : b.style === 'stack' ? (w * 0.2) / ST.w : (w * 0.345) / BW
   const x = b.style === 'stack' ? w * 0.965 - s.w * k : (w - s.w * k) / 2
   return { x, y: h - h * 0.055 - s.h * k, k, w: s.w * k, h: s.h * k }
 }
@@ -770,11 +770,16 @@ function timeoutBars(ctx: CanvasRenderingContext2D, b: Bug, side: Side, x: numbe
  * when timeouts or the game name are.
  */
 // the score box has room for three digits; team names are at most TEAM_MAX characters anyway
-const BAR = { brand: 62, team: 106, score: 70, top: 46, low: 24 }
+const BAR = { brand: 66, team: 140, score: 78, top: 46, low: 24 }
 const BAR_TEAMS = BAR.brand + (BAR.team + BAR.score) * 2 + 2
-const BAR_PARTS = { period: 42, clock: 92, shot: 36 }
+const BAR_PARTS = { period: 52, clock: 106, shot: 44 }
+/** room before the first part and after the last, and between parts */
+const BAR_PAD = 16
+const BAR_GAP = 10
 /** the bar with everything on (it sets the scale, so turning parts off makes it shorter, not bigger) */
-const BAR_FULL = BAR_TEAMS + 10 + BAR_PARTS.period + BAR_PARTS.clock + BAR_PARTS.shot + 12 + 10
+const BAR_FULL = BAR_TEAMS + BAR_PAD * 2 + BAR_PARTS.period + BAR_PARTS.clock + BAR_PARTS.shot + BAR_GAP * 2
+/** how much of the frame's width the full bar takes: as tall as it always was, only longer */
+const BAR_SHARE = 0.42 * (BAR_FULL / 618)
 const barTeamX = (side: Side) => (side === 'away' ? BAR.brand : BAR.brand + BAR.team + BAR.score + 2)
 
 function barLayout(b: Bug) {
@@ -784,12 +789,12 @@ function barLayout(b: Bug) {
   if (shotOn(b)) parts.push('shot')
   const strip = hasStrip(b)
   const pos: Partial<Record<'period' | 'clock' | 'shot', { x: number; w: number }>> = {}
-  let x = BAR_TEAMS + 10
+  let x = BAR_TEAMS + BAR_PAD
   for (const p of parts) {
     pos[p] = { x, w: BAR_PARTS[p] }
-    x += BAR_PARTS[p] + 6
+    x += BAR_PARTS[p] + BAR_GAP
   }
-  const right = parts.length ? x - 6 + 10 - BAR_TEAMS : strip && b.show.game ? 150 : 0
+  const right = parts.length ? x - BAR_GAP + BAR_PAD - BAR_TEAMS : strip && b.show.game ? 190 : 0
   return { w: BAR_TEAMS + right, h: strip ? BAR.top + BAR.low : BAR.top, right, pos, strip }
 }
 
