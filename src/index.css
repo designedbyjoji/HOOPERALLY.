@@ -3744,15 +3744,16 @@ span.gd-host-chip:hover { background-color: transparent; }
    transform + opacity only, so it runs on the GPU and stays smooth on phones. The fade finishes
    early (by 45%) so the empty background between pages barely shows; the slide eases on to the end.
    Fill `backwards`: once it ends nothing is left on the page, so position: fixed inside works again.
-   A page that is itself position: fixed (賽事錄影) would be pulled into the moving box, so it only fades. */
+   賽事錄影 is full screen and outside the shell: it slides as below (stacked slide), from lib/pageTransition.ts. */
 
 .shell-main { overflow-x: clip; } /* the offset must not add a sideways scroll */
 :root[data-page-nav] .page-enter { animation: page-in .28s cubic-bezier(.22, .9, .3, 1) backwards; }
 :root[data-page-nav="back"] .page-enter { animation-name: page-in-back; }
-:root[data-page-nav] .page-enter:has(.gc-page) { animation-name: page-fade; }
 @keyframes page-in      { from { opacity: 0; transform: translate3d(24px, 0, 0); } 45% { opacity: 1; } }
 @keyframes page-in-back { from { opacity: 0; transform: translate3d(-24px, 0, 0); } 45% { opacity: 1; } }
-@keyframes page-fade    { from { opacity: 0; } 45% { opacity: 1; } }
+/* wider screens, where pages don't stack: the camera fades in */
+:root[data-page-nav] .cam-route > .gc-page { animation: page-fade .28s ease-out backwards; }
+@keyframes page-fade    { from { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   :root[data-page-nav] .page-enter { animation: none; }
@@ -3777,6 +3778,13 @@ span.gd-host-chip:hover { background-color: transparent; }
   animation-duration: .4s; animation-timing-function: cubic-bezier(.32, .72, 0, 1);
 }
 :root[data-page-stack="forward"] .page-enter { animation-name: stack-in; box-shadow: -10px 0 30px rgb(0 0 0 / .35); }
+/* 賽事錄影 opening: the camera comes in the same way, over the page left (its layer is on the page itself) */
+:root[data-page-stack="forward"] .cam-route > .gc-page {
+  animation: stack-in .4s cubic-bezier(.32, .72, 0, 1); box-shadow: -10px 0 30px rgb(0 0 0 / .35);
+}
+body > .page-ghost { z-index: 39; } /* under the camera (z-index 40) and over everything else */
+/* in the copy, the camera is held in its moving layer rather than the screen */
+.page-ghost-copy > .gc-page { position: absolute; }
 :root[data-page-stack="forward"] .page-ghost-layer { animation: stack-under .4s cubic-bezier(.32, .72, 0, 1) forwards; }
 :root[data-page-stack="forward"] .page-ghost-shade { z-index: 1; animation: stack-dim .4s cubic-bezier(.32, .72, 0, 1) forwards; }
 

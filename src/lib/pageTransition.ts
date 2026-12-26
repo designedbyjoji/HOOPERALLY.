@@ -75,7 +75,8 @@ export function useTransitionLocation(): Location {
     if (stack) document.body.style.minHeight = `${Math.max(root.scrollHeight, top + window.innerHeight)}px`
     // copied before the direction is set: that mark gives every .page-enter, the one being left too,
     // the plain slide-in, which would first shift it 24px and the copy with it (a jump as the slide starts)
-    const ghost = stack ? copyPage() : null
+    // to or from the full-screen camera, outside the shell: its layer goes on the page itself
+    const ghost = stack ? copyPage(location.pathname === CAM_PATH || prev.pathname === CAM_PATH) : null
     if (!ghost) document.body.style.minHeight = ''
     if (swipe) delete root.dataset.pageNav // swipe: no slide
     else root.dataset.pageNav = dir
@@ -107,6 +108,9 @@ export function useTransitionLocation(): Location {
  */
 
 const PAGE = '.shell-main > .page-enter'
+/** 賽事錄影: full screen, outside the shell (App.tsx), but it slides like the shell's pages */
+const CAM_PATH = '/gamecam'
+const CAM = '.cam-route'
 let finishStack = () => {}
 
 function stackSlides(): boolean {
@@ -119,11 +123,14 @@ function stackSlides(): boolean {
  * lose what only the live page holds (a map drawn with WebGL, decoded pictures, running video).
  * The layer goes in at once, so the page never leaves the screen even for a frame.
  */
-function copyPage(): HTMLElement | null {
-  const page = document.querySelector<HTMLElement>(PAGE)
-  const main = page?.parentElement
+function copyPage(cam = false): HTMLElement | null {
+  const page = document.querySelector<HTMLElement>(PAGE) ?? document.querySelector<HTMLElement>(CAM)
+  // the shell's main box goes when the camera opens, and isn't there yet when it closes: the page itself then
+  const main = cam ? document.body : page?.parentElement
   if (!page || !main) return null
-  const rect = page.getBoundingClientRect()
+  // the camera's box holds only its full-screen page: the copy covers the screen
+  const isCam = page.matches(CAM)
+  const rect = isCam ? { top: 0, left: 0, width: window.innerWidth } : page.getBoundingClientRect()
   // scroll offsets don't survive a move: note them first (chat, carousels)
   const scrolled: [HTMLElement, number, number][] = []
   page.querySelectorAll<HTMLElement>('*').forEach((el) => {
@@ -133,6 +140,7 @@ function copyPage(): HTMLElement | null {
   const copy = document.createElement('div')
   copy.className = 'page-ghost-copy'
   Object.assign(copy.style, { top: `${rect.top}px`, left: `${rect.left}px`, width: `${rect.width}px` })
+  if (isCam) copy.style.height = `${window.innerHeight}px` // the camera fills it
   copy.append(...page.childNodes)
   copy.querySelectorAll('video, audio').forEach((el) => (el as HTMLMediaElement).pause())
 
@@ -154,7 +162,11 @@ function copyPage(): HTMLElement | null {
 function startStack(ghost: HTMLElement, dir: 'forward' | 'back', top: number) {
   const page = document.querySelector<HTMLElement>(PAGE)
   const main = page?.parentElement
-  if (!page || !main || ghost.parentElement !== main) {
+  const cam = document.querySelector<HTMLElement>(`${CAM} > .gc-page`)
+  if (!page && cam && dir === 'forward' && ghost.parentElement === document.body) return camIn(ghost, cam)
+  // back from the camera: its copy, on the page, goes over the shell's page as any other would
+  const fromCam = ghost.parentElement === document.body && !!page
+  if (!page || !main || (ghost.parentElement !== main && !fromCam)) {
     ghost.remove() // the new page isn't one of the shell's (full-screen camera, sign-in)
     document.body.style.minHeight = ''
     return
@@ -194,5 +206,27 @@ function startStack(ghost: HTMLElement, dir: 'forward' | 'back', top: number) {
   const onEnd = (e: AnimationEvent) => { if (e.target === page) finish() }
   page.addEventListener('animationend', onEnd)
   const timer = setTimeout(finish, 700) // in case the animation never runs (tab in the background)
+  finishStack = finish
+}
+
+/** Into 賽事錄影: the camera slides in from the right edge over the page left, which drifts and darkens. */
+function camIn(ghost: HTMLElement, cam: HTMLElement) {
+  const root = document.documentElement
+  document.body.style.minHeight = ''
+  root.dataset.pageStack = 'forward'
+  let done = false
+  const finish = () => {
+    if (done) return
+    done = true
+    clearTimeout(timer)
+    cam.removeEventListener('animationend', onEnd)
+    ghost.remove()
+    delete root.dataset.pageStack
+    delete root.dataset.pageNav
+    finishStack = () => {}
+  }
+  const onEnd = (e: AnimationEvent) => { if (e.target === cam) finish() }
+  cam.addEventListener('animationend', onEnd)
+  const timer = setTimeout(finish, 700)
   finishStack = finish
 }

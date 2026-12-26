@@ -165,8 +165,8 @@ function AppRoutes() {
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route element={<RequireAuth />}>
         <Route path="/welcome" element={<Welcome />} />
-        {/* full screen camera: no nav */}
-        <Route path="/gamecam" element={<GameCam />} />
+        {/* full screen camera: no nav. The box is what the page slide moves the camera out of (lib/pageTransition.ts) */}
+        <Route path="/gamecam" element={<div className="cam-route"><GameCam /></div>} />
         <Route element={<Shell />}>
           <Route path="/" element={<Home />} />
           <Route path="/explore" element={<Explore />} />
