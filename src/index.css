@@ -5644,14 +5644,12 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 }
 .ge-head { position: absolute; left: 50%; top: 14px; bottom: 4px; width: 3px; translate: -50% 0; border-radius: 2px; background: #fff; box-shadow: 0 0 6px rgb(0 0 0 / .6); pointer-events: none; }
 
-/* SCOREBUG · play · 精華, as on the recording screen */
-.ge-controls { position: relative; display: flex; align-items: center; justify-content: center; height: 84px; }
-.ge-play { color: #fff; }
-.ge-play svg { display: block; }
-.gc-page.ge .ge-bug { left: var(--gc-l); right: auto; top: 50%; bottom: auto; translate: 0 -50%; padding: 11px 15px 11px 11px; font-size: 12px; gap: 8px; }
+/* SCOREBUG on the left, 精華 on the right (play and pause are on the picture itself) */
+.ge-controls { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 84px; padding: 0 var(--gc-r) 0 var(--gc-l); }
+.gc-page.ge .ge-bug { position: static; translate: none; padding: 11px 15px 11px 11px; font-size: 12px; gap: 8px; }
 .ge-bug.off { background: rgb(255 255 255 / .1); box-shadow: none; color: rgb(255 255 255 / .8); }
 .ge-plus { font-family: var(--font-sans); font-size: 15px; line-height: 1; }
-.gc-page.ge .ge-mark { left: auto; right: var(--gc-r); top: 50%; bottom: auto; translate: 0 -50%; width: 62px; height: 62px; }
+.gc-page.ge .ge-mark { position: relative; inset: auto; translate: none; flex: none; width: 62px; height: 62px; }
 
 /* sideways: the picture on the left, the timeline and buttons in a column on the right */
 .gc-page.ge.wide { display: grid; grid-template-columns: 1fr min(360px, 40vw); grid-template-rows: auto 1fr; }

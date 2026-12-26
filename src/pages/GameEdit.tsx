@@ -445,7 +445,7 @@ function Editor({ first }: { first: EditProject }) {
       </div>
 
       <div className="ge-tools">
-        {/* the 精華 picked on the timeline */}
+        {/* (play and pause: on the picture itself) the 精華 picked on the timeline */}
         <div className={'ge-sel' + (sel ? ' on' : '')} inert={!sel}>
           {sel && selected !== null && (
             <>
@@ -478,13 +478,6 @@ function Editor({ first }: { first: EditProject }) {
           <button ref={bugBtn} className={'gc-bug-btn ge-bug' + (p.bugOn ? '' : ' off')} onClick={p.bugOn ? () => setSettings(true) : bugOn}>
             {p.bugOn ? <IconBack width={18} height={18} /> : <span className="ge-plus" aria-hidden>＋</span>}
             <span>SCOREBUG</span>
-          </button>
-          <button className="gc-rec ge-play" onClick={toggle} aria-label={playing ? '暫停' : '播放'} disabled={broken}>
-            {playing ? (
-              <svg width={26} height={28} viewBox="0 0 26 28" aria-hidden><rect x="3" y="2" width="7" height="24" rx="2" fill="currentColor" /><rect x="16" y="2" width="7" height="24" rx="2" fill="currentColor" /></svg>
-            ) : (
-              <svg width={28} height={32} viewBox="0 0 14 16" aria-hidden><path d="M2 1.5v13a1 1 0 0 0 1.5.86l10-6.5a1 1 0 0 0 0-1.72l-10-6.5A1 1 0 0 0 2 1.5Z" fill="currentColor" /></svg>
-            )}
           </button>
           <button type="button" className="gc-mark ge-mark" onClick={markHighlight} aria-label={`標記精華${p.highlights.length ? `（已標記 ${p.highlights.length} 個）` : ''}`}>
             <span>精華</span>
