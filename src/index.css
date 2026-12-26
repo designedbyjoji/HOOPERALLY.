@@ -5557,7 +5557,18 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-bug-btn.by-lib { left: calc(var(--gc-l) + 52px + 12px); }
 /* upright: level with the record button, as on the phone's camera */
 .gc-page.tall .gc-lib { left: calc(var(--gc-l) + 10px); bottom: calc(var(--gc-b) + 12px + 11px); }
-.gc-set-remove { align-self: center; margin-top: calc(28 * var(--u)); }
+/* 不加 SCOREBUG: a coloured pill, easy to find at the card's foot */
+.gc-set .gc-set-remove {
+  align-self: center; margin-top: calc(30 * var(--u)); padding: 11px 24px; border-radius: 999px;
+  border: 1.5px solid #ff8b7b; background: rgb(224 82 62 / .18); color: #ff8b7b;
+  font-size: 14px; font-weight: 700; letter-spacing: .1em; transition: transform .1s, background .15s;
+}
+.gc-set .gc-set-remove:hover, .gc-set .gc-set-remove:active { background: rgb(224 82 62 / .32); color: #fff; }
+.gc-set .gc-set-remove:active { transform: scale(.96); }
+/* 匯入's preview with the scorebug painted over it: the box is the video's own shape */
+.gc-review-frame { position: relative; flex: none; align-self: center; width: min(100%, 34dvh * var(--arn)); aspect-ratio: var(--ar); }
+.gc-review .gc-review-frame > video { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; object-fit: fill; }
+.gc-review-frame > canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 /* the editor: top bar, the picture (still), then the 精華 picked, the timeline and the buttons */
 .gc-page.ge { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 0; }

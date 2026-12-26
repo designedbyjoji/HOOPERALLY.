@@ -41,7 +41,7 @@ const mmss = (t: number) => {
  * each 精華 as a short clip, and 分享到… (Instagram 限時動態, the phone's share menu). In a browser:
  * 儲存／分享 through the browser as before, and the 精華 jump the video to their moment.
  */
-export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, cutPart }: {
+export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, cutPart, paintOver, size }: {
   clip: Clip
   /** the SCOREBUG's game and team names, for the 限時動態 */
   names: StoryNames
@@ -53,6 +53,10 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
   onDiscard: () => void
   /** how a 精華 is cut out (匯入: with the scorebug laid over it); a plain cut otherwise */
   cutPart?: (whole: NativeClip, r: Range) => Promise<NativeClip>
+  /** 匯入 with the scorebug: paints it (and the brand mark) over the preview for moment `t`, on a clear w × h canvas */
+  paintOver?: (ctx: CanvasRenderingContext2D, w: number, h: number, t: number) => void
+  /** the video's picture size, for laying `paintOver` exactly on it */
+  size?: { width: number; height: number }
 }) {
   const { toast } = useUI()
   const imported = !!clip.native
@@ -82,6 +86,27 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
   }
 
   useEffect(() => () => { for (const c of made.current) void removeClip(c) }, [])
+
+  // the scorebug over the preview, following the video, as it will be in the 精華
+  const overRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const c = overRef.current
+    const ctx = c?.getContext('2d')
+    if (!c || !ctx || !paintOver || !size) return
+    const k = Math.min(1, 1280 / Math.max(size.width, size.height))
+    c.width = Math.round(size.width * k)
+    c.height = Math.round(size.height * k)
+    let raf = 0
+    let last = 0
+    const frame = (now = performance.now()) => {
+      raf = requestAnimationFrame(frame)
+      if (now - last < 1000 / 30 - 4) return
+      last = now
+      paintOver(ctx, c.width, c.height, videoRef.current?.currentTime ?? 0)
+    }
+    frame()
+    return () => cancelAnimationFrame(raf)
+  }, [paintOver, size])
 
   const keep = (c: NativeClip) => {
     made.current.push(c)
@@ -188,7 +213,12 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
         {/* stays put; what's under it scrolls */}
         <div className="gc-review-top">
           <h2 id="gc-review-title">{imported ? '精華剪輯' : clip.recovered ? '上次沒存的比賽錄影' : '比賽錄影'}</h2>
-          {src ? (
+          {src && paintOver && size ? (
+            <div className="gc-review-frame" style={{ ['--ar' as string]: `${size.width} / ${size.height}`, ['--arn' as string]: size.width / size.height }}>
+              <video ref={videoRef} className="cb-review-video" src={src} controls playsInline preload="metadata" />
+              <canvas ref={overRef} aria-hidden />
+            </div>
+          ) : src ? (
             <video ref={videoRef} className="cb-review-video" src={src} controls playsInline preload="metadata" />
           ) : (
             <div className="cb-review-video gc-review-wait" role="status">
@@ -204,7 +234,7 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
                 {busy === 'all' ? <><Bounce />存到相簿中 {allDone + 1}/{ranges.length}</> : ranges.length > 1 ? `${ranges.length} 個精華全部存到相簿` : '精華存到相簿'}
               </button>
             ) : (
-              <p className="cb-review-hint">還沒有精華。回去邊看邊按「精華」標記。</p>
+              <p className="cb-review-hint">尚未標記精華，請於影片播放時按「精華」標記。</p>
             )
           ) : hasGameClip ? (
             <>
@@ -255,7 +285,7 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
           )}
 
           <button className="btn btn-ghost btn-block" onClick={clip.saved || imported ? onClose : onDiscard} disabled={!!busy}>
-            {imported ? '回去繼續剪' : clip.saved ? '完成' : '刪除'}
+            {imported ? '繼續編輯' : clip.saved ? '完成' : '刪除'}
           </button>
         </div>
       </div>

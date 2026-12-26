@@ -206,7 +206,7 @@ function Editor({ first }: { first: EditProject }) {
     const inside = p.highlights.findIndex((r) => t >= r.start && t <= r.end)
     if (inside >= 0) {
       setSelected(inside)
-      return toast(`這裡已經是精華 ${inside + 1}`)
+      return toast(`此處已標記為精華 ${inside + 1}`)
     }
     const r = rangeAround(t, duration)
     const list = sorted([...p.highlights, r])
@@ -289,7 +289,7 @@ function Editor({ first }: { first: EditProject }) {
     setP((s) => ({ ...s, bug: cleanBug({ ...s.bug, style: next.style, game: next.game, away: next.away, home: next.home, timeouts: next.timeouts, periods: next.periods, minutes: next.minutes, shot: next.shot, show: next.show }) }))
   }
   const resetScore = async () => {
-    if (await confirm({ title: '清掉這段影片的計分？', message: '比分、計時、節次與暫停都會清掉，隊名和賽制會保留。', confirmText: '清掉', danger: true })) {
+    if (await confirm({ title: '清除這段影片的計分紀錄？', message: '比分、計時、節次與暫停紀錄將一併清除，隊名與賽制會保留。', confirmText: '清除', danger: true })) {
       setP((s) => ({ ...s, taps: [] }))
       setUndo({ away: [], home: [] })
     }
@@ -301,7 +301,7 @@ function Editor({ first }: { first: EditProject }) {
   const bugOff = () => {
     setP((s) => ({ ...s, bugOn: false }))
     setSettings(false)
-    toast('精華不會加上 SCOREBUG，計分紀錄還留著')
+    toast('已移除 SCOREBUG，計分紀錄會保留')
   }
 
   /* ---------- 完成: the review, where the 精華 are cut ---------- */
@@ -315,6 +315,24 @@ function Editor({ first }: { first: EditProject }) {
     () => ({ blob: new Blob(), url: '', type: 'video/mp4', ext: 'mp4', name: '', saved: false, recovered: false, marks: [], native: p.video, ranges: p.highlights }),
     [p.video, p.highlights],
   )
+  // the review's preview gets the scorebug too, painted for the moment it's at
+  const reviewBrand = useRef<Awaited<ReturnType<typeof loadBrand>> | null>(null)
+  useEffect(() => {
+    void loadBrand().then((b) => (reviewBrand.current = b))
+  }, [])
+  const paintOver = useMemo(() => {
+    let painted = ''
+    return (ctx: CanvasRenderingContext2D, w: number, h: number, t: number) => {
+      const brand = reviewBrand.current
+      const { b, motion } = bugAt(pRef.current, t)
+      setScoreMotion(motion)
+      const ms = t * 1000
+      const key = [overlayKey(b, ms), !!brand, w, h].join('|')
+      if (key === painted) return
+      painted = key
+      paintOverlay(ctx, brand, b, ms, w, h)
+    }
+  }, [])
   const burn = async (src: NativeClip, r: Range) => {
     const proj = pRef.current
     const frames = await bugFrames(proj, r)
@@ -400,7 +418,7 @@ function Editor({ first }: { first: EditProject }) {
           )}
           {broken && (
             <div className="gc-msg" role="alert">
-              <p>這段影片已經不在 App 裡了（手機可能清掉了暫存），請回到賽事錄影重新選一次。</p>
+              <p>找不到這段影片（可能已被系統清除），請回到賽事錄影重新匯入。</p>
             </div>
           )}
         </div>
@@ -494,6 +512,8 @@ function Editor({ first }: { first: EditProject }) {
           onClose={() => setReview(false)}
           onDiscard={() => setReview(false)}
           cutPart={p.bugOn ? burn : undefined}
+          paintOver={p.bugOn ? paintOver : undefined}
+          size={p.video}
         />
       )}
     </div>

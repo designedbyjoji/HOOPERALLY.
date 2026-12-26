@@ -289,7 +289,7 @@ export function GameCam() {
   const importVideo = async () => {
     if (importing !== null) return
     const old = loadProject()
-    if (old && (await confirm({ title: '繼續上次的精華剪輯？', message: '也可以從相簿選一段新的比賽影片。', confirmText: '繼續剪輯', cancelText: '選新影片' }))) {
+    if (old && (await confirm({ title: '繼續上次的精華剪輯？', message: '或從相簿匯入新的比賽影片。', confirmText: '繼續編輯', cancelText: '匯入新影片' }))) {
       return nav('/gamecam/edit')
     }
     // asked here, once: then the button can show the newest video
