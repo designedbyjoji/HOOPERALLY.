@@ -23,9 +23,12 @@
         function fit() {
           var short = Math.min(screen.width, screen.height)
           var sideways = Math.abs(window.orientation || 0) === 90 || (screen.orientation && screen.orientation.type.indexOf('landscape') === 0)
-          var want = document.documentElement.classList.contains('vp-native') ? native : short <= 500 && sideways ? wide : phone
+          var html = document.documentElement
+          // in the app (<html class="native">) only the pages that may turn (lib/orientation) get the sideways layout
+          var mayWiden = !html.classList.contains('native') || html.classList.contains('vp-turnable')
+          var want = html.classList.contains('vp-native') ? native : short <= 500 && sideways && mayWiden ? wide : phone
           if (meta.content !== want) meta.content = want
-          document.documentElement.classList.toggle('sideways', want === wide)
+          html.classList.toggle('sideways', want === wide)
         }
         window.__fitViewport = fit
         fit()

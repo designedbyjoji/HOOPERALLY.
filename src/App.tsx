@@ -38,6 +38,7 @@ import { EventSubmit } from './pages/EventSubmit'
 import { MyEvents } from './pages/MyEvents'
 import { useTransitionLocation } from './lib/pageTransition'
 import { showsTabBar } from './lib/tabBar'
+import { fitOrientation } from './lib/orientation'
 
 /** 場邊工具 that work without an account (they keep everything on the device). */
 const OPEN_TOOLS = ['/scoreboard', '/clipboard', '/teams']
@@ -161,6 +162,9 @@ function RallyHost() {
 /** The routes, rendered at a location that trails the real one so page changes can animate. */
 function AppRoutes() {
   const location = useTransitionLocation()
+  // the real page, not the trailing one: the screen turns (or locks upright) as the page changes
+  const { pathname } = useLocation()
+  useEffect(() => fitOrientation(pathname), [pathname])
   return (
     <Routes location={location}>
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
