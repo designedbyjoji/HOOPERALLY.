@@ -138,7 +138,7 @@ export function ClipReview({ clip, onSave, onSaved, onClose, onDiscard }: {
               {busy === 'photos' ? <><Bounce />存到相簿中</> : clip.saved ? '再存一次到相簿' : '存到相簿'}
             </button>
             <div className="btn-pair">
-              <button className="btn btn-ghost" onClick={trim} disabled={!!busy}>{busy === 'trim' ? <><Bounce />開啟中</> : '剪片段分享'}</button>
+              <button className="btn btn-ghost" onClick={trim} disabled={!!busy}>{busy === 'trim' ? <><Bounce />剪輯中</> : '剪片段分享'}</button>
               <button className="btn btn-ghost" onClick={shareWhole} disabled={!!busy}>{busy === 'whole' ? <><Bounce />開啟中</> : '分享整段…'}</button>
             </div>
           </>

@@ -9,7 +9,7 @@ import Capacitor
 /// the phone's share menu, or straight into an Instagram story (a clip of 20 s at most).
 /// Files live in tmp/gameclips and are removed with `remove` (iOS also clears tmp by itself).
 @objc(GameClipPlugin)
-public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControllerDelegate, UINavigationControllerDelegate {
+public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControllerDelegate, UINavigationControllerDelegate, UIAdaptivePresentationControllerDelegate {
     public let identifier = "GameClipPlugin"
     public let jsName = "GameClip"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -118,45 +118,72 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
                 call.reject("這段影片無法剪輯")
                 return
             }
+            guard let vc = self.bridge?.viewController else {
+                call.reject("無法開啟剪輯畫面")
+                return
+            }
+            // a trim still waiting (shouldn't happen) ends as cancelled, so the page never waits forever
+            self.endTrim(["cancelled": true])
             let editor = UIVideoEditorController()
             editor.delegate = self
             editor.videoPath = url.path
             editor.videoQuality = .typeHigh
             if maxDuration > 0 { editor.videoMaximumDuration = maxDuration }
+            // full screen: as a card it could be swiped away, and iOS doesn't tell the delegate when that happens
+            editor.modalPresentationStyle = .fullScreen
             self.trimCall = call
-            self.bridge?.viewController?.present(editor, animated: true)
+            vc.present(editor, animated: true) {
+                // and if it's dismissed some other way anyway, the page still hears of it
+                editor.presentationController?.delegate = self
+            }
         }
+    }
+
+    /** Answers the waiting trim, once. */
+    private func endTrim(_ result: [String: Any]? = nil, error: String? = nil) {
+        guard let call = trimCall else { return }
+        trimCall = nil
+        if let error { call.reject(error) } else { call.resolve(result ?? ["cancelled": true]) }
+    }
+
+    /**
+     * Closes the trimmer, then answers. If it's already gone, answers at once: dismissing a screen that
+     * isn't shown never calls back, and the page would wait forever.
+     */
+    private func close(_ editor: UIVideoEditorController, then answer: @escaping () -> Void) {
+        guard editor.presentingViewController != nil, !editor.isBeingDismissed else {
+            answer()
+            return
+        }
+        editor.dismiss(animated: true, completion: answer)
     }
 
     public func videoEditorController(_ editor: UIVideoEditorController, didSaveEditedVideoToPath editedVideoPath: String) {
         // iOS may report the same result twice
-        guard let call = trimCall else { return }
-        trimCall = nil
+        guard trimCall != nil else { return }
         // the trimmer's file is its own and may be removed: keep a copy
         let source = URL(fileURLWithPath: editedVideoPath)
         let url = newFile(source.pathExtension.isEmpty ? "mov" : source.pathExtension)
         do {
             try FileManager.default.copyItem(at: source, to: url)
         } catch {
-            editor.dismiss(animated: true)
-            call.reject("無法儲存剪好的影片")
+            close(editor) { self.endTrim(error: "無法儲存剪好的影片") }
             return
         }
-        editor.dismiss(animated: true) {
-            call.resolve(["path": url.path, "duration": self.duration(url)])
-        }
+        let result: [String: Any] = ["path": url.path, "duration": duration(url)]
+        close(editor) { self.endTrim(result) }
     }
 
     public func videoEditorControllerDidCancel(_ editor: UIVideoEditorController) {
-        let call = trimCall
-        trimCall = nil
-        editor.dismiss(animated: true) { call?.resolve(["cancelled": true]) }
+        close(editor) { self.endTrim() }
     }
 
     public func videoEditorController(_ editor: UIVideoEditorController, didFailWithError error: Error) {
-        let call = trimCall
-        trimCall = nil
-        editor.dismiss(animated: true) { call?.reject("剪輯失敗") }
+        close(editor) { self.endTrim(error: "剪輯失敗") }
+    }
+
+    public func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        endTrim()
     }
 
     // MARK: 精華: a part cut out by time
