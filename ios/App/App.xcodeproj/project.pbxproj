@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A1B2C3D4E5F6000000000301 /* ChironHeiHK-H-LiveScore.otf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000300 /* ChironHeiHK-H-LiveScore.otf */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -33,6 +34,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A1B2C3D4E5F6000000000300 /* ChironHeiHK-H-LiveScore.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ChironHeiHK-H-LiveScore.otf"; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
 		504EC3041FED79650016851F /* App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -148,6 +150,7 @@
 			children = (
 				A1B2C3D4E5F6000000000005 /* DelaGothicOne-LiveScore.ttf */,
 				A1B2C3D4E5F6000000000103 /* ChironHeiHK-B-LiveScore.otf */,
+				A1B2C3D4E5F6000000000300 /* ChironHeiHK-H-LiveScore.otf */,
 			);
 			path = Fonts;
 			sourceTree = "<group>";
@@ -254,6 +257,7 @@
 			files = (
 				A1B2C3D4E5F600000000000C /* DelaGothicOne-LiveScore.ttf in Resources */,
 				A1B2C3D4E5F6000000000108 /* ChironHeiHK-B-LiveScore.otf in Resources */,
+				A1B2C3D4E5F6000000000301 /* ChironHeiHK-H-LiveScore.otf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

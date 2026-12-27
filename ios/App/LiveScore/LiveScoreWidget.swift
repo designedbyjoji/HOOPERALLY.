@@ -38,6 +38,8 @@ enum Look {
     static func display(_ size: CGFloat) -> Font { .custom("DelaGothicOne-Regular", size: size) }
     /// 中文 in Chiron (the common characters are in the bundled font; rarer ones fall back to the system's)
     static func chiron(_ size: CGFloat) -> Font { .custom("ChironHeiHK-Bold", size: size) }
+    /// the heaviest Chiron, for a game's name
+    static func chironHeavy(_ size: CGFloat) -> Font { .custom("ChironHeiHK-Heavy", size: size) }
 }
 
 /// The clock as it should look now: after the moment it stops by itself the activity goes stale,

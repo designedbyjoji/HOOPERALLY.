@@ -42,7 +42,7 @@ struct LiveGameWidget: Widget {
         ActivityConfiguration(for: GameCountdownAttributes.self) { context in
             LockView(s: context.state)
                 .padding(.horizontal, 20)
-                .padding(.top, 18)
+                .padding(.top, 16)
                 .padding(.bottom, 10)
                 .background(brand)
                 .activityBackgroundTint(brand)
@@ -174,43 +174,44 @@ private struct Players: View {
     }
 }
 
-/// Lock Screen: the game on the left, the countdown on the right, the spots under them, the wordmark at the foot.
+/// Lock Screen: the game on the left; the countdown and the spots on the right; the wordmark at the foot.
 private struct LockView: View {
     let s: GameCountdownAttributes.ContentState
 
     var body: some View {
         let phase = Phase(s)
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(s.title)
-                        .font(Look.chiron(26))
+                        .font(Look.chironHeavy(22))
                         .foregroundStyle(phase == .cancelled ? .white.opacity(0.6) : .white)
                         .strikethrough(phase == .cancelled)
                         .minimumScaleFactor(0.7)
-                        .padding(.bottom, 4)
+                        .padding(.bottom, 6)
                     Group {
                         Text(s.court)
                         Text("\(clock(s.start)) - \(clock(s.end))")
                     }
-                    .font(Look.chiron(13))
+                    .font(Look.chiron(12))
                     .foregroundStyle(.white.opacity(0.6))
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)
-                Countdown(s: s, phase: phase, size: 20)
-                    .padding(.top, 6)
-            }
-            if phase != .cancelled {
-                Players(s: s, empty: Color.black.opacity(0.45))
-                    .padding(.top, 14)
+                VStack(alignment: .trailing, spacing: 10) {
+                    Countdown(s: s, phase: phase, size: 20)
+                    if phase != .cancelled {
+                        Players(s: s, empty: Color.black.opacity(0.45))
+                    }
+                }
+                .padding(.top, 2)
             }
             Text("HOOPERALLY.")
-                .font(Look.display(9))
+                .font(Look.display(8))
                 .tracking(1.2)
-                .foregroundStyle(.white.opacity(0.55))
+                .foregroundStyle(.white.opacity(0.5))
                 .frame(maxWidth: .infinity)
-                .padding(.top, 10)
+                .padding(.top, 12)
         }
     }
 }

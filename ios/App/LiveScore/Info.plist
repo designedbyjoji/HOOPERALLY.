@@ -24,6 +24,7 @@
 	<array>
 		<string>DelaGothicOne-LiveScore.ttf</string>
 		<string>ChironHeiHK-B-LiveScore.otf</string>
+		<string>ChironHeiHK-H-LiveScore.otf</string>
 	</array>
 	<key>NSExtension</key>
 	<dict>
