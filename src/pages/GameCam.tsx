@@ -397,7 +397,8 @@ export function GameCam() {
       void removeClip(old.video)
       dropProject()
     }
-    saveProject(newProject(v))
+    // the scorebug as the last video had it: the next video is usually the same game
+    saveProject(newProject(v, old))
     nav('/gamecam/edit')
   }
 

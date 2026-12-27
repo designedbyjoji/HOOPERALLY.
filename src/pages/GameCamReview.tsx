@@ -8,6 +8,7 @@ import {
 } from '../lib/gameClip'
 import type { NativeClip } from '../lib/gameClip'
 import { renderHighlightBackdrop } from '../lib/highlightStory'
+import { releaseVideo } from '../lib/media'
 import type { StoryNames } from '../lib/highlightStory'
 import type { Range } from '../lib/gameEdit'
 
@@ -65,6 +66,13 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
   const imported = !!clip.native
   const ranges: Range[] = clip.ranges ?? clip.marks.map((at) => ({ start: Math.max(0, at - HIGHLIGHT_BEFORE), end: at + HIGHLIGHT_AFTER }))
   const videoRef = useRef<HTMLVideoElement>(null)
+  // every player this showed, let go of when it closes (the phone's video decoder with them)
+  const players = useRef(new Set<HTMLVideoElement>())
+  const player = (el: HTMLVideoElement | null) => {
+    videoRef.current = el
+    if (el) players.current.add(el)
+  }
+  useEffect(() => () => players.current.forEach((v) => releaseVideo(v)), [])
   // the recording as a file in the app (rewrapped to play smoothly), made as soon as this opens
   const native = useRef<Promise<NativeClip> | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
@@ -241,7 +249,7 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
               <div className="gc-review-frame" style={{ ['--ar' as string]: `${size.width} / ${size.height}`, ['--arn' as string]: size.width / size.height }}>
                 {/* no player of the phone's own: its full screen would show the video without the scorebug */}
                 <video
-                  ref={videoRef}
+                  ref={player}
                   className="cb-review-video"
                   src={src}
                   playsInline
@@ -254,7 +262,7 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
               <PreviewControls videoRef={videoRef} />
             </>
           ) : src ? (
-            <video ref={videoRef} className="cb-review-video" src={src} controls playsInline preload="metadata" />
+            <video ref={player} className="cb-review-video" src={src} controls playsInline preload="metadata" />
           ) : (
             <div className="cb-review-video gc-review-wait" role="status">
               <Bounce /> 處理影片中{progress !== null ? ` ${Math.round(progress * 100)}%` : ''}
@@ -416,6 +424,11 @@ function ClipShareMenu({ clip, title, onKeep, backdrop, onSaved, onClose }: {
   const { toast } = useUI()
   const [busy, setBusy] = useState<string | null>(null)
   const long = clip.duration > IG_STORY_MAX + 0.5
+  const videoRef = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const v = videoRef.current
+    return () => releaseVideo(v)
+  }, [])
   // the upright story made from this clip, kept for a second try
   const upright = useRef<NativeClip | null>(null)
 
@@ -464,7 +477,7 @@ function ClipShareMenu({ clip, title, onKeep, backdrop, onSaved, onClose }: {
     <div className="out-backdrop" onClick={(e) => { e.stopPropagation(); if (!busy) onClose() }}>
       <div className="out-menu gc-clip-menu" role="dialog" aria-modal="true" aria-labelledby="gc-clip-title" onClick={(e) => e.stopPropagation()}>
         <h3 id="gc-clip-title">{title}<small>{Math.round(clip.duration)} 秒</small></h3>
-        <video className="gc-clip-video" src={clipSrc(clip)} controls playsInline autoPlay muted loop />
+        <video ref={videoRef} className="gc-clip-video" src={clipSrc(clip)} controls playsInline autoPlay muted loop />
         <button type="button" onClick={toStory} disabled={!!busy}>
           {busy === 'story' ? <><Bounce />製作限動影片中</> : long ? `Instagram 限時動態（剪成 ${IG_STORY_MAX} 秒）` : 'Instagram 限時動態'}
         </button>

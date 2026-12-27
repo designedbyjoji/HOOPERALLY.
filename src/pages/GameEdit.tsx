@@ -9,6 +9,7 @@ import type { Clip } from './GameCamReview'
 import { PANEL_PAD, asPanel, bugBox, bugSize, fontsChanged, overlayKey, paintOverlay, paintPanel, setScoreMotion } from '../lib/scorebug'
 import type { Bug, Side } from '../lib/scorebug'
 import { burnClip, clipSrc } from '../lib/gameClip'
+import { releaseVideo } from '../lib/media'
 import type { NativeClip } from '../lib/gameClip'
 import {
   RANGE_MAX, RANGE_MIN, bugAt, bugFrames, brandPicture, cleanBug, loadBrand, loadProject, rangeAround, saveProject, scoreDots,
@@ -97,7 +98,9 @@ function Editor({ first }: { first: EditProject }) {
       if (now - last < 1000 / 30 - 4) return
       last = now
       const v = videoRef.current
-      const t = v ? v.currentTime : tRef.current
+      // playing, the video says where it is; stopped, the timeline does (a seek still under way
+      // would otherwise pull it back to where the video was)
+      const t = v && !v.paused ? v.currentTime : tRef.current
       tRef.current = t
       // the timeline follows the video while it plays
       const strip = stripRef.current
@@ -153,14 +156,32 @@ function Editor({ first }: { first: EditProject }) {
 
   const settle = useRef<number | undefined>(undefined)
   useEffect(() => () => clearTimeout(settle.current), [])
+  // the video let go of when the editor closes (after its slide away)
+  useEffect(() => {
+    const v = videoRef.current
+    return () => releaseVideo(v, 600)
+  }, [])
 
+  // One seek at a time: while the video is still getting to one, only the latest place asked for
+  // waits (seeks piled up on a big video, and it lagged far behind the finger).
+  const pendingSeek = useRef<{ to: number; rough: boolean } | null>(null)
+  const go = (v: HTMLVideoElement, to: number, rough: boolean) => {
+    if (rough && 'fastSeek' in v) v.fastSeek(to)
+    else v.currentTime = to
+  }
+  const onSeeked = () => {
+    const p = pendingSeek.current
+    const v = videoRef.current
+    pendingSeek.current = null
+    if (p && v) go(v, p.to, p.rough)
+  }
   const seek = (t: number, rough = false) => {
     const v = videoRef.current
     const to = Math.min(duration, Math.max(0, t))
     tRef.current = to
     if (!v) return
-    if (rough && 'fastSeek' in v) v.fastSeek(to)
-    else v.currentTime = to
+    if (v.seeking) pendingSeek.current = { to, rough }
+    else go(v, to, rough)
   }
   /** jump to `t`, the timeline with it */
   const jump = (t: number) => {
@@ -177,7 +198,12 @@ function Editor({ first }: { first: EditProject }) {
     const v = videoRef.current
     if (!v) return
     if (v.paused) {
-      if (v.ended || v.currentTime >= duration - 0.05) v.currentTime = 0
+      // from the moment shown on the timeline, wherever the video itself got to
+      pendingSeek.current = null
+      let from = tRef.current
+      if (from >= duration - 0.05) from = 0
+      if (Math.abs(v.currentTime - from) > 0.05) v.currentTime = from
+      tRef.current = from
       void v.play().catch(() => toast('無法播放這段影片'))
     } else v.pause()
   }
@@ -220,8 +246,14 @@ function Editor({ first }: { first: EditProject }) {
     setSelected(null)
   }
   const playHighlight = (i: number) => {
-    jump(p.highlights[i].start)
-    void videoRef.current?.play().catch(() => {})
+    const at = p.highlights[i].start
+    jump(at)
+    const v = videoRef.current
+    if (!v) return
+    // straight there, past any seek still waiting
+    pendingSeek.current = null
+    v.currentTime = at
+    void v.play().catch(() => {})
   }
   // a band's end dragged past the other band's: kept in order once let go
   const tidy = () => setP((s) => ({ ...s, highlights: sorted(s.highlights) }))
@@ -389,6 +421,7 @@ function Editor({ first }: { first: EditProject }) {
             onPause={() => setPlaying(false)}
             onEnded={() => setPlaying(false)}
             onError={() => setBroken(true)}
+            onSeeked={onSeeked}
             onClick={toggle}
           />
           <canvas ref={overRef} className="ge-over" aria-hidden />

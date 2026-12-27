@@ -60,9 +60,12 @@ export function loadProject(): EditProject | null {
 export const saveProject = (p: EditProject) => localStorage.setItem(KEY, JSON.stringify(p))
 export const dropProject = () => localStorage.removeItem(KEY)
 
-/** A new edit for a picked video: the scorebug's names and look as last set up, off until wanted. */
-export function newProject(video: Picked): EditProject {
-  return { video, bug: cleanBug(loadBug()), bugOn: false, taps: [], highlights: [] }
+/**
+ * A new edit for a picked video. The scorebug as the last video had it (names, colours, look, format,
+ * on or off), with no score; the first time, as the camera's was last set up, off until wanted.
+ */
+export function newProject(video: Picked, last?: EditProject | null): EditProject {
+  return { video, bug: cleanBug(last?.bug ?? loadBug()), bugOn: last?.bugOn ?? false, taps: [], highlights: [] }
 }
 
 /** The settings alone: no score, no timeouts used, the first period with its clock full and stopped. */
