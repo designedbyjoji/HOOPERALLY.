@@ -11,13 +11,16 @@ import { ClipReview } from './GameCamReview'
 import type { Clip } from './GameCamReview'
 import {
   BUG_STYLES, TEAM_COLORS, FRAME, PANEL_PAD, TEAM_MAX, asPanel, bugBox, bugHits, bugSize, clockLeft, drawFrame, fontsChanged, hasSavedBug, loadBug,
-  nextPeriod, paintPanel, pause, periodName, resetShot, saveBug, shotEnd, shotOn, toPeriod, toggleClock,
+  nextPeriod, overlayKey, paintOverlay, paintPanel, pause, periodName, resetShot, saveBug, shotEnd, shotOn, toPeriod, toggleClock,
 } from '../lib/scorebug'
 import type { Brand, Bug, Periods, Show, Side } from '../lib/scorebug'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import dbjSvg from '../assets/DBJ.svg'
 import { WordmarkLoader } from '../components/Loader'
 import { hasGameClip, latestVideo, pickVideo, removeClip } from '../lib/gameClip'
+import type { NativeClip } from '../lib/gameClip'
+import { camPlugin, dropRec, hasGameCam, loadRec, saveRec } from '../lib/gameCam'
+import type { RecState } from '../lib/gameCam'
 import { dropProject, loadProject, newProject, saveProject } from '../lib/gameEdit'
 
 /**
@@ -43,7 +46,8 @@ const mmss = (s: number) => {
 }
 
 export function GameCam() {
-  useDarkChrome()
+  // in the app the camera shows behind the page: the page is see-through there
+  useDarkChrome(hasGameCam)
   const nav = useNavigate()
   const { toast, confirm } = useUI()
   const [b, setB] = useState<Bug>(loadBug)
@@ -59,14 +63,15 @@ export function GameCam() {
   useWakeLock(true)
 
   const videoRef = useRef<HTMLVideoElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const panelRef = useRef<HTMLCanvasElement>(null)
   const liveRef = useRef(false)
   // while the recording is being reviewed: screens of the phone's own (trimmer, share menu) may cut the
   // camera off for a while, and reopening it then would fight them
   const reviewRef = useRef(false)
-  const cam = useCamera(videoRef, liveRef, reviewRef)
-  const rec = useRecorder(canvasRef)
+  const cam = useCam(videoRef, liveRef, reviewRef, stageRef)
+  const rec = useRec(canvasRef)
   useLayoutEffect(() => {
     liveRef.current = rec.phase === 'recording'
     reviewRef.current = rec.phase === 'review'
@@ -80,6 +85,8 @@ export function GameCam() {
     const was = lastPhase.current
     lastPhase.current = rec.phase
     if (was === 'recording' && rec.phase !== 'recording') setB((s) => pause(s, Date.now()))
+    // the app's camera rests while the recording is reviewed (and comes back with `revive` after)
+    if (hasGameCam && rec.phase === 'review') void camPlugin.pause()
     if (rec.phase !== 'review' && rec.phase !== 'idle') return
     const t = window.setTimeout(revive, 600)
     return () => clearTimeout(t)
@@ -144,13 +151,56 @@ export function GameCam() {
     void document.fonts?.load('20px "Dela Gothic One"')
     let raf = 0
     let last = 0
+    // the app's camera: the canvas holds only the brand mark and the scorebug (the camera shows through
+    // it), and the app gets them as pictures to lay over what it records
+    let painted = ''
+    let pushed = ''
+    let sending = false
+    let brandSent = false
+    const cut = document.createElement('canvas')
+    const cctx = cut.getContext('2d')!
+    const sendBrand = () => {
+      brandSent = true
+      const bc = document.createElement('canvas')
+      bc.width = FRAME.w
+      bc.height = FRAME.h
+      paintOverlay(bc.getContext('2d')!, brand, null, 0, FRAME.w, FRAME.h)
+      void camPlugin.brand({ png: bc.toDataURL('image/png').split(',')[1] ?? '' }).catch(() => (brandSent = false))
+    }
+    const sendBug = (cur: Bug, key: string) => {
+      sending = true
+      pushed = key
+      const box = bugBox(cur)
+      // room round it for its shadow and the three's panel
+      const m = box.h * 0.35
+      const x = Math.max(0, Math.floor(box.x - m))
+      const y = Math.max(0, Math.floor(box.y - m))
+      const w = Math.min(FRAME.w, Math.ceil(box.x + box.w + m)) - x
+      const h = Math.min(FRAME.h, Math.ceil(box.y + box.h + m)) - y
+      cut.width = w
+      cut.height = h
+      cctx.clearRect(0, 0, w, h)
+      cctx.drawImage(c, x, y, w, h, 0, 0, w, h)
+      const png = cut.toDataURL('image/png').split(',')[1] ?? ''
+      void camPlugin.overlay({ png, x, y }).catch(() => (pushed = '')).finally(() => (sending = false))
+    }
     const frame = (now = performance.now()) => {
       raf = requestAnimationFrame(frame)
       // a frame every 1/30 s, give or take the screen's own beat
       if (now - last < 1000 / 30 - 4) return
       last = now
       const t = Date.now()
-      drawFrame(ctx, videoRef.current, cam.digital.current, brand, bugRef.current, t)
+      if (hasGameCam) {
+        const cur = bugRef.current
+        const ready = brand.wordmark.complete && brand.credit.complete
+        const key = overlayKey(cur, t)
+        if (key + ready !== painted) {
+          painted = key + ready
+          paintOverlay(ctx, brand, cur, t, FRAME.w, FRAME.h)
+        }
+        if (ready && !brandSent) sendBrand()
+        if (key !== pushed && !sending) sendBug(cur, key)
+      } else drawFrame(ctx, videoRef.current, cam.digital.current, brand, bugRef.current, t)
       // the big scorebug under the picture (phone upright), at its own size on the screen
       const pc = panelRef.current
       if (pc && pc.clientWidth) {
@@ -337,8 +387,8 @@ export function GameCam() {
   }
 
   return (
-    <div className={'gc-page' + (portrait ? ' tall' : '')} style={{ ['--away' as string]: b.colors.away, ['--home' as string]: b.colors.home }}>
-      <div className="gc-stage" onPointerDown={pinchDown} onPointerMove={pinchMove} onPointerUp={pinchUp} onPointerCancel={pinchUp}>
+    <div className={'gc-page' + (portrait ? ' tall' : '') + (hasGameCam ? ' see-through' : '')} style={{ ['--away' as string]: b.colors.away, ['--home' as string]: b.colors.home }}>
+      <div ref={stageRef} className="gc-stage" onPointerDown={pinchDown} onPointerMove={pinchMove} onPointerUp={pinchUp} onPointerCancel={pinchUp}>
         <canvas ref={canvasRef} className="gc-canvas" aria-label="相機畫面與計分條" role="img" />
         <div
           className="gc-hits"
@@ -380,7 +430,7 @@ export function GameCam() {
         </div>
       )}
       {/* the camera's own picture: in the page (some browsers send no frames otherwise) but unseen */}
-      <video ref={videoRef} className="gc-src" playsInline muted autoPlay aria-hidden />
+      {!hasGameCam && <video ref={videoRef} className="gc-src" playsInline muted autoPlay aria-hidden />}
 
       <button className="gc-back" onClick={() => void back()} aria-label="返回">
         <IconBack width={26} height={26} />
@@ -1076,6 +1126,10 @@ const MAX_ZOOM = 10
 /** how much wider a separate ultra-wide camera sees than the main one */
 const WIDE_LENS = 0.5
 
+/** The camera's controls, the same whichever camera: the page's own, or (in the app) the phone's. */
+type Cam = Omit<ReturnType<typeof useCamera>, 'revive'> & { revive: () => void }
+type CamHook = (videoRef: RefObject<HTMLVideoElement | null>, recordingRef: RefObject<boolean>, holdRef: RefObject<boolean>, stageRef: RefObject<HTMLDivElement | null>) => Cam
+
 function useCamera(videoRef: RefObject<HTMLVideoElement | null>, recordingRef: RefObject<boolean>, holdRef: RefObject<boolean>) {
   const { toast } = useUI()
   const [status, setStatus] = useState<'starting' | 'on' | 'error'>('starting')
@@ -1267,6 +1321,118 @@ function useCamera(videoRef: RefObject<HTMLVideoElement | null>, recordingRef: R
 
   return { status, message, zoom, range, presets: range.min < 1 ? [0.5, 1, 2] : [1, 2], digital, zoomTo, revive, retry: () => void start() }
 }
+
+/** whether the app's camera has the microphone (asked for as it opens) */
+let camAudio = true
+
+/**
+ * The app's camera (GameCam.swift): it shows behind the page, at the stage's place, and zooms as the
+ * phone's camera app does (its lenses switch by themselves). The same controls as `useCamera`.
+ */
+function useNativeCamera(_video: RefObject<HTMLVideoElement | null>, _recording: RefObject<boolean>, holdRef: RefObject<boolean>, stageRef: RefObject<HTMLDivElement | null>): Cam {
+  const [status, setStatus] = useState<'starting' | 'on' | 'error'>('starting')
+  const [message, setMessage] = useState('')
+  const [zoom, setZoomState] = useState(1)
+  const [range, setRange] = useState({ min: 1, max: 5 })
+  const [presets, setPresets] = useState([1, 2])
+  const digital = useRef(1)
+  const gen = useRef(0)
+  const want = useRef(1)
+  const busy = useRef(false)
+
+  const start = useCallback(async () => {
+    const my = ++gen.current
+    setStatus('starting')
+    try {
+      const r = await camPlugin.start({ keep: loadRec()?.path })
+      if (my !== gen.current) return
+      camAudio = r.audio
+      setRange({ min: r.min, max: r.max })
+      setPresets(r.presets)
+      want.current = 1
+      setZoomState(1)
+      setStatus('on')
+    } catch (e) {
+      console.warn('[賽事錄影] 相機', e)
+      if (my !== gen.current) return
+      const err = e as { code?: string; message?: string }
+      setMessage(err.code === 'denied' ? '相機權限被拒絕。\n請到 iPhone「設定 › HOOPERALLY. › 相機」允許後，再試一次。' : err.message || '相機無法啟動。')
+      setStatus('error')
+    }
+  }, [])
+
+  useEffect(() => {
+    void start()
+    return () => {
+      gen.current++
+      void camPlugin.stop()
+    }
+  }, [start])
+
+  // the picture goes where the stage is: as the page settles, turns or resizes
+  useEffect(() => {
+    if (status !== 'on') return
+    const el = stageRef.current
+    if (!el) return
+    let raf = 0
+    const send = () => {
+      const r = el.getBoundingClientRect()
+      void camPlugin.layout({ x: r.left, y: r.top, w: r.width, h: r.height, vw: window.innerWidth }).catch(() => {})
+    }
+    const soon = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(send)
+    }
+    send()
+    const ro = new ResizeObserver(soon)
+    ro.observe(el)
+    window.addEventListener('resize', soon)
+    // the page slides in: once it has come to rest
+    const late = [120, 450, 900].map((ms) => window.setTimeout(send, ms))
+    return () => {
+      cancelAnimationFrame(raf)
+      ro.disconnect()
+      window.removeEventListener('resize', soon)
+      late.forEach(clearTimeout)
+    }
+  }, [status, stageRef])
+
+  /** The camera back on after resting (not while the recording is reviewed). */
+  const revive = useCallback(() => {
+    if (document.hidden || gen.current === 0 || holdRef.current) return
+    void camPlugin.resume().catch(() => {})
+  }, [holdRef])
+  useEffect(() => {
+    document.addEventListener('visibilitychange', revive)
+    return () => document.removeEventListener('visibilitychange', revive)
+  }, [revive])
+
+  /** Zoom to `z` (clamped). Fine to call on every pointer move: only the latest value is applied. */
+  const zoomTo = (z: number) => {
+    const next = Math.round(Math.min(range.max, Math.max(range.min, z)) * 100) / 100
+    want.current = next
+    setZoomState(next)
+    if (busy.current) return
+    busy.current = true
+    void (async () => {
+      try {
+        for (;;) {
+          const target = want.current
+          await camPlugin.zoom({ z: target })
+          if (want.current === target) break
+        }
+      } catch (e) {
+        console.warn('[賽事錄影] 倍率', e)
+      } finally {
+        busy.current = false
+      }
+    })()
+  }
+
+  return { status, message, zoom, range, presets, digital, zoomTo, revive, retry: () => void start() }
+}
+
+const useCam: CamHook = hasGameCam ? useNativeCamera : useCamera
 
 function cameraProblem(e: unknown): string {
   const name = (e as Error)?.name
@@ -1498,6 +1664,136 @@ function useRecorder(canvasRef: RefObject<HTMLCanvasElement | null>) {
   return { phase, seconds, clip, markCount, mark, markSaved, start: () => void start(), stop, save, discard: () => void discard(), close }
 }
 
+/**
+ * Recording with the app's camera (GameCam.swift): the app writes the file itself, the scorebug laid
+ * over it, so stopping is instant. The same controls as `useRecorder`. A recording cut short (the app
+ * closed) stays in the app, and is offered back on the next visit.
+ */
+function useNativeRecorder(): ReturnType<typeof useRecorder> {
+  const { toast, confirm } = useUI()
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [seconds, setSeconds] = useState(0)
+  const [clip, setClip] = useState<Clip | null>(null)
+  const live = useRef(false)
+  const current = useRef<RecState | null>(null)
+  const tick = useRef<number | undefined>(undefined)
+  const marks = useRef<number[]>([])
+  const [markCount, setMarkCount] = useState(0)
+  const t0 = useRef(0)
+
+  const makeClip = (file: NativeClip, startedAt: number, recovered: boolean, marked: number[]): Clip => {
+    const d = new Date(startedAt)
+    const p = (n: number) => String(n).padStart(2, '0')
+    const name = `hooperally-game-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.mov`
+    return { blob: new Blob(), url: '', type: 'video/quicktime', ext: 'mov', name, saved: false, recovered, marks: marked, file }
+  }
+
+  // a recording the last visit never saved (the app was closed, or left mid-game): offer it back
+  useEffect(() => {
+    const r = loadRec()
+    if (!r) return
+    let dead = false
+    camPlugin.probe({ path: r.path }).then(
+      ({ duration }) => {
+        if (dead || live.current) return
+        setClip(makeClip({ path: r.path, duration }, r.startedAt, true, r.marks))
+        setPhase('review')
+      },
+      () => !dead && dropRec(),
+    )
+    return () => {
+      dead = true
+    }
+  }, [])
+
+  const stop = useCallback(() => {
+    if (!live.current) return
+    live.current = false
+    clearTimeout(tick.current)
+    setPhase('saving')
+    const rec = current.current
+    camPlugin.finish().then(
+      (file) => {
+        setClip(makeClip(file, rec?.startedAt ?? Date.now(), false, [...marks.current]))
+        setPhase('review')
+      },
+      (e: unknown) => {
+        dropRec()
+        setPhase('idle')
+        toast((e as Error)?.message || '錄影失敗，請再試一次')
+      },
+    )
+  }, [toast])
+
+  // the app sent to the background: the camera stops, so the recording does too
+  useEffect(() => {
+    const hidden = () => document.hidden && stop()
+    document.addEventListener('visibilitychange', hidden)
+    return () => document.removeEventListener('visibilitychange', hidden)
+  }, [stop])
+  // (leaving the page: the camera's closing finishes the file, offered back next time)
+  useEffect(() => () => clearTimeout(tick.current), [])
+
+  const start = async () => {
+    if (phase !== 'idle') return
+    setPhase('arming')
+    if (!camAudio) {
+      const go = await confirm({ title: '無法使用麥克風', message: '請到 iPhone「設定 › HOOPERALLY. › 麥克風」允許。要錄沒有聲音的影片嗎？', confirmText: '只錄畫面' })
+      if (!go) return setPhase('idle')
+    }
+    try {
+      const { path } = await camPlugin.record()
+      current.current = { path, startedAt: Date.now(), marks: [] }
+      saveRec(current.current)
+    } catch (e) {
+      setPhase('idle')
+      toast((e as Error)?.message || '無法開始錄影')
+      return
+    }
+    live.current = true
+    marks.current = []
+    setMarkCount(0)
+    setSeconds(0)
+    setPhase('recording')
+    navigator.vibrate?.(30)
+    t0.current = performance.now()
+    const step = () => {
+      setSeconds(Math.floor((performance.now() - t0.current) / 1000))
+      tick.current = window.setTimeout(step, 250)
+    }
+    step()
+  }
+
+  const close = () => {
+    if (clip?.file) void camPlugin.remove({ path: clip.file.path }).catch(() => {})
+    setClip(null)
+    setPhase('idle')
+    dropRec()
+  }
+  const discard = async () => {
+    if (clip && !clip.saved && !(await confirm({ title: '刪除這段錄影？', message: '刪除後影片無法復原。', confirmText: '刪除', danger: true }))) return
+    close()
+  }
+
+  /** 精華: mark this moment; the count so far, or 0 when not recording */
+  const mark = (): number => {
+    if (!live.current) return 0
+    const at = Math.round(((performance.now() - t0.current) / 1000) * 10) / 10
+    const last = marks.current[marks.current.length - 1]
+    if (last !== undefined && at - last < 2) return marks.current.length
+    marks.current.push(at)
+    setMarkCount(marks.current.length)
+    if (current.current) saveRec({ ...current.current, marks: [...marks.current] })
+    return marks.current.length
+  }
+
+  const markSaved = () => setClip((c) => (c ? { ...c, saved: true } : c))
+
+  return { phase, seconds, clip, markCount, mark, markSaved, start: () => void start(), stop, save: () => {}, discard: () => void discard(), close }
+}
+
+const useRec: (canvasRef: RefObject<HTMLCanvasElement | null>) => ReturnType<typeof useRecorder> = hasGameCam ? () => useNativeRecorder() : useRecorder
+
 /** The microphone as it is: a game's sound (crowd, whistle, ball) shouldn't be cleaned up like speech. */
 async function getMic(): Promise<MediaStream> {
   if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('no mediaDevices'), { name: 'NoMediaDevices' })
@@ -1539,20 +1835,21 @@ export function useNativeViewport() {
 }
 
 /** A black page: the browser's bars and the overscroll match the camera. */
-export function useDarkChrome() {
+export function useDarkChrome(seeThrough = false) {
   useLayoutEffect(() => {
     const root = document.documentElement
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     const prev = { root: root.style.background, body: document.body.style.background, theme: meta?.content }
-    root.style.background = '#000'
-    document.body.style.background = '#000'
+    // see-through: the app's camera shows from behind the page (the app keeps black round it)
+    root.style.background = seeThrough ? 'transparent' : '#000'
+    document.body.style.background = seeThrough ? 'transparent' : '#000'
     if (meta) meta.content = '#000000'
     return () => {
       root.style.background = prev.root
       document.body.style.background = prev.body
       if (meta && prev.theme) meta.content = prev.theme
     }
-  }, [])
+  }, [seeThrough])
 }
 
 export function useMedia(query: string): boolean {

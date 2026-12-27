@@ -5681,3 +5681,6 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-pv-bar > button { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #fff; background: rgb(255 255 255 / .14); }
 .gc-pv-bar > input { flex: 1 1 auto; min-width: 0; accent-color: #fff; }
 .gc-pv-bar > span { flex: none; color: rgb(255 255 255 / .7); }
+
+/* 賽事錄影 in the app: the phone's camera shows from behind the page, through the stage */
+.gc-page.see-through { background: transparent; }

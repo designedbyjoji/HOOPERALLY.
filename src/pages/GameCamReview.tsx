@@ -25,6 +25,8 @@ export interface Clip {
   marks: number[]
   /** a video from the library (匯入), already a file in the app: no recording to send over */
   native?: NativeClip
+  /** recorded by the app's own camera: already a file in the app */
+  file?: NativeClip
   /** 匯入's 精華, each with its own start and end (in place of `marks`) */
   ranges?: Range[]
 }
@@ -116,6 +118,7 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
 
   const whole = (): Promise<NativeClip> => {
     if (clip.native) return Promise.resolve(clip.native)
+    if (clip.file) return Promise.resolve(clip.file)
     native.current ??= (async () => {
       setProgress(0)
       try {
@@ -132,7 +135,7 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
 
   // in the app: straight away, so the preview plays smoothly and every action after is instant
   useEffect(() => {
-    if (!hasGameClip || clip.native) return
+    if (!hasGameClip || clip.native || clip.file) return
     let live = true
     whole().then((c) => live && setReady(c), () => live && setNativeFailed(true))
     return () => { live = false }
@@ -225,7 +228,7 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
 
   const shareable = typeof navigator !== 'undefined' && !!navigator.canShare
   // the app plays its own rewrapped file; the browser (or the app if that failed) the recording itself
-  const src = clip.native ? clipSrc(clip.native) : hasGameClip && !nativeFailed ? (ready ? clipSrc(ready) : null) : clip.url
+  const src = clip.native ? clipSrc(clip.native) : clip.file ? clipSrc(clip.file) : hasGameClip && !nativeFailed ? (ready ? clipSrc(ready) : null) : clip.url
 
   return (
     <div className="sheet-backdrop gc-review-backdrop" onClick={imported ? onClose : onDiscard}>

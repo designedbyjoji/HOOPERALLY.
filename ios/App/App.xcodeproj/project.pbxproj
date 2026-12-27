@@ -19,6 +19,7 @@
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E851302683E0004C1ED7 /* InstagramStories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E850302683E0004C1ED7 /* InstagramStories.swift */; };
 		9575E853302683F0004C1ED7 /* GameClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E852302683F0004C1ED7 /* GameClip.swift */; };
+		C0FFEE00000000000000A002 /* GameCam.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE00000000000000A001 /* GameCam.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		A1B2C3D4E5F6000000000008 /* LiveScore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000001 /* LiveScore.swift */; };
 		A1B2C3D4E5F6000000000009 /* LiveScorePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000002 /* LiveScorePlugin.swift */; };
@@ -47,6 +48,7 @@
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E850302683E0004C1ED7 /* InstagramStories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstagramStories.swift; sourceTree = "<group>"; };
 		9575E852302683F0004C1ED7 /* GameClip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameClip.swift; sourceTree = "<group>"; };
+		C0FFEE00000000000000A001 /* GameCam.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCam.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000001 /* LiveScore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveScore.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6000000000002 /* LiveScorePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveScorePlugin.swift; sourceTree = "<group>"; };
@@ -117,6 +119,7 @@
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E850302683E0004C1ED7 /* InstagramStories.swift */,
 				9575E852302683F0004C1ED7 /* GameClip.swift */,
+				C0FFEE00000000000000A001 /* GameCam.swift */,
 				A1B2C3D4E5F6000000000001 /* LiveScore.swift */,
 				A1B2C3D4E5F6000000000002 /* LiveScorePlugin.swift */,
 				A1B2C3D4E5F6000000000100 /* LiveGame.swift */,
@@ -273,6 +276,7 @@
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E851302683E0004C1ED7 /* InstagramStories.swift in Sources */,
 				9575E853302683F0004C1ED7 /* GameClip.swift in Sources */,
+				C0FFEE00000000000000A002 /* GameCam.swift in Sources */,
 				A1B2C3D4E5F6000000000008 /* LiveScore.swift in Sources */,
 				A1B2C3D4E5F6000000000009 /* LiveScorePlugin.swift in Sources */,
 				A1B2C3D4E5F6000000000104 /* LiveGame.swift in Sources */,
