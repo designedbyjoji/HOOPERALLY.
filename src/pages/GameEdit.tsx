@@ -286,7 +286,7 @@ function Editor({ first }: { first: EditProject }) {
     const b = now()
     const next = f(b)
     if (next.period !== b.period) tap({ k: 'period', to: next.period })
-    setP((s) => ({ ...s, bug: cleanBug({ ...s.bug, style: next.style, game: next.game, away: next.away, home: next.home, timeouts: next.timeouts, periods: next.periods, minutes: next.minutes, shot: next.shot, show: next.show }) }))
+    setP((s) => ({ ...s, bug: cleanBug({ ...s.bug, style: next.style, game: next.game, away: next.away, home: next.home, timeouts: next.timeouts, periods: next.periods, minutes: next.minutes, shot: next.shot, show: next.show, colors: next.colors }) }))
   }
   const resetScore = async () => {
     if (await confirm({ title: '清除這段影片的計分紀錄？', message: '比分、計時、節次與暫停紀錄將一併清除，隊名與賽制會保留。', confirmText: '清除', danger: true })) {
