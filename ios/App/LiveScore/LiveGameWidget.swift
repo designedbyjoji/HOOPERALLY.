@@ -66,7 +66,7 @@ struct LiveGameWidget: Widget {
             } minimal: {
                 // sharing the island (a hotspot, a call…): the countdown in small, else the ball
                 if phase == .before {
-                    ShortTime(s: s, size: 9, width: 30)
+                    ShortTime(s: s, size: 15, width: 34, narrow: true)
                 } else {
                     Image(systemName: "basketball.fill")
                         .foregroundStyle(accent)
@@ -138,6 +138,9 @@ private struct ShortTime: View {
     let size: CGFloat
     /// a fixed width for the running countdown, or the island squeezes it away
     let width: CGFloat
+    /// the minimal island (about 36 pt): Dela's wide digits only fit "56:49" at 9 pt there, so the running
+    /// countdown is in the system's condensed bold instead, at a little under `size`
+    var narrow = false
 
     var body: some View {
         let left = s.start - Date().timeIntervalSince1970
@@ -148,7 +151,7 @@ private struct ShortTime: View {
                 .fixedSize()
         } else {
             Text(timerInterval: Date()...max(Date(), s.startDate), countsDown: true, showsHours: false)
-                .font(Look.display(size))
+                .font(narrow ? .system(size: size - 2, weight: .heavy).width(.condensed) : Look.display(size))
                 .monospacedDigit()
                 .multilineTextAlignment(.center)
                 .foregroundStyle(accent)
