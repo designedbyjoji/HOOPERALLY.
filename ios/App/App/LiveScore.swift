@@ -13,18 +13,15 @@ struct ScoreboardAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {
         var away: Int
         var home: Int
-        /// a point to take back with 「−1 復原」
-        var canUndo: Bool
+        /// the game clock is in use (started at least once since it was set): the layout with the
+        /// time and start/pause; otherwise only the scores, for keeping score without a clock
+        var clockOn: Bool
         var running: Bool
-        /// when this state was made: both clocks count down from here
-        var since: Date
-        /// when the game clock reads 0 (paused: since + time left)
+        /// game clock seconds left, as of now (paused: what it shows)
+        var left: Double
+        /// running: when the game clock reads 0
         var gameEnd: Date
-        var shotOn: Bool
-        var shotTotal: Double
-        /// when the shot clock reads 0 (paused: since + time left)
-        var shotEnd: Date
-        /// running: the moment the clocks stop by themselves (game clock or shot clock at 0)
+        /// running: the moment the clock stops by itself (game clock or shot clock at 0)
         var stopAt: Date?
     }
 }
@@ -39,7 +36,7 @@ struct LiveScoreState: Codable {
     var shotTotal: Double = 24
     var shotAnchor: Double = 15 * 60 * 1000
     var shotOn: Bool = true
-    /// which team scored each point still on the board, oldest first: what 「−1 復原」 takes back
+    /// which team scored each point still on the board, oldest first: what −1 takes back
     var log: [String] = []
 
     static func nowMs() -> Double { Date().timeIntervalSince1970 * 1000 }
@@ -72,9 +69,16 @@ struct LiveScoreState: Codable {
         if log.count > 50 { log.removeFirst(log.count - 50) }
     }
 
-    mutating func undo() {
-        guard let team = log.popLast() else { return }
-        if team == "away" { away = max(0, away - 1) } else { home = max(0, home - 1) }
+    /// One point off `team`, and off the end of the log (the page's takeBack).
+    mutating func takeBack(_ team: String) {
+        if team == "away" {
+            guard away > 0 else { return }
+            away -= 1
+        } else {
+            guard home > 0 else { return }
+            home -= 1
+        }
+        if let i = log.lastIndex(of: team) { log.remove(at: i) }
     }
 
     /// The page's toggleClock.
@@ -95,18 +99,13 @@ struct LiveScoreState: Codable {
     var content: ScoreboardAttributes.ContentState {
         let now = LiveScoreState.nowMs()
         let gameLeft = endAt.map { max(0, $0 - now) } ?? left
-        let shotLeft = max(0, shotTotal * 1000 - (shotAnchor - gameLeft))
-        let since = Date(timeIntervalSince1970: now / 1000)
         return .init(
             away: away,
             home: home,
-            canUndo: !log.isEmpty,
+            clockOn: endAt != nil || left != total * 1000,
             running: endAt != nil,
-            since: since,
-            gameEnd: since.addingTimeInterval(gameLeft / 1000),
-            shotOn: shotOn,
-            shotTotal: shotTotal,
-            shotEnd: since.addingTimeInterval(shotLeft / 1000),
+            left: gameLeft / 1000,
+            gameEnd: Date(timeIntervalSince1970: (endAt ?? now) / 1000),
             stopAt: stopAtMs.map { Date(timeIntervalSince1970: $0 / 1000) }
         )
     }
@@ -211,12 +210,18 @@ struct LiveScorePointIntent: LiveActivityIntent {
 }
 
 @available(iOS 17.0, *)
-struct LiveScoreUndoIntent: LiveActivityIntent {
-    static var title: LocalizedStringResource = "復原 1 分"
+struct LiveScoreMinusIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "扣 1 分"
     static var isDiscoverable = false
 
+    @Parameter(title: "隊伍") var team: String
+
+    init() {}
+    init(team: String) { self.team = team }
+
     func perform() async throws -> some IntentResult {
-        await LiveScoreStore.apply { $0.undo() }
+        let team = self.team
+        await LiveScoreStore.apply { $0.takeBack(team) }
         return .result()
     }
 }

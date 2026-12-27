@@ -3,8 +3,8 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 /**
  * 計分版 on the Lock Screen and in the Dynamic Island (iOS Live Activity).
  * Native code: ios/App/App/LiveScore.swift, LiveScorePlugin.swift and ios/App/LiveScore (the widget).
- * The page sends its state on every change; the activity's buttons (+1 AWAY, −1 復原, start/pause,
- * +1 HOME) change it while the app is away, and the page takes those changes back with `take`.
+ * The page sends its state on every change; the activity's buttons (+1 / -1 for each team,
+ * start/pause) change it while the app is away, and the page takes those changes back with `take`.
  */
 
 export interface LiveScoreState {

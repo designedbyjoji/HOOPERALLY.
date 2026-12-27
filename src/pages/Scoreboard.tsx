@@ -14,7 +14,7 @@ import { endLiveScore, onLiveScoreChange, showLiveScore, takeLiveScore } from '.
  * Under 10 seconds both clocks show tenths, like a real scoreboard.
  * Scores and clocks are kept in localStorage so a refresh or a locked phone loses nothing.
  * In the iOS app the board also shows on the Lock Screen and in the Dynamic Island (lib/liveScore.ts),
- * with +1 for each team, 「−1 復原」 and start/pause; what those buttons change comes back here.
+ * with +1 / -1 for each team and start/pause; what those buttons change comes back here.
  */
 
 type Team = 'away' | 'home'
@@ -37,7 +37,7 @@ interface Saved {
   shotShortOn: boolean
   /** whether the shot clock is used at all */
   shotOn: boolean
-  /** which team scored each point still on the board, oldest first: the Live Activity's 「−1 復原」 takes the last */
+  /** which team scored each point still on the board, oldest first: which point a -1 takes back */
   log: Team[]
 }
 
