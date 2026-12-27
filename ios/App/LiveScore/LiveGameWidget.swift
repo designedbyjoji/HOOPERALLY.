@@ -41,7 +41,6 @@ struct LiveGameWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: GameCountdownAttributes.self) { context in
             LockView(s: context.state)
-                // the Lock Screen allows 160 pt of height: this comes to about 145
                 .padding(.horizontal, 20)
                 .padding(.top, 22)
                 .padding(.bottom, 14)
@@ -175,44 +174,46 @@ private struct Players: View {
     }
 }
 
-/// Lock Screen: the game on the left; the countdown and the spots on the right; the wordmark at the foot.
+/// Lock Screen: the name and the countdown on top; the court, then the time with the spots taken beside it;
+/// the wordmark at the foot. About 152 pt high (the Lock Screen allows 160).
 private struct LockView: View {
     let s: GameCountdownAttributes.ContentState
 
     var body: some View {
         let phase = Phase(s)
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(s.title)
-                        .font(Look.chironHeavy(24))
-                        .foregroundStyle(phase == .cancelled ? .white.opacity(0.6) : .white)
-                        .strikethrough(phase == .cancelled)
-                        .minimumScaleFactor(0.7)
-                        .padding(.bottom, 10)
-                    Group {
-                        Text(s.court)
-                        Text("\(clock(s.start)) - \(clock(s.end))")
-                    }
+                Text(s.title)
+                    .font(Look.chironHeavy(24))
+                    .foregroundStyle(phase == .cancelled ? .white.opacity(0.6) : .white)
+                    .strikethrough(phase == .cancelled)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                Countdown(s: s, phase: phase, size: 20)
+                    .padding(.top, 2)
+            }
+            Text(s.court)
+                .font(Look.chiron(12))
+                .foregroundStyle(.white.opacity(0.6))
+                .lineLimit(1)
+                .padding(.top, 8)
+            HStack(alignment: .center, spacing: 12) {
+                Text("\(clock(s.start)) - \(clock(s.end))")
                     .font(Look.chiron(12))
                     .foregroundStyle(.white.opacity(0.6))
-                }
-                .lineLimit(1)
                 Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 14) {
-                    Countdown(s: s, phase: phase, size: 20)
-                    if phase != .cancelled {
-                        Players(s: s, empty: Color.black.opacity(0.45))
-                    }
+                if phase != .cancelled {
+                    Players(s: s, empty: Color.black.opacity(0.45))
                 }
-                .padding(.top, 2)
             }
+            .padding(.top, 5)
             Text("HOOPERALLY.")
                 .font(Look.display(8))
                 .tracking(1.2)
                 .foregroundStyle(.white.opacity(0.5))
                 .frame(maxWidth: .infinity)
-                .padding(.top, 20)
+                .padding(.top, 16)
         }
     }
 }
