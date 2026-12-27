@@ -41,7 +41,9 @@ struct LiveGameWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: GameCountdownAttributes.self) { context in
             LockView(s: context.state)
-                .padding(16)
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
+                .padding(.bottom, 10)
                 .background(brand)
                 .activityBackgroundTint(brand)
                 .activitySystemActionForegroundColor(.white)
@@ -68,10 +70,11 @@ struct LiveGameWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 10) {
-                        Text("\(clock(s.start)) – \(clock(s.end))")
-                            .font(Look.display(12))
-                            .foregroundStyle(.white.opacity(0.85))
-                        Players(s: s, track: Color.white.opacity(0.18))
+                        Text("\(clock(s.start)) - \(clock(s.end))")
+                            .font(Look.chiron(12))
+                            .foregroundStyle(.white.opacity(0.6))
+                        Spacer(minLength: 0)
+                        Players(s: s, empty: Color.white.opacity(0.2))
                     }
                     .padding(.horizontal, 4)
                     .padding(.top, 6)
@@ -100,7 +103,7 @@ private struct Countdown: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 2) {
             Text(phase.label)
-                .font(Look.chiron(11))
+                .font(Look.chiron(size > 20 ? 13 : 11))
                 .foregroundStyle(.white.opacity(0.7))
             Group {
                 switch phase {
@@ -114,6 +117,8 @@ private struct Countdown: View {
             }
             .font(Look.display(size))
             .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
             .multilineTextAlignment(.trailing)
             .foregroundStyle(phase == .cancelled ? .white.opacity(0.5) : .white)
             .frame(maxWidth: 130, alignment: .trailing)
@@ -145,60 +150,67 @@ private struct CompactTime: View {
     }
 }
 
-/// "7 / 10 人" with a bar of the spots taken.
+/// A dot for each spot (filled: taken), then "4/6 人".
 private struct Players: View {
     let s: GameCountdownAttributes.ContentState
-    let track: Color
+    let empty: Color
+    /// smaller dots for a big game (up to 30), so they still fit on one line
+    private var dot: CGFloat { s.capacity > 16 ? 4 : 6 }
 
     var body: some View {
         HStack(spacing: 8) {
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(track)
-                    Capsule()
-                        .fill(Color.white)
-                        .frame(width: geo.size.width * min(1, Double(s.players) / Double(max(1, s.capacity))))
+            HStack(spacing: s.capacity > 16 ? 2 : 2.5) {
+                ForEach(0..<max(1, s.capacity), id: \.self) { i in
+                    Circle()
+                        .fill(i < s.players ? Color.white.opacity(0.8) : empty)
+                        .frame(width: dot, height: dot)
                 }
             }
-            .frame(height: 5)
-            (Text("\(s.players) / \(s.capacity)").font(Look.display(12)) + Text(" 人").font(Look.chiron(12)))
+            Text("\(s.players)/\(s.capacity) 人")
+                .font(Look.chiron(11))
                 .foregroundStyle(.white)
                 .fixedSize()
         }
     }
 }
 
-/// Lock Screen: the game on the left, the countdown on the right, the spots taken underneath.
+/// Lock Screen: the game on the left, the countdown on the right, the spots under them, the wordmark at the foot.
 private struct LockView: View {
     let s: GameCountdownAttributes.ContentState
 
     var body: some View {
         let phase = Phase(s)
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("HOOPERALLY.")
-                        .font(Look.display(9))
-                        .tracking(1.2)
-                        .foregroundStyle(.white.opacity(0.55))
+                VStack(alignment: .leading, spacing: 5) {
                     Text(s.title)
-                        .font(Look.chiron(18))
+                        .font(Look.chiron(26))
                         .foregroundStyle(phase == .cancelled ? .white.opacity(0.6) : .white)
                         .strikethrough(phase == .cancelled)
-                    Text(s.court)
-                        .font(Look.chiron(13))
-                        .foregroundStyle(.white.opacity(0.75))
-                    Text("\(clock(s.start)) – \(clock(s.end))")
-                        .font(Look.display(12))
-                        .foregroundStyle(.white.opacity(0.75))
+                        .minimumScaleFactor(0.7)
+                        .padding(.bottom, 4)
+                    Group {
+                        Text(s.court)
+                        Text("\(clock(s.start)) - \(clock(s.end))")
+                    }
+                    .font(Look.chiron(13))
+                    .foregroundStyle(.white.opacity(0.6))
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)
-                Countdown(s: s, phase: phase, size: 28)
+                Countdown(s: s, phase: phase, size: 20)
+                    .padding(.top, 6)
             }
             if phase != .cancelled {
-                Players(s: s, track: Color.black.opacity(0.3))
+                Players(s: s, empty: Color.black.opacity(0.45))
+                    .padding(.top, 14)
             }
+            Text("HOOPERALLY.")
+                .font(Look.display(9))
+                .tracking(1.2)
+                .foregroundStyle(.white.opacity(0.55))
+                .frame(maxWidth: .infinity)
+                .padding(.top, 10)
         }
     }
 }
