@@ -179,6 +179,16 @@ private struct Players: View {
 private struct LockView: View {
     let s: GameCountdownAttributes.ContentState
 
+    /// How far down 開打倒數 sits so its top lines up with the top of the name's letters.
+    /// Chiron's line starts 1.16 em above the baseline; capitals reach 0.725 em and 漢字 0.855 em,
+    /// so the room above them is 10.4 pt (capitals at 24 pt) or 7.3 pt (漢字 at 24 pt), against
+    /// 4.0 pt above 開打倒數 at 13 pt.
+    private var countdownDrop: CGFloat {
+        let first = s.title.unicodeScalars.first { !$0.properties.isWhitespace }
+        let hanzi = first.map { (0x2E80...0x9FFF).contains($0.value) || (0xF900...0xFAFF).contains($0.value) } ?? false
+        return hanzi ? 3.3 : 6.4
+    }
+
     var body: some View {
         let phase = Phase(s)
         VStack(alignment: .leading, spacing: 0) {
@@ -191,7 +201,7 @@ private struct LockView: View {
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 Countdown(s: s, phase: phase, size: 20)
-                    .padding(.top, 2)
+                    .padding(.top, countdownDrop)
             }
             Text(s.court)
                 .font(Look.chiron(12))
