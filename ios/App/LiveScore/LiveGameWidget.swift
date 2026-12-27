@@ -20,7 +20,7 @@ private enum Phase {
     var label: String {
         switch self {
         case .before: return "開打倒數"
-        case .playing: return "比賽進行中"
+        case .playing: return "已開打"
         case .over: return "球局已結束"
         case .cancelled: return "球局已取消"
         }
@@ -28,6 +28,18 @@ private enum Phase {
 }
 
 private let brand = Color(red: 0x64 / 255, green: 0x19 / 255, blue: 0x19 / 255)
+/// a game in progress: the app's card grey, with its colour stroke (.ticket-live in index.css),
+/// standing still (a Live Activity can't run an animation)
+private let surface = Color(red: 0x16 / 255, green: 0x16 / 255, blue: 0x16 / 255)
+private let liveStroke = AngularGradient(
+    colors: [
+        Color(red: 0xd9 / 255, green: 0x41 / 255, blue: 0x3a / 255),
+        Color(red: 0xf2 / 255, green: 0xae / 255, blue: 0x3d / 255),
+        Color(red: 0x16 / 255, green: 0x8a / 255, blue: 0xe2 / 255),
+        Color(red: 0xd9 / 255, green: 0x41 / 255, blue: 0x3a / 255),
+    ],
+    center: .center
+)
 private let accent = Color(red: 0xe8 / 255, green: 0x5a / 255, blue: 0x5a / 255)
 
 private func clock(_ t: Double) -> String {
@@ -40,12 +52,16 @@ private func clock(_ t: Double) -> String {
 struct LiveGameWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: GameCountdownAttributes.self) { context in
+            let live = Phase(context.state) == .playing
             GameBoard(s: context.state, place: .lock)
                 .padding(.horizontal, 20)
                 .padding(.top, 22)
                 .padding(.bottom, 14)
-                .background(brand)
-                .activityBackgroundTint(brand)
+                .background(live ? surface : brand)
+                .overlay {
+                    if live { ContainerRelativeShape().strokeBorder(liveStroke, lineWidth: 2) }
+                }
+                .activityBackgroundTint(live ? surface : brand)
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "hooperally://game/\(context.attributes.gameId)"))
         } dynamicIsland: { context in
@@ -96,7 +112,7 @@ private struct Countdown: View {
                 case .before:
                     Text(timerInterval: Date()...max(Date(), s.startDate), countsDown: true)
                 case .playing:
-                    Text(timerInterval: s.startDate...s.endDate, countsDown: true)
+                    Text("進行中").font(Look.chironHeavy(size))
                 case .over, .cancelled:
                     Text("—")
                 }
@@ -232,7 +248,7 @@ private struct GameBoard: View {
                     .foregroundStyle(.white.opacity(0.6))
                 Spacer(minLength: 0)
                 if phase != .cancelled {
-                    Players(s: s, empty: place == .lock ? Color.black.opacity(0.45) : Color.white.opacity(0.2))
+                    Players(s: s, empty: place == .lock && phase != .playing ? Color.black.opacity(0.45) : Color.white.opacity(0.2))
                 }
             }
             .padding(.top, 5)
