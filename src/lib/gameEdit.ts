@@ -5,7 +5,7 @@
  * to fix a basket that was missed (the taps after it still add up from the new score).
  * The whole edit is kept on the phone (localStorage), so leaving it and coming back carries on.
  */
-import { DEFAULT_BUG, bugBox, clockLeft, loadBug, overlayKey, paintOverlay, pause, resetShot, setScoreMotion, toPeriod, toggleClock } from './scorebug'
+import { DEFAULT_BUG, bugBox, clockLeft, loadBug, overlayKey, paintOverlay, pause, resetShot, setScoreMotion, teamColorOr, toPeriod, toggleClock } from './scorebug'
 import type { Brand, Bug, Side } from './scorebug'
 import { HIGHLIGHT_AFTER, HIGHLIGHT_BEFORE } from './gameClip'
 import type { BugFrame, Picked } from './gameClip'
@@ -50,7 +50,8 @@ export function loadProject(): EditProject | null {
   try {
     const p = JSON.parse(localStorage.getItem(KEY) ?? 'null') as EditProject | null
     if (!p?.video?.path) return null
-    return { ...p, bug: { ...DEFAULT_BUG, ...p.bug, show: { ...DEFAULT_BUG.show, ...p.bug?.show } }, taps: p.taps ?? [], highlights: p.highlights ?? [] }
+    const colors = { away: teamColorOr(p.bug?.colors?.away, 'away'), home: teamColorOr(p.bug?.colors?.home, 'home') }
+    return { ...p, bug: { ...DEFAULT_BUG, ...p.bug, show: { ...DEFAULT_BUG.show, ...p.bug?.show }, colors }, taps: p.taps ?? [], highlights: p.highlights ?? [] }
   } catch {
     return null
   }

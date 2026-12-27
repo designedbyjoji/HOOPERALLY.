@@ -56,6 +56,8 @@ export interface Bug {
   shotAnchor: number
   /** the team that called the timeout now being taken: shown until play goes on */
   timeoutBy: Side | null
+  /** each team's colour (#rrggbb): its name, score pill, three's panel and timeout bars */
+  colors: Record<Side, string>
 }
 
 const KEY = 'hooperally.gamecam'
@@ -81,7 +83,25 @@ export const DEFAULT_BUG: Bug = {
   endAt: null,
   shotAnchor: 12 * 60_000,
   timeoutBy: null,
+  colors: { away: '#3d82dc', home: '#b83c3a' },
 }
+
+/** the colours a team can pick (all dark enough for white numbers on them) */
+export const TEAM_COLORS: { c: string; label: string }[] = [
+  { c: '#3d82dc', label: '藍' },
+  { c: '#b83c3a', label: '紅' },
+  { c: '#24407a', label: '深藍' },
+  { c: '#1fa3a8', label: '青' },
+  { c: '#2f9e5b', label: '綠' },
+  { c: '#7a4fd0', label: '紫' },
+  { c: '#d6457f', label: '粉' },
+  { c: '#e0702a', label: '橘' },
+  { c: '#c99a2e', label: '金' },
+  { c: '#2a2a2a', label: '黑' },
+]
+const HEX = /^#[0-9a-f]{6}$/i
+/** a saved or picked colour, or the team's default when it isn't one */
+export const teamColorOr = (c: unknown, side: Side) => (typeof c === 'string' && HEX.test(c) ? c.toLowerCase() : DEFAULT_BUG.colors[side])
 
 export function loadBug(): Bug {
   try {
@@ -89,6 +109,7 @@ export function loadBug(): Bug {
     if (!raw) return DEFAULT_BUG
     const b = { ...DEFAULT_BUG, ...raw }
     b.show = { ...DEFAULT_BUG.show, ...raw.show }
+    b.colors = { away: teamColorOr(raw.colors?.away, 'away'), home: teamColorOr(raw.colors?.home, 'home') }
     // saved before the parts could be turned off, when a shot clock of 0 meant "no shot clock"
     if (!b.shot) b.show = { ...b.show, shot: false }
     if (!b.shot) b.shot = DEFAULT_BUG.shot
@@ -144,6 +165,22 @@ const TO_TRACK = 110
 const TO_GAP = 5
 export const BLUE = '#3d82dc'
 export const RED = '#b83c3a'
+
+/** #rrggbb mixed with #rrggbb: `k` = 0 is `a`, 1 is `b` */
+function mix(a: string, b: string, k: number): string {
+  const n = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16)
+  return '#' + [0, 1, 2].map((i) => Math.round(n(a, i) + (n(b, i) - n(a, i)) * k).toString(16).padStart(2, '0')).join('')
+}
+/**
+ * A team's shades: `pill` is its score pill's gradient (from the card's edge in to the centre box),
+ * `deep` the far end of its three's panel. The default blue and red keep the design's own shades.
+ */
+function shades(b: Bug, side: Side): { pill: [string, string]; deep: string } {
+  const c = b.colors[side]
+  if (side === 'away' && c === '#3d82dc') return { pill: ['#3e86e0', '#55699c'], deep: '#22508f' }
+  if (side === 'home' && c === '#b83c3a') return { pill: ['#c2413a', '#87516a'], deep: '#7a2523' }
+  return { pill: [mix(c, '#ffffff', 0.04), mix(mix(c, '#5a5f78', 0.45), '#000000', 0.08)], deep: mix(c, '#000000', 0.4) }
+}
 const DISPLAY = '"Dela Gothic One", "Chiron Hei HK", sans-serif'
 
 /** whether the strip under the scores (timeouts, game name) shows */
@@ -270,6 +307,7 @@ function bugKey(b: Bug, t: number): string {
     formatClock(left), left === 0, b.period, b.periods,
     shot === null ? '-' : (tenths(shot) ?? Math.ceil(shot / 1000)), shot !== null && shot <= 5000,
     b.timeouts, b.used.away, b.used.home, Object.values(b.show).join(''), b.style, b.timeoutBy,
+    b.colors.away, b.colors.home,
   ].join('|')
 }
 
@@ -473,7 +511,7 @@ const clamp01 = (p: number) => Math.min(1, Math.max(0, p))
  * left (`fromLeft`) or the right and leaving the same way it went, a white edge just ahead of it in and
  * just behind it out. The 3s step across in the same direction.
  */
-function drawThree(ctx: CanvasRenderingContext2D, side: Side, t: number, x: number, y: number, w: number, h: number, fromLeft = true) {
+function drawThree(ctx: CanvasRenderingContext2D, b: Bug, side: Side, t: number, x: number, y: number, w: number, h: number, fromLeft = true) {
   const at = threes[side]
   if (at === undefined) return
   const e = t - at
@@ -509,8 +547,8 @@ function drawThree(ctx: CanvasRenderingContext2D, side: Side, t: number, x: numb
   slab(trail, lead)
   ctx.clip()
   const g = ctx.createLinearGradient(x, y, x + w, y + h)
-  g.addColorStop(0, teamColor(side))
-  g.addColorStop(1, side === 'away' ? '#22508f' : '#7a2523')
+  g.addColorStop(0, teamColor(b, side))
+  g.addColorStop(1, shades(b, side).deep)
   ctx.fillStyle = g
   ctx.fillRect(x, y, w, h)
   // fine diagonal lines, for texture
@@ -664,19 +702,21 @@ function drawClassic(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box)
   }
   ctx.shadowColor = 'transparent'
 
-  sideLabel(ctx, (b.away.trim() || 'AWAY').toUpperCase(), 21, 56, true, BLUE)
-  sideLabel(ctx, (b.home.trim() || 'HOME').toUpperCase(), BW - 21, 56, false, RED)
+  sideLabel(ctx, (b.away.trim() || 'AWAY').toUpperCase(), 21, 56, true, b.colors.away)
+  sideLabel(ctx, (b.home.trim() || 'HOME').toUpperCase(), BW - 21, 56, false, b.colors.home)
 
   // the two score pills, running in under the centre box
+  const away = shades(b, 'away').pill
+  const home = shades(b, 'home').pill
   let g = ctx.createLinearGradient(42, 0, 205, 0)
-  g.addColorStop(0, '#3e86e0')
-  g.addColorStop(1, '#55699c')
+  g.addColorStop(0, away[0])
+  g.addColorStop(1, away[1])
   ctx.fillStyle = g
   rr(ctx, 42, 11, 170, 90, [45, 0, 0, 45])
   ctx.fill()
   g = ctx.createLinearGradient(327, 0, 490, 0)
-  g.addColorStop(0, '#87516a')
-  g.addColorStop(1, '#c2413a')
+  g.addColorStop(0, home[1])
+  g.addColorStop(1, home[0])
   ctx.fillStyle = g
   rr(ctx, 320, 11, 170, 90, [0, 45, 45, 0])
   ctx.fill()
@@ -692,8 +732,8 @@ function drawClassic(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box)
   rr(ctx, 0, 0, BW, 112, 9)
   ctx.clip()
   // (the text centred on the part the centre box leaves showing)
-  drawThree(ctx, 'away', t, 0, 0, 212, 112, true)
-  drawThree(ctx, 'home', t, 320, 0, 212, 112, false)
+  drawThree(ctx, b, 'away', t, 0, 0, 212, 112, true)
+  drawThree(ctx, b, 'home', t, 320, 0, 212, 112, false)
   ctx.restore()
 
   // centre: clock, period, shot clock (whichever are on)
@@ -787,7 +827,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
 
 const teamText = (b: Bug, side: Side) =>
   b.timeoutBy === side ? 'TIMEOUT' : (b[side].trim() || (side === 'away' ? 'AWAY' : 'HOME')).toUpperCase()
-const teamColor = (side: Side) => (side === 'away' ? BLUE : RED)
+const teamColor = (b: Bug, side: Side) => b.colors[side]
 
 /** A fixed-length track split into one bar per timeout: left ones `on`, used ones `off`. */
 function timeoutBars(ctx: CanvasRenderingContext2D, b: Bug, side: Side, x: number, y: number, track: number, h: number, on: string, off: string, fromRight = false) {
@@ -888,7 +928,7 @@ function drawBar(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
 
   for (const side of ['away', 'home'] as const) {
     const x = barTeamX(side)
-    ctx.fillStyle = teamColor(side)
+    ctx.fillStyle = teamColor(b, side)
     ctx.fillRect(x, 0, BAR.team, BAR.top)
     ctx.fillStyle = '#fff'
     ctx.font = `20px ${DISPLAY}`
@@ -903,7 +943,7 @@ function drawBar(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
       () => rr(ctx, x + BAR.team, 0, BAR.score, BAR.top, 0))
 
     if (b.show.timeouts) timeoutBars(ctx, b, side, x + 14, BAR.top + 10, BAR.team + BAR.score - 28, 4, '#fff', '#444')
-    drawThree(ctx, side, t, x, 0, BAR.team + BAR.score, BAR.top)
+    drawThree(ctx, b, side, t, x, 0, BAR.team + BAR.score, BAR.top)
   }
 
   const p = L.pos
@@ -1024,14 +1064,14 @@ function drawStack(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
 
   for (const side of ['away', 'home'] as const) {
     const y = L.head + (side === 'away' ? 0 : ST.row)
-    ctx.fillStyle = teamColor(side)
+    ctx.fillStyle = teamColor(b, side)
     ctx.fillRect(0, y, 6, ST.row)
-    ctx.fillStyle = b.timeoutBy === side ? teamColor(side) : INK
+    ctx.fillStyle = b.timeoutBy === side ? teamColor(b, side) : INK
     ctx.font = `19px ${DISPLAY}`
     ctx.letterSpacing = '0.5px'
     fitText(ctx, teamText(b, side), 18, y + (b.show.timeouts ? 19 : ST.row / 2), ST.w - ST.score - 30, 'left')
     ctx.letterSpacing = '0px'
-    if (b.show.timeouts) timeoutBars(ctx, b, side, 18, y + 33, 72, 4, teamColor(side), '#d6d6d6')
+    if (b.show.timeouts) timeoutBars(ctx, b, side, 18, y + 33, 72, 4, teamColor(b, side), '#d6d6d6')
 
     ctx.fillStyle = INK
     ctx.fillRect(ST.w - ST.score, y, ST.score, ST.row)
@@ -1043,8 +1083,8 @@ function drawStack(ctx: CanvasRenderingContext2D, b: Bug, t: number, box: Box) {
   ctx.fillRect(6, L.head + ST.row - 0.5, ST.w - ST.score - 6, 1)
   ctx.fillStyle = '#3a3a3a'
   ctx.fillRect(ST.w - ST.score, L.head + ST.row - 0.5, ST.score, 1)
-  drawThree(ctx, 'away', t, 0, L.head, ST.w, ST.row)
-  drawThree(ctx, 'home', t, 0, L.head + ST.row, ST.w, ST.row)
+  drawThree(ctx, b, 'away', t, 0, L.head, ST.w, ST.row)
+  drawThree(ctx, b, 'home', t, 0, L.head + ST.row, ST.w, ST.row)
 
   if (L.foot) {
     const fy = L.head + ST.row * 2

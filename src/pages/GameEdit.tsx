@@ -366,7 +366,7 @@ function Editor({ first }: { first: EditProject }) {
   const sel = selected !== null ? p.highlights[selected] : null
 
   return (
-    <div className={'gc-page ge' + (portrait ? ' tall' : ' wide') + (p.bugOn ? ' scored' : '')} style={{ ['--ar' as string]: `${W} / ${H}`, ['--arn' as string]: W / H }}>
+    <div className={'gc-page ge' + (portrait ? ' tall' : ' wide') + (p.bugOn ? ' scored' : '')} style={{ ['--ar' as string]: `${W} / ${H}`, ['--arn' as string]: W / H, ['--away' as string]: p.bug.colors.away, ['--home' as string]: p.bug.colors.home }}>
       <header className="ge-top">
         <button className="gc-back" onClick={back} aria-label="返回">
           <IconBack width={26} height={26} />

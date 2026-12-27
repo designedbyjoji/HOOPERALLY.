@@ -3835,8 +3835,8 @@ body > .page-ghost.over-cam { z-index: 41; }
 .gc-pad.beside { flex-direction: column; gap: 6px; margin: 0 8px 0 0; }
 .gc-pad.tall { position: static; width: min(100vw - 20px, 540px); padding: 0 14px; margin: 0 0 -14px; }
 .gc-pad-team { display: flex; gap: 5px; padding: 4px; border-radius: 12px; background: rgb(12 12 12 / .55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: inset 0 -3px 0 var(--team); }
-.gc-pad-team.away { --team: #3d82dc; }
-.gc-pad-team.home { --team: #b83c3a; }
+.gc-pad-team.away { --team: var(--away, #3d82dc); }
+.gc-pad-team.home { --team: var(--home, #b83c3a); }
 .gc-pad-btn {
   min-width: 40px; height: 34px; padding: 0 8px; border-radius: 8px;
   background: rgb(255 255 255 / .12); color: #fff;
@@ -3963,9 +3963,26 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-set-teams { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; gap: calc(40 * var(--u)); margin-top: calc(40 * var(--u)); }
 .gc-set-team { display: flex; flex-direction: column; align-items: center; gap: calc(14 * var(--u)); }
 .gc-set-team input { width: 100%; font-size: max(16px, calc(27 * var(--u))); letter-spacing: .08em; }
-.gc-set-team span { font-family: var(--font-display); font-size: calc(18 * var(--u)); letter-spacing: .14em; }
-.gc-set-team .away { color: #3d82dc; }
-.gc-set-team .home { color: #c8423f; }
+/* the AWAY / HOME tag, in the team's colour: tapping it opens the palette under it */
+.gc-set-color { position: relative; }
+.gc-set-tag {
+  display: flex; align-items: center; gap: calc(10 * var(--u)); padding: calc(6 * var(--u)) calc(12 * var(--u)); margin: calc(-6 * var(--u)) 0;
+  border-radius: 99px; font-family: var(--font-display); font-size: calc(18 * var(--u)); letter-spacing: .14em; transition: background .15s;
+}
+.gc-set-tag:hover, .gc-set-tag[aria-expanded='true'] { background: rgb(255 255 255 / .08); }
+.gc-set-tag i { width: calc(12 * var(--u)); height: calc(12 * var(--u)); min-width: 8px; min-height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .55); }
+.gc-set-palette {
+  position: absolute; z-index: 2; top: calc(100% + 10px); display: grid; grid-template-columns: repeat(6, 28px); gap: 8px; padding: 12px;
+  border-radius: 16px; background: #262626; box-shadow: 0 10px 30px rgb(0 0 0 / .5), inset 0 0 0 1px rgb(255 255 255 / .08);
+  animation: gc-palette-in .16s ease-out;
+}
+.gc-set-color.away .gc-set-palette { left: 0; transform-origin: top left; }
+.gc-set-color.home .gc-set-palette { right: 0; transform-origin: top right; }
+@keyframes gc-palette-in { from { opacity: 0; transform: scale(.92) translateY(-4px); } }
+.gc-set-palette > * { position: relative; width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); }
+.gc-set-palette > .on::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #fff; }
+.gc-set-custom { overflow: visible; cursor: pointer; background: conic-gradient(#e5484d, #f5c242, #2f9e5b, #1fa3a8, #3d82dc, #7a4fd0, #d6457f, #e5484d); }
+.gc-set-custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 .gc-set-to { align-self: stretch; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: calc(40 * var(--u)); }
 .gc-set-bars { justify-self: center; display: flex; justify-content: center; gap: calc(12 * var(--u)); width: calc(125 * var(--u)); }
 /* one fixed-length track, split into as many bars as there are timeouts */
@@ -4109,7 +4126,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   .gc-set-game { width: 100%; margin-top: 22px; font-size: 20px; }
   .gc-set-teams { margin-top: 24px; gap: 16px; }
   .gc-set-team input { font-size: 18px; }
-  .gc-set-team span { font-size: 12px; }
+  .gc-set-tag { font-size: 12px; gap: 7px; padding: 6px 10px; }
   .gc-set-to { margin-top: 26px; }
   .gc-set-step { font-size: 13px; margin: 0 10px; gap: 10px; }
   .gc-set-step button { width: 24px; height: 24px; font-size: 13px; }
@@ -5624,8 +5641,8 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
   background-size: 100% 100%, 100% 36%; background-position: 0 0, 0 50%; background-repeat: no-repeat;
 }
 .ge-label { position: absolute; top: 3px; translate: -50% 0; font: 600 11px/1 var(--font-num); font-variant-numeric: tabular-nums; color: rgb(255 255 255 / .42); pointer-events: none; }
-.ge-dot { position: absolute; top: 68px; width: 6px; height: 6px; border-radius: 50%; translate: -50% 0; background: #3d82dc; pointer-events: none; }
-.ge-dot.home { background: #b83c3a; }
+.ge-dot { position: absolute; top: 68px; width: 6px; height: 6px; border-radius: 50%; translate: -50% 0; background: var(--away, #3d82dc); pointer-events: none; }
+.ge-dot.home { background: var(--home, #b83c3a); }
 .ge-dot.three { top: 67px; width: 8px; height: 8px; box-shadow: 0 0 0 1.5px #fff; }
 .ge-band {
   position: absolute; top: 22px; height: 42px; border-radius: 10px; min-width: 6px;

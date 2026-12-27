@@ -10,7 +10,7 @@ import { addChunk, beginClip, clearClip, readClip, saveMarks } from '../lib/clip
 import { ClipReview } from './GameCamReview'
 import type { Clip } from './GameCamReview'
 import {
-  BUG_STYLES, FRAME, PANEL_PAD, TEAM_MAX, asPanel, bugBox, bugHits, bugSize, clockLeft, drawFrame, fontsChanged, hasSavedBug, loadBug,
+  BUG_STYLES, TEAM_COLORS, FRAME, PANEL_PAD, TEAM_MAX, asPanel, bugBox, bugHits, bugSize, clockLeft, drawFrame, fontsChanged, hasSavedBug, loadBug,
   nextPeriod, paintPanel, pause, periodName, resetShot, saveBug, shotEnd, shotOn, toPeriod, toggleClock,
 } from '../lib/scorebug'
 import type { Brand, Bug, Periods, Show, Side } from '../lib/scorebug'
@@ -339,7 +339,7 @@ export function GameCam() {
   }
 
   return (
-    <div className={'gc-page' + (portrait ? ' tall' : '')}>
+    <div className={'gc-page' + (portrait ? ' tall' : '')} style={{ ['--away' as string]: b.colors.away, ['--home' as string]: b.colors.home }}>
       <div className="gc-stage" onPointerDown={pinchDown} onPointerMove={pinchMove} onPointerUp={pinchUp} onPointerCancel={pinchUp}>
         <canvas ref={canvasRef} className="gc-canvas" aria-label="相機畫面與計分條" role="img" />
         <div
@@ -854,6 +854,11 @@ export function BugSettings({ open, b, setB, origin, onClose, onReset, onRemove 
     })
   const chips = Array.from({ length: b.periods }, (_, i) => i)
   if (b.period >= b.periods) chips.push(b.periods)
+  // the team whose colour palette is open
+  const [palette, setPalette] = useState<Side | null>(null)
+  useEffect(() => {
+    if (!open) setPalette(null)
+  }, [open])
 
   return (
     <div className="gc-set-backdrop" ref={backdrop} onClick={onClose}>
@@ -878,10 +883,10 @@ export function BugSettings({ open, b, setB, origin, onClose, onReset, onRemove 
 
         <div className="gc-set-teams">
           {(['away', 'home'] as const).map((side) => (
-            <label key={side} className="gc-set-team">
+            <div key={side} className="gc-set-team">
               <input placeholder="TEAM NAME" enterKeyHint="done" aria-label={`${side === 'away' ? '客隊隊名' : '主隊隊名'}（最多 ${TEAM_MAX} 個字）`} {...team(side)} />
-              <span className={side}>{side === 'away' ? 'AWAY' : 'HOME'}</span>
-            </label>
+              <TeamColor side={side} color={b.colors[side]} open={palette === side} onOpen={(o) => setPalette(o ? side : null)} onPick={(c) => setB((s) => ({ ...s, colors: { ...s.colors, [side]: c } }))} />
+            </div>
           ))}
         </div>
 
@@ -968,6 +973,66 @@ export function BugSettings({ open, b, setB, origin, onClose, onReset, onRemove 
         </div>
         {onRemove && <button className="gc-set-reset gc-set-remove" onClick={onRemove}>不加 SCOREBUG</button>}
       </section>
+    </div>
+  )
+}
+
+/**
+ * A team's AWAY / HOME tag in its colour: tapping it opens the palette under it (the preset colours
+ * and a custom one); a pick goes on the scorebug at once and closes it, as does a tap elsewhere.
+ */
+function TeamColor({ side, color, open, onOpen, onPick }: {
+  side: Side
+  color: string
+  open: boolean
+  onOpen: (open: boolean) => void
+  onPick: (c: string) => void
+}) {
+  const wrap = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const away = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && onOpen(false)
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopImmediatePropagation()
+      onOpen(false)
+    }
+    document.addEventListener('pointerdown', away, true)
+    window.addEventListener('keydown', key, true)
+    return () => {
+      document.removeEventListener('pointerdown', away, true)
+      window.removeEventListener('keydown', key, true)
+    }
+  }, [open, onOpen])
+  const name = side === 'away' ? '客隊' : '主隊'
+  const preset = TEAM_COLORS.some((t) => t.c === color)
+  return (
+    <div className={'gc-set-color ' + side} ref={wrap}>
+      <button className="gc-set-tag" style={{ color }} aria-expanded={open} aria-label={`${name}顏色`} onClick={() => onOpen(!open)}>
+        <i style={{ background: color }} aria-hidden />
+        {side === 'away' ? 'AWAY' : 'HOME'}
+      </button>
+      {open && (
+        <div className="gc-set-palette" role="radiogroup" aria-label={`${name}顏色`}>
+          {TEAM_COLORS.map((t) => (
+            <button
+              key={t.c}
+              role="radio"
+              aria-checked={color === t.c}
+              aria-label={t.label}
+              className={color === t.c ? 'on' : ''}
+              style={{ background: t.c }}
+              onClick={() => {
+                onPick(t.c)
+                onOpen(false)
+              }}
+            />
+          ))}
+          <label className={'gc-set-custom' + (preset ? '' : ' on')} style={preset ? undefined : { background: color }} aria-label="自訂顏色">
+            <input type="color" value={color} onChange={(e) => onPick(e.target.value.toLowerCase())} />
+          </label>
+        </div>
+      )}
     </div>
   )
 }
