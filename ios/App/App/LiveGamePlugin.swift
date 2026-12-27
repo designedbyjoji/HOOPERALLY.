@@ -27,38 +27,8 @@ public class LiveGamePlugin: CAPPlugin, CAPBridgedPlugin {
         if #available(iOS 16.2, *) {
             // countdowns left from before the app was closed: their tokens come again
             for activity in LiveGameActivity.all { watch(activity) }
-            #if DEBUG
-            demo()
-            #endif
         }
     }
-
-    #if DEBUG
-    /// Development only: launched with `-liveGameDemo before|hour|playing|over|cancelled`, show a made-up
-    /// game in that phase and keep the page from changing it, to look at each design in the Simulator.
-    private var demoing = false
-
-    @available(iOS 16.2, *)
-    private func demo() {
-        guard let phase = UserDefaults.standard.string(forKey: "liveGameDemo") else { return }
-        demoing = true
-        let now = Date().timeIntervalSince1970
-        let start: Double
-        switch phase {
-        case "before": start = now + 2 * 3600 + 120
-        case "hour": start = now + 40 * 60
-        case "over": start = now - 2 * 3600 - 60
-        default: start = now - 20 * 60
-        }
-        let state = GameCountdownAttributes.ContentState(
-            title: "HPRL. Test", court: "大安森林公園", start: start, end: start + 2 * 3600,
-            players: 4, capacity: 6, cancelled: phase == "cancelled")
-        Task {
-            for activity in LiveGameActivity.all { await activity.end(nil, dismissalPolicy: .immediate) }
-            _ = try? Activity.request(attributes: GameCountdownAttributes(gameId: "demo"), content: LiveGameActivity.content(state), pushType: nil)
-        }
-    }
-    #endif
 
     /// hooperally://game/<id>, the countdown's link
     @objc private func openURL(_ note: Notification) {
@@ -85,9 +55,6 @@ public class LiveGamePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func show(_ call: CAPPluginCall) {
-        #if DEBUG
-        if demoing { return call.resolve(["shown": true]) }
-        #endif
         guard #available(iOS 16.2, *) else { return call.resolve(["shown": false]) }
         guard let gameId = call.getString("gameId"),
               let raw = call.getObject("state"),
@@ -122,9 +89,6 @@ public class LiveGamePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func end(_ call: CAPPluginCall) {
-        #if DEBUG
-        if demoing { return call.resolve() }
-        #endif
         guard #available(iOS 16.2, *) else { return call.resolve() }
         Task {
             for activity in LiveGameActivity.all { await activity.end(nil, dismissalPolicy: .immediate) }
