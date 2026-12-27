@@ -986,11 +986,26 @@ export function BugSettings({ open, b, setB, origin, onClose, onReset, onRemove 
 
         <div className="gc-set-teams">
           {(['away', 'home'] as const).map((side) => (
-            <div key={side} className="gc-set-team">
+            <div key={side} className={'gc-set-team ' + side}>
               <input placeholder="TEAM NAME" enterKeyHint="done" aria-label={`${side === 'away' ? '客隊隊名' : '主隊隊名'}（最多 ${TEAM_MAX} 個字）`} {...team(side)} />
               <TeamColor side={side} color={b.colors[side]} open={palette === side} onOpen={(o) => setPalette(o ? side : null)} onPick={(c) => setB((s) => ({ ...s, colors: { ...s.colors, [side]: c } }))} />
             </div>
           ))}
+          {/* between the two: AWAY and HOME trade names and colours */}
+          <button
+            type="button"
+            className="gc-set-swap"
+            onClick={() => {
+              setPalette(null)
+              setB((s) => ({ ...s, away: s.home, home: s.away, colors: { away: s.colors.home, home: s.colors.away } }))
+              navigator.vibrate?.(15)
+            }}
+            aria-label="主客隊互換（隊名與顏色）"
+          >
+            <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4 4-4-4 4-4" />
+            </svg>
+          </button>
         </div>
 
         <div className={'gc-set-to' + (b.show.timeouts ? '' : ' off')}>
