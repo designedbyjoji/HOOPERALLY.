@@ -479,6 +479,30 @@ export function setScoreMotion(m: Partial<Record<Side, { from: number; to: numbe
 }
 
 /** Notes score changes (the first score seen doesn't roll) and threes. */
+/**
+ * AWAY and HOME trade places: names, colours, scores, timeouts used and a timeout being shown. The
+ * scores are noted as already seen, so trading them plays no roll (nor a three, for 10 → 13).
+ */
+export function swapSides(b: Bug): Bug {
+  const was = { ...seen }
+  seen.away = was.home
+  seen.home = was.away
+  delete rolls.away
+  delete rolls.home
+  delete threes.away
+  delete threes.home
+  const other = (s: Side | null) => (s === 'away' ? 'home' : s === 'home' ? 'away' : null)
+  return {
+    ...b,
+    away: b.home,
+    home: b.away,
+    colors: { away: b.colors.home, home: b.colors.away },
+    score: { away: b.score.home, home: b.score.away },
+    used: { away: b.used.home, home: b.used.away },
+    timeoutBy: other(b.timeoutBy),
+  }
+}
+
 function trackScores(b: Bug, t: number) {
   if (timeline) return
   for (const side of ['away', 'home'] as const) {

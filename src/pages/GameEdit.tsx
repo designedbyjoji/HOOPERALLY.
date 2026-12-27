@@ -326,6 +326,17 @@ function Editor({ first }: { first: EditProject }) {
       setUndo({ away: [], home: [] })
     }
   }
+  // AWAY and HOME trade places: the names and colours, and every tap of one team's becomes the other's,
+  // so the scores and timeouts trade at every moment of the video
+  const swapTeams = () => {
+    const flip = (s: Side): Side => (s === 'away' ? 'home' : 'away')
+    setP((s) => ({
+      ...s,
+      bug: { ...s.bug, away: s.bug.home, home: s.bug.away, colors: { away: s.bug.colors.home, home: s.bug.colors.away } },
+      taps: s.taps.map((t) => ('side' in t ? { ...t, side: flip(t.side) } : t)),
+    }))
+    setUndo((u) => ({ away: u.home, home: u.away }))
+  }
   const bugOn = () => {
     setP((s) => ({ ...s, bugOn: true }))
     setSettings(true)
@@ -526,6 +537,7 @@ function Editor({ first }: { first: EditProject }) {
         origin={bugBtn}
         onClose={closeSettings}
         onReset={() => void resetScore()}
+        onSwap={swapTeams}
         onRemove={bugOff}
       />
 

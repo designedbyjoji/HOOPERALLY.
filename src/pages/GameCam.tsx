@@ -11,7 +11,7 @@ import { ClipReview } from './GameCamReview'
 import type { Clip } from './GameCamReview'
 import {
   BUG_STYLES, TEAM_COLORS, FRAME, PANEL_PAD, TEAM_MAX, asPanel, bugBox, bugHits, bugSize, clockLeft, drawFrame, fontsChanged, hasSavedBug, loadBug,
-  nextPeriod, overlayKey, paintOverlay, paintPanel, pause, periodName, resetShot, saveBug, shotEnd, shotOn, toPeriod, toggleClock,
+  nextPeriod, overlayKey, paintOverlay, paintPanel, pause, periodName, resetShot, saveBug, shotEnd, shotOn, swapSides, toPeriod, toggleClock,
 } from '../lib/scorebug'
 import type { Brand, Bug, Periods, Show, Side } from '../lib/scorebug'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
@@ -554,7 +554,18 @@ export function GameCam() {
         </div>
       )}
 
-      <BugSettings open={settings} b={b} setB={setB} origin={bugBtn} onClose={closeSettings} onReset={() => void resetGame()} />
+      <BugSettings
+        open={settings}
+        b={b}
+        setB={setB}
+        origin={bugBtn}
+        onClose={closeSettings}
+        onReset={() => void resetGame()}
+        onSwap={() => {
+          setB(swapSides)
+          clearUndo()
+        }}
+      />
 
       {rec.phase === 'review' && rec.clip && (
         <ClipReview clip={rec.clip} names={{ game: b.game, away: b.away, home: b.home }} onSave={rec.save} onSaved={rec.markSaved} onClose={rec.close} onDiscard={rec.discard} />
@@ -825,7 +836,7 @@ const MORPH = { duration: 380, easing: 'cubic-bezier(.22, .8, .24, 1)' }
  * 計分版's SHOT CLOCK panel: the dark box moves and stretches from the button's place and size to the
  * card's (radius kept round while it stretches), and the contents fade in once it is nearly open.
  */
-export function BugSettings({ open, b, setB, origin, onClose, onReset, onRemove }: {
+export function BugSettings({ open, b, setB, origin, onClose, onReset, onSwap, onRemove }: {
   open: boolean
   b: Bug
   setB: (f: (b: Bug) => Bug) => void
@@ -833,6 +844,8 @@ export function BugSettings({ open, b, setB, origin, onClose, onReset, onRemove 
   origin: RefObject<HTMLElement | null>
   onClose: () => void
   onReset: () => void
+  /** AWAY and HOME trade places: names, colours, scores and timeouts */
+  onSwap: () => void
   /** 匯入: the scorebug is optional there, and this takes it off */
   onRemove?: () => void
 }) {
@@ -991,16 +1004,16 @@ export function BugSettings({ open, b, setB, origin, onClose, onReset, onRemove 
               <TeamColor side={side} color={b.colors[side]} open={palette === side} onOpen={(o) => setPalette(o ? side : null)} onPick={(c) => setB((s) => ({ ...s, colors: { ...s.colors, [side]: c } }))} />
             </div>
           ))}
-          {/* between the two: AWAY and HOME trade names and colours */}
+          {/* between the two: AWAY and HOME trade places, scores and timeouts too */}
           <button
             type="button"
             className="gc-set-swap"
             onClick={() => {
               setPalette(null)
-              setB((s) => ({ ...s, away: s.home, home: s.away, colors: { away: s.colors.home, home: s.colors.away } }))
+              onSwap()
               navigator.vibrate?.(15)
             }}
-            aria-label="主客隊互換（隊名與顏色）"
+            aria-label="主客隊互換（隊名、顏色、比分與暫停次數）"
           >
             <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4 4-4-4 4-4" />
