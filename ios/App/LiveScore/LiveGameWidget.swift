@@ -99,9 +99,11 @@ private struct Countdown: View {
     let s: GameCountdownAttributes.ContentState
     let phase: Phase
     let size: CGFloat
+    /// between the label and the time
+    var gap: CGFloat = 2
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 2) {
+        VStack(alignment: .trailing, spacing: gap) {
             Text(phase.label)
                 .font(Look.chiron(size > 20 ? 13 : 11))
                 .foregroundStyle(.white.opacity(0.7))
@@ -175,7 +177,7 @@ private struct Players: View {
 }
 
 /// Lock Screen: the name and the countdown on top; the court, then the time with the spots taken beside it;
-/// the wordmark at the foot. About 152 pt high (the Lock Screen allows 160).
+/// the wordmark at the foot. About 154 pt high (the Lock Screen allows 160).
 private struct LockView: View {
     let s: GameCountdownAttributes.ContentState
 
@@ -200,7 +202,7 @@ private struct LockView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
-                Countdown(s: s, phase: phase, size: 20)
+                Countdown(s: s, phase: phase, size: 20, gap: 8)
                     .padding(.top, countdownDrop)
             }
             Text(s.court)
@@ -223,7 +225,7 @@ private struct LockView: View {
                 .tracking(1.2)
                 .foregroundStyle(.white.opacity(0.5))
                 .frame(maxWidth: .infinity)
-                .padding(.top, 16)
+                .padding(.top, 12)
         }
     }
 }
