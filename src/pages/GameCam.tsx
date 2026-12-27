@@ -288,10 +288,8 @@ export function GameCam() {
 
   const importVideo = async () => {
     if (importing !== null) return
+    // always a new video: the last edit (its copy of the video may be gone by now) is let go once one is picked
     const old = loadProject()
-    if (old && (await confirm({ title: '繼續上次的精華剪輯？', message: '或從相簿匯入新的比賽影片。', confirmText: '繼續編輯', cancelText: '匯入新影片' }))) {
-      return nav('/gamecam/edit')
-    }
     // asked here, once: then the button can show the newest video
     if (thumb?.status === 'ask') setThumb(await latestVideo(true).catch(() => thumb))
     let v

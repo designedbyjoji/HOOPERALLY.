@@ -195,6 +195,10 @@ export function bugSize(b: Bug): { w: number; h: number } {
 /** the portrait page's big scorebug, to score with: always the classic card (the others are too small to tap) */
 export const asPanel = (b: Bug): Bug => (b.style === 'classic' ? b : { ...b, style: 'classic' })
 
+/** how much bigger than the design the scorebug is drawn: a sideways frame, and an upright one */
+const BUG_GROW = 1.2
+const BUG_GROW_TALL = 1.7
+
 export interface Box {
   x: number
   y: number
@@ -210,7 +214,9 @@ export interface Box {
  */
 export function bugBox(b: Bug, w = FRAME.w, h = FRAME.h): Box {
   const s = bugSize(b)
-  const k = b.style === 'bar' ? (w * BAR_SHARE) / BAR_FULL : b.style === 'stack' ? (w * 0.2) / ST.w : (w * 0.345) / BW
+  // an upright frame is narrow: there it takes more of the width, so its names stay readable
+  const g = h > w ? BUG_GROW_TALL : BUG_GROW
+  const k = g * (b.style === 'bar' ? (w * BAR_SHARE) / BAR_FULL : b.style === 'stack' ? (w * 0.2) / ST.w : (w * 0.345) / BW)
   const x = b.style === 'stack' ? w * 0.965 - s.w * k : (w - s.w * k) / 2
   return { x, y: h - h * 0.055 - s.h * k, k, w: s.w * k, h: s.h * k }
 }

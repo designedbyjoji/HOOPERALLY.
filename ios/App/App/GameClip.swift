@@ -231,24 +231,46 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
         let total = CMTimeGetSeconds(asset.duration)
         let start = max(0, call.getDouble("start") ?? 0)
         let end = min(total.isFinite && total > 0 ? total : .greatestFiniteMagnitude, call.getDouble("end") ?? total)
-        guard end > start,
-              let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
+        guard end > start else {
             call.reject("無法剪出這段精華")
             return
         }
-        let out = newFile("mp4")
-        export.outputURL = out
-        export.outputFileType = .mp4
-        export.shouldOptimizeForNetworkUse = true
-        export.timeRange = CMTimeRange(
+        let range = CMTimeRange(
             start: CMTime(seconds: start, preferredTimescale: 600),
             end: CMTime(seconds: end, preferredTimescale: 600)
         )
+        // Copied out as it is (no re-encoding, so no picture lost); re-encoded only if that can't be done.
+        cutOut(asset, range, preset: AVAssetExportPresetPassthrough, type: .mov, ext: "mov") { out in
+            if let out {
+                call.resolve(["path": out.path, "duration": self.duration(out)])
+                return
+            }
+            self.cutOut(asset, range, preset: AVAssetExportPresetHighestQuality, type: .mp4, ext: "mp4") { out in
+                if let out {
+                    call.resolve(["path": out.path, "duration": self.duration(out)])
+                } else {
+                    call.reject("無法剪出這段精華")
+                }
+            }
+        }
+    }
+
+    private func cutOut(_ asset: AVAsset, _ range: CMTimeRange, preset: String, type: AVFileType, ext: String, done: @escaping (URL?) -> Void) {
+        guard let export = AVAssetExportSession(asset: asset, presetName: preset), export.supportedFileTypes.contains(type) else {
+            done(nil)
+            return
+        }
+        let out = newFile(ext)
+        export.outputURL = out
+        export.outputFileType = type
+        export.shouldOptimizeForNetworkUse = true
+        export.timeRange = range
         export.exportAsynchronously {
             if export.status == .completed {
-                call.resolve(["path": out.path, "duration": self.duration(out)])
+                done(out)
             } else {
-                call.reject("無法剪出這段精華")
+                try? FileManager.default.removeItem(at: out)
+                done(nil)
             }
         }
     }
@@ -444,14 +466,18 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
                 DispatchQueue.main.async { self.endPick(error: "無法讀取這段影片") }
                 return
             }
-            // the picker's file goes away when this returns: keep a copy
+            // the picker's file goes away when this returns: moved into the app (instant), copied if it can't be
             let ext = url.pathExtension.isEmpty ? "mov" : url.pathExtension.lowercased()
             let out = self.newFile(ext)
             do {
-                try FileManager.default.copyItem(at: url, to: out)
+                try FileManager.default.moveItem(at: url, to: out)
             } catch {
-                DispatchQueue.main.async { self.endPick(error: "手機空間不足，無法匯入影片") }
-                return
+                do {
+                    try FileManager.default.copyItem(at: url, to: out)
+                } catch {
+                    DispatchQueue.main.async { self.endPick(error: "手機空間不足，無法匯入影片") }
+                    return
+                }
             }
             let asset = AVURLAsset(url: out)
             var size = CGSize(width: 1920, height: 1080)
@@ -532,13 +558,21 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
             request.finish(with: out.cropped(to: full), context: nil)
         }
         composition.renderSize = CGSize(width: W, height: H)
+        // An iPhone video is usually HDR: the scorebug's white would come out as HDR's dimmer "paper white"
+        // (grey next to the picture). Made in SDR (Rec. 709) instead, it stays white, and it plays alike everywhere.
+        composition.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+        composition.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+        composition.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
         let fps = track.nominalFrameRate
         composition.frameDuration = CMTime(value: 1, timescale: CMTimeScale(fps > 0 ? min(60, max(24, fps.rounded())) : 30))
 
         let total = CMTimeGetSeconds(asset.duration)
         let start = max(0, call.getDouble("start") ?? 0)
         let end = min(total.isFinite && total > 0 ? total : .greatestFiniteMagnitude, call.getDouble("end") ?? total)
-        guard end > start, let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
+        // HEVC keeps more of the picture than H.264 at its best (and is what the iPhone records in)
+        let presets = AVAssetExportSession.exportPresets(compatibleWith: asset)
+        let preset = presets.contains(AVAssetExportPresetHEVCHighestQuality) ? AVAssetExportPresetHEVCHighestQuality : AVAssetExportPresetHighestQuality
+        guard end > start, let export = AVAssetExportSession(asset: asset, presetName: preset) else {
             call.reject("無法剪出這段精華")
             return
         }
@@ -548,7 +582,13 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
         export.shouldOptimizeForNetworkUse = true
         export.videoComposition = composition
         export.timeRange = CMTimeRange(start: CMTime(seconds: start, preferredTimescale: 600), end: CMTime(seconds: end, preferredTimescale: 600))
+        // how far along, for the page ("burnProgress", 0–1): a whole video takes a while
+        let ticker = DispatchSource.makeTimerSource(queue: .main)
+        ticker.schedule(deadline: .now(), repeating: 0.25)
+        ticker.setEventHandler { [weak self] in self?.notifyListeners("burnProgress", data: ["done": Double(export.progress)]) }
+        ticker.resume()
         export.exportAsynchronously {
+            ticker.cancel()
             if export.status == .completed {
                 call.resolve(["path": out.path, "duration": self.duration(out)])
             } else {

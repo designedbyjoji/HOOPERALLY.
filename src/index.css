@@ -5674,3 +5674,10 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-page.ge.wide .ge-view { grid-row: 2; padding: 0 0 var(--gc-b) var(--gc-l); }
 .gc-page.ge.wide .ge-stage { width: min(100%, (100dvh - var(--gc-t) - var(--gc-b) - 80px) * var(--arn)); }
 .gc-page.ge.wide .ge-tools { grid-row: 2; justify-content: center; padding: 0 0 var(--gc-b); }
+
+/* 匯入's preview with the scorebug: its own play / pause and scrubber (the phone's player would drop the scorebug) */
+.gc-review-frame > video { cursor: pointer; }
+.gc-pv-bar { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: #fff; font-size: 12px; font-variant-numeric: tabular-nums; }
+.gc-pv-bar > button { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: #fff; background: rgb(255 255 255 / .14); }
+.gc-pv-bar > input { flex: 1 1 auto; min-width: 0; accent-color: #fff; }
+.gc-pv-bar > span { flex: none; color: rgb(255 255 255 / .7); }

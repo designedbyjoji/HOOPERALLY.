@@ -31,7 +31,7 @@ interface GameClip {
   pick(): Promise<Picked | { cancelled: true }>
   frames(o: { job?: string; frames: BugFrame[] }): Promise<{ job: string }>
   burn(o: { path: string; start: number; end: number; job: string; brand?: string }): Promise<NativeClip>
-  addListener(event: 'importProgress', fn: (e: { done: number }) => void): Promise<PluginListenerHandle>
+  addListener(event: 'importProgress' | 'burnProgress', fn: (e: { done: number }) => void): Promise<PluginListenerHandle>
 }
 
 /** A video picked from the library, copied into the app. */
@@ -134,11 +134,19 @@ export async function pickVideo(onProgress?: (done: number) => void): Promise<Pi
 /** Pictures sent over per call: a few MB at most. */
 const FRAMES_PER_CALL = 24
 
-/** start–end of `c` with the scorebug's pictures over it (and `brand`, a picture the frame's size, over all). */
-export async function burnClip(c: NativeClip, start: number, end: number, frames: BugFrame[], brand?: string): Promise<NativeClip> {
+/**
+ * start–end of `c` with the scorebug's pictures over it (and `brand`, a picture the frame's size, over all).
+ * `onProgress`: how far the making of it is (0–1).
+ */
+export async function burnClip(c: NativeClip, start: number, end: number, frames: BugFrame[], brand?: string, onProgress?: (done: number) => void): Promise<NativeClip> {
   let job: string | undefined
   for (let i = 0; i < frames.length || job === undefined; i += FRAMES_PER_CALL) {
     job = (await plugin.frames({ job, frames: frames.slice(i, i + FRAMES_PER_CALL) })).job
   }
-  return plugin.burn({ path: c.path, start, end, job, brand })
+  const h = onProgress ? await plugin.addListener('burnProgress', (e) => onProgress(e.done)) : null
+  try {
+    return await plugin.burn({ path: c.path, start, end, job, brand })
+  } finally {
+    void h?.remove()
+  }
 }

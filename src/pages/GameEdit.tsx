@@ -333,11 +333,11 @@ function Editor({ first }: { first: EditProject }) {
       paintOverlay(ctx, brand, b, ms, w, h)
     }
   }, [])
-  const burn = async (src: NativeClip, r: Range) => {
+  const burn = async (src: NativeClip, r: Range, onProgress?: (done: number) => void) => {
     const proj = pRef.current
     const frames = await bugFrames(proj, r)
     const brand = brandPicture(await loadBrand(), proj.video.width, proj.video.height)
-    return burnClip(src, r.start, r.end, frames, brand)
+    return burnClip(src, r.start, r.end, frames, brand, onProgress)
   }
 
   const back = () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
 import { useUI } from '../components/ui'
 import { Bounce } from '../components/Loader'
 import {
@@ -51,8 +52,8 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
   onSaved: () => void
   onClose: () => void
   onDiscard: () => void
-  /** how a 精華 is cut out (匯入: with the scorebug laid over it); a plain cut otherwise */
-  cutPart?: (whole: NativeClip, r: Range) => Promise<NativeClip>
+  /** how a 精華 (or 匯入's whole video) is cut out with the scorebug laid over it; a plain cut otherwise */
+  cutPart?: (whole: NativeClip, r: Range, onProgress?: (done: number) => void) => Promise<NativeClip>
   /** 匯入 with the scorebug: paints it (and the brand mark) over the preview for moment `t`, on a clear w × h canvas */
   paintOver?: (ctx: CanvasRenderingContext2D, w: number, h: number, t: number) => void
   /** the video's picture size, for laying `paintOver` exactly on it */
@@ -185,6 +186,25 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
     setSharing({ clip: await part(i), title: `精華 ${i + 1}` })
   })
 
+  // 匯入: the whole video as it was brought in, with the scorebug over it if it has one (made once)
+  const [making, setMaking] = useState<number | null>(null)
+  const wholeMade = useRef<NativeClip | null>(null)
+  const exportWhole = () => run('export', async () => {
+    const src = clip.native
+    if (!src) return
+    if (!wholeMade.current) {
+      if (cutPart) {
+        setMaking(0)
+        try {
+          wholeMade.current = keep(await cutPart(src, { start: 0, end: src.duration }, setMaking))
+        } finally {
+          setMaking(null)
+        }
+      } else wholeMade.current = src
+    }
+    setSharing({ clip: wholeMade.current, title: '完整影片' })
+  })
+
   // 匯入: every 精華 into the library, one after another
   const [allDone, setAllDone] = useState(0)
   const allToPhotos = () => run('all', async () => {
@@ -212,12 +232,24 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
       <div className="sheet cb-review gc-review" role="dialog" aria-modal="true" aria-labelledby="gc-review-title" onClick={(e) => e.stopPropagation()}>
         {/* stays put; what's under it scrolls */}
         <div className="gc-review-top">
-          <h2 id="gc-review-title">{imported ? '精華剪輯' : clip.recovered ? '上次沒存的比賽錄影' : '比賽錄影'}</h2>
+          <h2 id="gc-review-title">{imported ? '輸出影片' : clip.recovered ? '上次沒存的比賽錄影' : '比賽錄影'}</h2>
           {src && paintOver && size ? (
-            <div className="gc-review-frame" style={{ ['--ar' as string]: `${size.width} / ${size.height}`, ['--arn' as string]: size.width / size.height }}>
-              <video ref={videoRef} className="cb-review-video" src={src} controls playsInline preload="metadata" />
-              <canvas ref={overRef} aria-hidden />
-            </div>
+            <>
+              <div className="gc-review-frame" style={{ ['--ar' as string]: `${size.width} / ${size.height}`, ['--arn' as string]: size.width / size.height }}>
+                {/* no player of the phone's own: its full screen would show the video without the scorebug */}
+                <video
+                  ref={videoRef}
+                  className="cb-review-video"
+                  src={src}
+                  playsInline
+                  preload="metadata"
+                  disablePictureInPicture
+                  onClick={(e) => (e.currentTarget.paused ? void e.currentTarget.play().catch(() => {}) : e.currentTarget.pause())}
+                />
+                <canvas ref={overRef} aria-hidden />
+              </div>
+              <PreviewControls videoRef={videoRef} />
+            </>
           ) : src ? (
             <video ref={videoRef} className="cb-review-video" src={src} controls playsInline preload="metadata" />
           ) : (
@@ -229,13 +261,18 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
 
         <div className="gc-review-scroll">
           {imported ? (
-            ranges.length > 0 ? (
-              <button className="btn btn-primary btn-block" onClick={allToPhotos} disabled={!!busy}>
-                {busy === 'all' ? <><Bounce />存到相簿中 {allDone + 1}/{ranges.length}</> : ranges.length > 1 ? `${ranges.length} 個精華全部存到相簿` : '精華存到相簿'}
+            <>
+              <button className="btn btn-primary btn-block" onClick={exportWhole} disabled={!!busy}>
+                {busy === 'export' ? <><Bounce />輸出中{making ? ` ${Math.round(making * 100)}%` : ''}</> : cutPart ? '輸出完整影片（含 SCOREBUG）' : '輸出完整影片'}
               </button>
-            ) : (
-              <p className="cb-review-hint">尚未標記精華，請於影片播放時按「精華」標記。</p>
-            )
+              {ranges.length > 0 ? (
+                <button className="btn btn-ghost btn-block" onClick={allToPhotos} disabled={!!busy}>
+                  {busy === 'all' ? <><Bounce />存到相簿中 {allDone + 1}/{ranges.length}</> : ranges.length > 1 ? `${ranges.length} 個精華全部存到相簿` : '精華存到相簿'}
+                </button>
+              ) : (
+                <p className="cb-review-hint">如需剪輯精華，請於影片播放時按「精華」標記。</p>
+              )}
+            </>
           ) : hasGameClip ? (
             <>
               <button className="btn btn-primary btn-block" onClick={toPhotos} disabled={!!busy}>
@@ -300,6 +337,63 @@ export function ClipReview({ clip, names, onSave, onSaved, onClose, onDiscard, c
           onClose={() => setSharing(null)}
         />
       )}
+    </div>
+  )
+}
+
+/**
+ * Play / pause and a scrubber for the preview with the scorebug over it, in place of the phone's own
+ * player, whose full screen would show the video without the scorebug.
+ */
+function PreviewControls({ videoRef }: { videoRef: RefObject<HTMLVideoElement | null> }) {
+  const [t, setT] = useState(0)
+  const [d, setD] = useState(0)
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v) return
+    const time = () => setT(v.currentTime)
+    const meta = () => setD(Number.isFinite(v.duration) ? v.duration : 0)
+    const play = () => setOn(true)
+    const pause = () => setOn(false)
+    const evs: [string, () => void][] = [
+      ['timeupdate', time], ['seeked', time], ['loadedmetadata', meta], ['durationchange', meta],
+      ['play', play], ['pause', pause], ['ended', pause],
+    ]
+    meta()
+    evs.forEach(([e, f]) => v.addEventListener(e, f))
+    return () => evs.forEach(([e, f]) => v.removeEventListener(e, f))
+  }, [videoRef])
+  const toggle = () => {
+    const v = videoRef.current
+    if (!v) return
+    if (v.paused) void v.play().catch(() => {})
+    else v.pause()
+  }
+  return (
+    <div className="gc-pv-bar">
+      <button type="button" onClick={toggle} aria-label={on ? '暫停' : '播放'}>
+        {on ? (
+          <svg width={12} height={14} viewBox="0 0 12 14" aria-hidden><rect x="1" y="1" width="3.5" height="12" rx="1" fill="currentColor" /><rect x="7.5" y="1" width="3.5" height="12" rx="1" fill="currentColor" /></svg>
+        ) : (
+          <svg width={12} height={14} viewBox="0 0 14 16" aria-hidden><path d="M1 1.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 1 1.5Z" fill="currentColor" /></svg>
+        )}
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={d || 0}
+        step={0.01}
+        value={Math.min(t, d || 0)}
+        onChange={(e) => {
+          const v = videoRef.current
+          const to = Number(e.target.value)
+          if (v) v.currentTime = to
+          setT(to)
+        }}
+        aria-label="播放位置"
+      />
+      <span>{mmss(t)} / {mmss(d)}</span>
     </div>
   )
 }
