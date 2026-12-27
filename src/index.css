@@ -5696,3 +5696,5 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 .gc-page { transition: background-color .3s ease-out; }
 /* a copy of the camera page sliding away (to 匯入, or back home) is black: the camera behind it is closed */
 .page-ghost-copy > .gc-page { background: #000; }
+/* upright: the SCOREBUG button takes the top right, so the quality sits by the back button, at its height */
+.gc-page.tall .gc-quality { left: calc(var(--gc-l) + 46px + 10px); translate: none; top: calc(var(--gc-t) + 5px); }
