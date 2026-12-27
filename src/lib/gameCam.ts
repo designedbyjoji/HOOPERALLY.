@@ -52,11 +52,6 @@ export function loadQuality(): Quality {
 }
 export const saveQuality = (q: Quality) => localStorage.setItem(QUALITY_KEY, JSON.stringify({ res: q.res, fps: q.fps }))
 
-/** A quality's name, as the phone's camera writes it. */
-export const qualityName = (q: Quality) => `${q.res === '4k' ? '4K' : 'HD'} ${q.fps}fps`
-/** about how much an hour of it takes (GB), at the bitrates GameCam.swift records at */
-export const gbPerHour = (q: Quality) => ({ hd30: 5.4, hd60: 7.2, '4k30': 13.5, '4k60': 22.5 })[`${q.res}${q.fps}`] ?? 5.4
-
 /** The recording under way (or cut short), kept so a visit that ended without saving can offer it back. */
 const REC_KEY = 'hooperally.gamecam.rec'
 

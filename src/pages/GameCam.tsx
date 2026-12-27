@@ -20,7 +20,7 @@ import { WordmarkLoader } from '../components/Loader'
 import { hasGameClip, latestVideo, pickVideo, removeClip } from '../lib/gameClip'
 import type { NativeClip } from '../lib/gameClip'
 import { ScreenOrientation } from '@capacitor/screen-orientation'
-import { camPlugin, dropRec, gbPerHour, hasGameCam, loadQuality, loadRec, qualityName, saveQuality, saveRec } from '../lib/gameCam'
+import { camPlugin, dropRec, hasGameCam, loadQuality, loadRec, saveQuality, saveRec } from '../lib/gameCam'
 import type { Quality, QualityState, RecState } from '../lib/gameCam'
 import { dropProject, loadProject, newProject, saveProject } from '../lib/gameEdit'
 
@@ -1475,13 +1475,11 @@ function useNativeCamera(_video: RefObject<HTMLVideoElement | null>, _recording:
     })()
   }
 
-  /** HD / 4K, 30 / 60 fps: what the phone can't do, it says (and takes the nearest) */
+  /** HD / 4K, 30 / 60 fps (what the phone can't do: the nearest it can, as the button then shows) */
   const setQuality = (q: Quality) => {
     void camPlugin.setQuality(q).then((got) => {
       took(got)
       saveQuality(got)
-      const off = got.res !== q.res || got.fps !== q.fps
-      toast(off ? `這支手機不支援 ${qualityName(q)}，已改用 ${qualityName(got)}` : `${qualityName(got)}・每小時約 ${gbPerHour(got)} GB`)
     }, () => toast('無法切換畫質'))
   }
 
