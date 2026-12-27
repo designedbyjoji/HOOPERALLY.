@@ -39,6 +39,7 @@ import { MyEvents } from './pages/MyEvents'
 import { useTransitionLocation } from './lib/pageTransition'
 import { showsTabBar } from './lib/tabBar'
 import { fitOrientation } from './lib/orientation'
+import { endLiveScore } from './lib/liveScore'
 
 /** 場邊工具 that work without an account (they keep everything on the device). */
 const OPEN_TOOLS = ['/scoreboard', '/clipboard', '/teams']
@@ -165,6 +166,12 @@ function AppRoutes() {
   // the real page, not the trailing one: the screen turns (or locks upright) as the page changes
   const { pathname } = useLocation()
   useEffect(() => fitOrientation(pathname), [pathname])
+  // the app opened somewhere other than 計分版 (it was closed with the scoreboard on the Lock Screen):
+  // take the Live Activity down. Not when the app is only woken in the background by its buttons.
+  useEffect(() => {
+    if (pathname !== '/scoreboard' && document.visibilityState === 'visible') endLiveScore()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   return (
     <Routes location={location}>
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />

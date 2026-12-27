@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useLightChrome, useUI } from '../components/ui'
 import { IconBack } from '../components/Icons'
 import { buzz, formatClock, parseClock, tenths, useWakeLock } from '../lib/gameClock'
+import { endLiveScore, onLiveScoreChange, showLiveScore, takeLiveScore } from '../lib/liveScore'
 
 /**
  * 計分版 (SCOREBOARD): tap a team's half to add a point (hold to take one back).
@@ -12,6 +13,8 @@ import { buzz, formatClock, parseClock, tenths, useWakeLock } from '../lib/gameC
  * switches the shot clock and the second (14 s) reset button on and off.
  * Under 10 seconds both clocks show tenths, like a real scoreboard.
  * Scores and clocks are kept in localStorage so a refresh or a locked phone loses nothing.
+ * In the iOS app the board also shows on the Lock Screen and in the Dynamic Island (lib/liveScore.ts),
+ * with +1 for each team, 「−1 復原」 and start/pause; what those buttons change comes back here.
  */
 
 type Team = 'away' | 'home'
@@ -34,10 +37,12 @@ interface Saved {
   shotShortOn: boolean
   /** whether the shot clock is used at all */
   shotOn: boolean
+  /** which team scored each point still on the board, oldest first: the Live Activity's 「−1 復原」 takes the last */
+  log: Team[]
 }
 
 const KEY = 'hooperally.scoreboard'
-const DEFAULT: Saved = { away: 0, home: 0, total: 15 * 60, left: 15 * 60 * 1000, endAt: null, shotTotal: 24, shotAnchor: 15 * 60 * 1000, shotShort: 14, shotShortOn: false, shotOn: true }
+const DEFAULT: Saved = { away: 0, home: 0, total: 15 * 60, left: 15 * 60 * 1000, endAt: null, shotTotal: 24, shotAnchor: 15 * 60 * 1000, shotShort: 14, shotShortOn: false, shotOn: true, log: [] }
 const HOLD_MS = 500
 /** how long the 「−1 復原」 chip stays after a point is added */
 const UNDO_MS = 4000
@@ -46,6 +51,7 @@ function load(): Saved {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Saved>
     const s = { ...DEFAULT, ...raw }
+    if (!Array.isArray(s.log)) s.log = []
     // saved before the shot clock existed: start it full from where the game clock is
     if (raw.shotAnchor === undefined) s.shotAnchor = s.endAt !== null ? Math.max(0, s.endAt - Date.now()) : s.left
     // a clock that ran out while the page was closed
@@ -54,6 +60,13 @@ function load(): Saved {
   } catch {
     return DEFAULT
   }
+}
+
+/** One point off `team`, and off the end of the log. */
+function takeBack(s: Saved, team: Team): Saved {
+  if (s[team] === 0) return s
+  const i = s.log.lastIndexOf(team)
+  return { ...s, [team]: s[team] - 1, log: i < 0 ? s.log : [...s.log.slice(0, i), ...s.log.slice(i + 1)] }
 }
 
 export function Scoreboard() {
@@ -75,6 +88,32 @@ export function Scoreboard() {
   }
 
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(st)), [st])
+
+  // Live Activity: first take what its buttons changed while the page was closed, then show every change.
+  const [liveReady, setLiveReady] = useState(false)
+  useEffect(() => {
+    const take = () =>
+      takeLiveScore().then((c) => {
+        if (c) {
+          setNow(Date.now())
+          setSt((s) => ({ ...s, ...c }))
+        }
+      })
+    void take().finally(() => setLiveReady(true))
+    const off = onLiveScoreChange(() => void take())
+    const onVis = () => document.visibilityState === 'visible' && void take()
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      off()
+      document.removeEventListener('visibilitychange', onVis)
+      endLiveScore()
+    }
+  }, [])
+  useEffect(() => {
+    if (!liveReady) return
+    const { away, home, total, left, endAt, shotTotal, shotAnchor, shotOn, log } = st
+    showLiveScore({ away, home, total, left, endAt, shotTotal, shotAnchor, shotOn, log })
+  }, [st, liveReady])
 
   const running = st.endAt !== null
   const left = running ? Math.max(0, st.endAt! - now) : st.left
@@ -102,7 +141,7 @@ export function Scoreboard() {
   useWakeLock(running)
 
   const score = (team: Team, d: 1 | -1) => {
-    setSt((s) => ({ ...s, [team]: Math.max(0, s[team] + d) }))
+    setSt((s) => (d === 1 ? { ...s, [team]: s[team] + 1, log: [...s.log, team].slice(-50) } : takeBack(s, team)))
     if (d === 1) {
       setBump((b) => ({ ...b, [team]: b[team] + 1 }))
       showUndo(team)
@@ -169,7 +208,7 @@ export function Scoreboard() {
   const resetScores = async () => {
     if (st.away === 0 && st.home === 0) return
     if (await confirm({ title: '比分歸零？', message: '兩隊分數都會回到 0，計時器不受影響。', confirmText: '歸零', danger: true })) {
-      setSt((s) => ({ ...s, away: 0, home: 0 }))
+      setSt((s) => ({ ...s, away: 0, home: 0, log: [] }))
     }
   }
 
@@ -199,7 +238,7 @@ export function Scoreboard() {
                 key={t}
                 className={`sb-undo ${t}`}
                 onClick={() => {
-                  setSt((s) => ({ ...s, [t]: Math.max(0, s[t] - 1) }))
+                  setSt((s) => takeBack(s, t))
                   navigator.vibrate?.([30, 40, 30])
                   showUndo(t) // keep it up a moment longer in case of several extra taps
                 }}

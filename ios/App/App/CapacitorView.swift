@@ -19,6 +19,7 @@ class HooperallyViewController: CAPBridgeViewController {
         super.capacitorDidLoad()
         bridge?.registerPluginInstance(InstagramStoriesPlugin())
         bridge?.registerPluginInstance(GameClipPlugin())
+        bridge?.registerPluginInstance(LiveScorePlugin())
         webView?.allowsBackForwardNavigationGestures = true
         webView?.allowsLinkPreview = false
     }

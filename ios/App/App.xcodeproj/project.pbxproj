@@ -19,6 +19,13 @@
 		9575E851302683E0004C1ED7 /* InstagramStories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E850302683E0004C1ED7 /* InstagramStories.swift */; };
 		9575E853302683F0004C1ED7 /* GameClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E852302683F0004C1ED7 /* GameClip.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
+		A1B2C3D4E5F6000000000008 /* LiveScore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000001 /* LiveScore.swift */; };
+		A1B2C3D4E5F6000000000009 /* LiveScorePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000002 /* LiveScorePlugin.swift */; };
+		A1B2C3D4E5F600000000000A /* LiveScore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000001 /* LiveScore.swift */; };
+		A1B2C3D4E5F600000000000B /* LiveScoreWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000003 /* LiveScoreWidget.swift */; };
+		A1B2C3D4E5F600000000000C /* DelaGothicOne-LiveScore.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000005 /* DelaGothicOne-LiveScore.ttf */; };
+		A1B2C3D4E5F600000000000D /* ChironHeiHK-B-LiveScore.otf in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000006 /* ChironHeiHK-B-LiveScore.otf */; };
+		A1B2C3D4E5F600000000000E /* LiveScore.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6000000000007 /* LiveScore.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -35,7 +42,28 @@
 		9575E850302683E0004C1ED7 /* InstagramStories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstagramStories.swift; sourceTree = "<group>"; };
 		9575E852302683F0004C1ED7 /* GameClip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameClip.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000001 /* LiveScore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveScore.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000002 /* LiveScorePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveScorePlugin.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000003 /* LiveScoreWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveScoreWidget.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000005 /* DelaGothicOne-LiveScore.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "DelaGothicOne-LiveScore.ttf"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000006 /* ChironHeiHK-B-LiveScore.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "ChironHeiHK-B-LiveScore.otf"; sourceTree = "<group>"; };
+		A1B2C3D4E5F6000000000007 /* LiveScore.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LiveScore.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A1B2C3D4E5F6000000000015 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A1B2C3D4E5F600000000000E /* LiveScore.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		504EC3011FED79650016851F /* Frameworks */ = {
@@ -46,6 +74,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F6000000000013 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -53,6 +88,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3061FED79650016851F /* App */,
+				A1B2C3D4E5F600000000000F /* LiveScore */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -61,6 +97,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				A1B2C3D4E5F6000000000007 /* LiveScore.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -71,6 +108,8 @@
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E850302683E0004C1ED7 /* InstagramStories.swift */,
 				9575E852302683F0004C1ED7 /* GameClip.swift */,
+				A1B2C3D4E5F6000000000001 /* LiveScore.swift */,
+				A1B2C3D4E5F6000000000002 /* LiveScorePlugin.swift */,
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
@@ -84,6 +123,25 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		A1B2C3D4E5F600000000000F /* LiveScore */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D4E5F6000000000003 /* LiveScoreWidget.swift */,
+				A1B2C3D4E5F6000000000004 /* Info.plist */,
+				A1B2C3D4E5F6000000000010 /* Fonts */,
+			);
+			path = LiveScore;
+			sourceTree = "<group>";
+		};
+		A1B2C3D4E5F6000000000010 /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				A1B2C3D4E5F6000000000005 /* DelaGothicOne-LiveScore.ttf */,
+				A1B2C3D4E5F6000000000006 /* ChironHeiHK-B-LiveScore.otf */,
+			);
+			path = Fonts;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -94,10 +152,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				A1B2C3D4E5F6000000000015 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A1B2C3D4E5F6000000000019 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -106,6 +166,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A1B2C3D4E5F6000000000011 /* LiveScore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1B2C3D4E5F6000000000016 /* Build configuration list for PBXNativeTarget "LiveScore" */;
+			buildPhases = (
+				A1B2C3D4E5F6000000000012 /* Sources */,
+				A1B2C3D4E5F6000000000013 /* Frameworks */,
+				A1B2C3D4E5F6000000000014 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LiveScore;
+			productName = LiveScore;
+			productReference = A1B2C3D4E5F6000000000007 /* LiveScore.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -120,6 +197,9 @@
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
 						ProvisioningStyle = Automatic;
+					};
+					A1B2C3D4E5F6000000000011 = {
+						CreatedOnToolsVersion = 26.3;
 					};
 				};
 			};
@@ -140,6 +220,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				A1B2C3D4E5F6000000000011 /* LiveScore */,
 			);
 		};
 /* End PBXProject section */
@@ -157,6 +238,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F6000000000014 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B2C3D4E5F600000000000C /* DelaGothicOne-LiveScore.ttf in Resources */,
+				A1B2C3D4E5F600000000000D /* ChironHeiHK-B-LiveScore.otf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -169,11 +259,40 @@
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E851302683E0004C1ED7 /* InstagramStories.swift in Sources */,
 				9575E853302683F0004C1ED7 /* GameClip.swift in Sources */,
+				A1B2C3D4E5F6000000000008 /* LiveScore.swift in Sources */,
+				A1B2C3D4E5F6000000000009 /* LiveScorePlugin.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B2C3D4E5F6000000000012 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1B2C3D4E5F600000000000B /* LiveScoreWidget.swift in Sources */,
+				A1B2C3D4E5F600000000000A /* LiveScore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXContainerItemProxy section */
+		A1B2C3D4E5F600000000001A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1B2C3D4E5F6000000000011;
+			remoteInfo = LiveScore;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXTargetDependency section */
+		A1B2C3D4E5F6000000000019 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1B2C3D4E5F6000000000011 /* LiveScore */;
+			targetProxy = A1B2C3D4E5F600000000001A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC3101FED79650016851F /* LaunchScreen.storyboard */ = {
@@ -342,6 +461,56 @@
 			};
 			name = Release;
 		};
+		A1B2C3D4E5F6000000000017 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				DEVELOPMENT_TEAM = 357M7R5652;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LiveScore/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hooperally.app.LiveScore;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A1B2C3D4E5F6000000000018 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				DEVELOPMENT_TEAM = 357M7R5652;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = LiveScore/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hooperally.app.LiveScore;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -359,6 +528,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1B2C3D4E5F6000000000016 /* Build configuration list for PBXNativeTarget "LiveScore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1B2C3D4E5F6000000000017 /* Debug */,
+				A1B2C3D4E5F6000000000018 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
