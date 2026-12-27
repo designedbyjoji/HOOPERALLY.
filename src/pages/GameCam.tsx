@@ -19,8 +19,9 @@ import dbjSvg from '../assets/DBJ.svg'
 import { WordmarkLoader } from '../components/Loader'
 import { hasGameClip, latestVideo, pickVideo, removeClip } from '../lib/gameClip'
 import type { NativeClip } from '../lib/gameClip'
-import { camPlugin, dropRec, hasGameCam, loadRec, saveRec } from '../lib/gameCam'
-import type { RecState } from '../lib/gameCam'
+import { ScreenOrientation } from '@capacitor/screen-orientation'
+import { camPlugin, dropRec, gbPerHour, hasGameCam, loadQuality, loadRec, qualityName, saveQuality, saveRec } from '../lib/gameCam'
+import type { Quality, QualityState, RecState } from '../lib/gameCam'
 import { dropProject, loadProject, newProject, saveProject } from '../lib/gameEdit'
 
 /**
@@ -153,36 +154,46 @@ export function GameCam() {
     let last = 0
     // the app's camera: the canvas holds only the brand mark and the scorebug (the camera shows through
     // it), and the app gets them as pictures to lay over what it records
+    // drawn again at the recording's own size (sharp in 4K), only the box each sits in
     let painted = ''
     let pushed = ''
     let sending = false
     let brandSent = false
+    let sentFor = ''
     const cut = document.createElement('canvas')
     const cctx = cut.getContext('2d')!
+    /** what `paint` draws (for the whole frame), only its x, y, w, h part, as base64 PNG */
+    const part = (x: number, y: number, w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void) => {
+      cut.width = w
+      cut.height = h
+      cctx.setTransform(1, 0, 0, 1, -x, -y)
+      paint(cctx)
+      cctx.setTransform(1, 0, 0, 1, 0, 0)
+      return cut.toDataURL('image/png').split(',')[1] ?? ''
+    }
     const sendBrand = () => {
       brandSent = true
-      const bc = document.createElement('canvas')
-      bc.width = FRAME.w
-      bc.height = FRAME.h
-      paintOverlay(bc.getContext('2d')!, brand, null, 0, FRAME.w, FRAME.h)
-      void camPlugin.brand({ png: bc.toDataURL('image/png').split(',')[1] ?? '' }).catch(() => (brandSent = false))
+      const { w: W, h: H } = recSize
+      // the brand mark's corner, top right (scorebug.ts drawBrand)
+      const x = Math.floor(W * 0.74)
+      const w = W - x
+      const h = Math.ceil(W * 0.065)
+      const png = part(x, 0, w, h, (ctx) => paintOverlay(ctx, brand, null, 0, W, H))
+      void camPlugin.brand({ png, x, y: 0, frameH: H }).catch(() => (brandSent = false))
     }
-    const sendBug = (cur: Bug, key: string) => {
+    const sendBug = (cur: Bug, t: number, key: string) => {
       sending = true
       pushed = key
-      const box = bugBox(cur)
+      const { w: W, h: H } = recSize
+      const box = bugBox(cur, W, H)
       // room round it for its shadow and the three's panel
       const m = box.h * 0.35
       const x = Math.max(0, Math.floor(box.x - m))
       const y = Math.max(0, Math.floor(box.y - m))
-      const w = Math.min(FRAME.w, Math.ceil(box.x + box.w + m)) - x
-      const h = Math.min(FRAME.h, Math.ceil(box.y + box.h + m)) - y
-      cut.width = w
-      cut.height = h
-      cctx.clearRect(0, 0, w, h)
-      cctx.drawImage(c, x, y, w, h, 0, 0, w, h)
-      const png = cut.toDataURL('image/png').split(',')[1] ?? ''
-      void camPlugin.overlay({ png, x, y }).catch(() => (pushed = '')).finally(() => (sending = false))
+      const w = Math.min(W, Math.ceil(box.x + box.w + m)) - x
+      const h = Math.min(H, Math.ceil(box.y + box.h + m)) - y
+      const png = part(x, y, w, h, (ctx) => paintOverlay(ctx, null, cur, t, W, H))
+      void camPlugin.overlay({ png, x, y, frameH: H }).catch(() => (pushed = '')).finally(() => (sending = false))
     }
     const frame = (now = performance.now()) => {
       raf = requestAnimationFrame(frame)
@@ -198,8 +209,15 @@ export function GameCam() {
           painted = key + ready
           paintOverlay(ctx, brand, cur, t, FRAME.w, FRAME.h)
         }
+        // the quality changed: both again, at the new size
+        const size = `${recSize.w}x${recSize.h}`
+        if (size !== sentFor) {
+          sentFor = size
+          brandSent = false
+          pushed = ''
+        }
         if (ready && !brandSent) sendBrand()
-        if (key !== pushed && !sending) sendBug(cur, key)
+        if (key !== pushed && !sending) sendBug(cur, t, key)
       } else drawFrame(ctx, videoRef.current, cam.digital.current, brand, bugRef.current, t)
       // the big scorebug under the picture (phone upright), at its own size on the screen
       const pc = panelRef.current
@@ -440,6 +458,19 @@ export function GameCam() {
         <div className="gc-msg" role="alert">
           <p>{cam.message}</p>
           <button className="btn btn-primary" onClick={cam.retry}>再試一次</button>
+        </div>
+      )}
+
+      {/* the app's camera: HD / 4K and 30 / 60, top centre as in the phone's camera (the recording's time there while it runs) */}
+      {cam.quality && cam.setQuality && cam.status === 'on' && rec.phase === 'idle' && (
+        <div className="gc-quality" role="group" aria-label="錄影畫質">
+          <button type="button" onClick={() => cam.setQuality?.({ res: cam.quality?.res === '4k' ? 'hd' : '4k', fps: cam.quality?.fps ?? 30 })} aria-label={`解析度 ${cam.quality.res === '4k' ? '4K' : 'HD'}，點一下切換`}>
+            {cam.quality.res === '4k' ? '4K' : 'HD'}
+          </button>
+          <i aria-hidden />
+          <button type="button" onClick={() => cam.setQuality?.({ res: cam.quality?.res ?? 'hd', fps: cam.quality?.fps === 60 ? 30 : 60 })} aria-label={`每秒 ${cam.quality.fps} 格，點一下切換`}>
+            {cam.quality.fps}
+          </button>
         </div>
       )}
 
@@ -1127,7 +1158,12 @@ const MAX_ZOOM = 10
 const WIDE_LENS = 0.5
 
 /** The camera's controls, the same whichever camera: the page's own, or (in the app) the phone's. */
-type Cam = Omit<ReturnType<typeof useCamera>, 'revive'> & { revive: () => void }
+type Cam = Omit<ReturnType<typeof useCamera>, 'revive'> & {
+  revive: () => void
+  /** the app's camera: the recording's quality, and changing it */
+  quality?: QualityState
+  setQuality?: (q: Quality) => void
+}
 type CamHook = (videoRef: RefObject<HTMLVideoElement | null>, recordingRef: RefObject<boolean>, holdRef: RefObject<boolean>, stageRef: RefObject<HTMLDivElement | null>) => Cam
 
 function useCamera(videoRef: RefObject<HTMLVideoElement | null>, recordingRef: RefObject<boolean>, holdRef: RefObject<boolean>) {
@@ -1324,6 +1360,8 @@ function useCamera(videoRef: RefObject<HTMLVideoElement | null>, recordingRef: R
 
 /** whether the app's camera has the microphone (asked for as it opens) */
 let camAudio = true
+/** the app's recording's size: the scorebug is sent drawn at it */
+const recSize = { w: FRAME.w, h: FRAME.h }
 
 /**
  * The app's camera (GameCam.swift): it shows behind the page, at the stage's place, and zooms as the
@@ -1339,14 +1377,22 @@ function useNativeCamera(_video: RefObject<HTMLVideoElement | null>, _recording:
   const gen = useRef(0)
   const want = useRef(1)
   const busy = useRef(false)
+  const { toast } = useUI()
+  const [quality, setQualityState] = useState<QualityState | undefined>(undefined)
+  const took = (q: QualityState) => {
+    recSize.w = q.width
+    recSize.h = q.height
+    setQualityState(q)
+  }
 
   const start = useCallback(async () => {
     const my = ++gen.current
     setStatus('starting')
     try {
-      const r = await camPlugin.start({ keep: loadRec()?.path })
+      const r = await camPlugin.start({ keep: loadRec()?.path, ...loadQuality() })
       if (my !== gen.current) return
       camAudio = r.audio
+      took(r)
       setRange({ min: r.min, max: r.max })
       setPresets(r.presets)
       want.current = 1
@@ -1429,7 +1475,17 @@ function useNativeCamera(_video: RefObject<HTMLVideoElement | null>, _recording:
     })()
   }
 
-  return { status, message, zoom, range, presets, digital, zoomTo, revive, retry: () => void start() }
+  /** HD / 4K, 30 / 60 fps: what the phone can't do, it says (and takes the nearest) */
+  const setQuality = (q: Quality) => {
+    void camPlugin.setQuality(q).then((got) => {
+      took(got)
+      saveQuality(got)
+      const off = got.res !== q.res || got.fps !== q.fps
+      toast(off ? `這支手機不支援 ${qualityName(q)}，已改用 ${qualityName(got)}` : `${qualityName(got)}・每小時約 ${gbPerHour(got)} GB`)
+    }, () => toast('無法切換畫質'))
+  }
+
+  return { status, message, zoom, range, presets, digital, zoomTo, revive, retry: () => void start(), quality, setQuality }
 }
 
 const useCam: CamHook = hasGameCam ? useNativeCamera : useCamera
@@ -1676,6 +1732,23 @@ function useNativeRecorder(): ReturnType<typeof useRecorder> {
   const [clip, setClip] = useState<Clip | null>(null)
   const live = useRef(false)
   const current = useRef<RecState | null>(null)
+  // the screen kept the way it was held while recording (turning it mid-game would change the picture)
+  const locked = useRef(false)
+  const lockTurn = async () => {
+    try {
+      const { type } = await ScreenOrientation.orientation()
+      await ScreenOrientation.lock({ orientation: type })
+      locked.current = true
+    } catch {
+      // not where it can be locked: it turns as before
+    }
+  }
+  const unlockTurn = () => {
+    if (!locked.current) return
+    locked.current = false
+    void ScreenOrientation.unlock().catch(() => {})
+  }
+  useEffect(() => () => unlockTurn(), [])
   const tick = useRef<number | undefined>(undefined)
   const marks = useRef<number[]>([])
   const [markCount, setMarkCount] = useState(0)
@@ -1710,6 +1783,7 @@ function useNativeRecorder(): ReturnType<typeof useRecorder> {
     if (!live.current) return
     live.current = false
     clearTimeout(tick.current)
+    unlockTurn()
     setPhase('saving')
     const rec = current.current
     camPlugin.finish().then(
@@ -1741,11 +1815,13 @@ function useNativeRecorder(): ReturnType<typeof useRecorder> {
       const go = await confirm({ title: '無法使用麥克風', message: '請到 iPhone「設定 › HOOPERALLY. › 麥克風」允許。要錄沒有聲音的影片嗎？', confirmText: '只錄畫面' })
       if (!go) return setPhase('idle')
     }
+    await lockTurn()
     try {
       const { path } = await camPlugin.record()
       current.current = { path, startedAt: Date.now(), marks: [] }
       saveRec(current.current)
     } catch (e) {
+      unlockTurn()
       setPhase('idle')
       toast((e as Error)?.message || '無法開始錄影')
       return

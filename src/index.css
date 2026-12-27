@@ -5684,3 +5684,11 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 
 /* 賽事錄影 in the app: the phone's camera shows from behind the page, through the stage */
 .gc-page.see-through { background: transparent; }
+/* the app's camera: HD / 4K · 30 / 60, top centre (where the recording's time shows while it runs) */
+.gc-quality {
+  position: absolute; top: var(--gc-t); left: 50%; translate: -50% 0; z-index: 2;
+  display: flex; align-items: center; padding: 0 4px; border-radius: 999px;
+  background: rgb(0 0 0 / .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.gc-quality button { padding: 9px 10px; color: #fff; font: 700 13px/1 var(--font-num); letter-spacing: .04em; }
+.gc-quality i { width: 3px; height: 3px; border-radius: 50%; background: rgb(255 255 255 / .6); }

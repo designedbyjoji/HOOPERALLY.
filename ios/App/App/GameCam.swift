@@ -21,6 +21,7 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         CAPPluginMethod(name: "resume", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "layout", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "zoom", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setQuality", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "brand", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "overlay", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "record", returnType: CAPPluginReturnPromise),
@@ -29,10 +30,26 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
     ]
 
-    /// the recording's picture, as the page's scorebug is laid out (scorebug.ts FRAME)
-    private static let W = 1920
-    private static let H = 1080
-    private static let BITRATE = 12_000_000
+    /// The recording's size and frame rate: HD (1920 × 1080) or 4K (3840 × 2160), 30 or 60 fps.
+    /// The page sends the scorebug drawn at this size.
+    private struct Quality: Equatable {
+        var res: String
+        var fps: Int
+        var w: Int { res == "4k" ? 3840 : 1920 }
+        var h: Int { res == "4k" ? 2160 : 1080 }
+        /// HEVC, about what the phone's camera app uses
+        var bitrate: Int {
+            switch (res, fps) {
+            case ("4k", 60): return 50_000_000
+            case ("4k", _): return 30_000_000
+            case (_, 60): return 16_000_000
+            default: return 12_000_000
+            }
+        }
+    }
+    private var quality = Quality(res: "hd", fps: 30)
+    /// the qualities this phone's camera can give (hd30, hd60, 4k30, 4k60)
+    private var supported: [String] = []
 
     private let session = AVCaptureSession()
     private let sessionQueue = DispatchQueue(label: "hooperally.gamecam.session")
@@ -60,13 +77,16 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
     private var recording = false
     private var started = false
     private var recURL: URL?
+    private var recQuality = Quality(res: "hd", fps: 30)
     private lazy var ci = CIContext(options: [.cacheIntermediates: false])
     private let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+    private let rec709 = CGColorSpace(name: CGColorSpace.itur_709)!
 
     // the page's pictures over the video
     private let lock = NSLock()
     private var brandImage: CIImage?
     private var bugImage: CIImage?
+    /// the frame height they were placed for (they're dropped if the quality changes)
 
     private lazy var folder: URL = {
         var dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -87,6 +107,7 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
      */
     @objc func start(_ call: CAPPluginCall) {
         let keep = call.getString("keep")
+        let want = Quality(res: call.getString("res") == "4k" ? "4k" : "hd", fps: call.getInt("fps") == 60 ? 60 : 30)
         if let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
             for f in files where f.path != keep && !(recording && f == recURL) { try? FileManager.default.removeItem(at: f) }
         }
@@ -105,12 +126,13 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
                             return
                         }
                     }
+                    if !self.recording { self.apply(want) }
                     self.takeAudio()
                     if !self.session.isRunning { self.session.startRunning() }
                     let zooms = self.zooms()
                     DispatchQueue.main.async {
                         self.showPreview()
-                        call.resolve(["min": zooms.min, "max": zooms.max, "presets": zooms.presets, "audio": self.hasAudio])
+                        call.resolve(self.state(["min": zooms.min, "max": zooms.max, "presets": zooms.presets, "audio": self.hasAudio]))
                     }
                 }
             }
@@ -125,6 +147,7 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         // the sound is set up here, so the page's own sounds still play from the speaker
         session.automaticallyConfiguresApplicationAudioSession = false
         if session.canSetSessionPreset(.hd1920x1080) { session.sessionPreset = .hd1920x1080 } else { session.sessionPreset = .high }
+        // (the exact size and frame rate are set by `apply`, once the camera is in)
 
         // the camera that switches lenses by itself as the zoom changes, as the phone's camera app does
         let types: [AVCaptureDevice.DeviceType] = [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
@@ -147,12 +170,8 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         if dev.isSmoothAutoFocusSupported { dev.isSmoothAutoFocusEnabled = true }
         if dev.isExposureModeSupported(.continuousAutoExposure) { dev.exposureMode = .continuousAutoExposure }
         dev.videoZoomFactor = min(max(base, dev.minAvailableVideoZoomFactor), dev.maxAvailableVideoZoomFactor)
-        let fps = CMTime(value: 1, timescale: 30)
-        if dev.activeFormat.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 30 && $0.maxFrameRate >= 30 }) {
-            dev.activeVideoMinFrameDuration = fps
-            dev.activeVideoMaxFrameDuration = fps
-        }
         dev.unlockForConfiguration()
+        supported = ["hd", "4k"].flatMap { res in [30, 60].compactMap { fps in format(dev, Quality(res: res, fps: fps)) != nil ? "\(res)\(fps)" : nil } }
 
         videoOut.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
         videoOut.alwaysDiscardsLateVideoFrames = true
@@ -172,6 +191,66 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
             }
         }
         configured = true
+    }
+
+    /**
+     * The camera's own format for a quality: that size, that frame rate, 8-bit (SDR, so the scorebug's
+     * white stays white), one that steadies the picture if there is one.
+     */
+    private func format(_ d: AVCaptureDevice, _ q: Quality) -> AVCaptureDevice.Format? {
+        let fits = d.formats.filter { f in
+            let dim = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+            let sub = CMFormatDescriptionGetMediaSubType(f.formatDescription)
+            return Int(dim.width) == q.w && Int(dim.height) == q.h
+                && (sub == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange || sub == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
+                && f.videoSupportedFrameRateRanges.contains { $0.maxFrameRate >= Double(q.fps) - 0.01 }
+        }
+        return fits.first { $0.isVideoStabilizationModeSupported(.auto) && $0.supportedColorSpaces.contains(.sRGB) }
+            ?? fits.first { $0.supportedColorSpaces.contains(.sRGB) }
+            ?? fits.first
+    }
+
+    /** sessionQueue: the camera set to a quality (or the nearest it has: 30 fps, then HD). */
+    private func apply(_ want: Quality) {
+        guard let d = device else { return }
+        let tries = [want, Quality(res: want.res, fps: 30), Quality(res: "hd", fps: want.fps), Quality(res: "hd", fps: 30)]
+        guard let (q, f) = tries.lazy.compactMap({ q in self.format(d, q).map { (q, $0) } }).first else { return }
+        let zoom = d.videoZoomFactor
+        session.beginConfiguration()
+        if (try? d.lockForConfiguration()) != nil {
+            d.activeFormat = f
+            if f.supportedColorSpaces.contains(.sRGB) { d.activeColorSpace = .sRGB }
+            let frame = CMTime(value: 1, timescale: CMTimeScale(q.fps))
+            d.activeVideoMinFrameDuration = frame
+            d.activeVideoMaxFrameDuration = frame
+            d.videoZoomFactor = min(max(zoom, d.minAvailableVideoZoomFactor), d.maxAvailableVideoZoomFactor)
+            d.unlockForConfiguration()
+        }
+        if let c = videoOut.connection(with: .video), c.isVideoStabilizationSupported {
+            c.preferredVideoStabilizationMode = .auto
+        }
+        session.commitConfiguration()
+        quality = q
+    }
+
+    /** The quality in use (what the page draws the scorebug at), and those there are, added to `extra`. */
+    private func state(_ extra: [String: Any] = [:]) -> [String: Any] {
+        var r = extra
+        r["res"] = quality.res
+        r["fps"] = quality.fps
+        r["width"] = quality.w
+        r["height"] = quality.h
+        r["supported"] = supported
+        return r
+    }
+
+    /** Change the quality (not while recording). Resolves the quality it got, as `start` does. */
+    @objc func setQuality(_ call: CAPPluginCall) {
+        let want = Quality(res: call.getString("res") == "4k" ? "4k" : "hd", fps: call.getInt("fps") == 60 ? 60 : 30)
+        sessionQueue.async {
+            if !self.recording { self.apply(want) }
+            call.resolve(self.state())
+        }
     }
 
     /** The microphone on, the page's own sounds still out of the speaker; and back as it was. */
@@ -326,37 +405,44 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
 
     // MARK: the page's pictures over the video
 
-    /** The brand mark: a PNG the frame's size, over all of it. */
+    /** The brand mark: a PNG of its corner, its top left at x, y (pixels of the recording's frame). */
     @objc func brand(_ call: CAPPluginCall) {
-        guard let b64 = call.getString("png"), let data = Data(base64Encoded: b64), let img = CIImage(data: data) else {
+        guard let img = placed(call) else {
             call.reject("品牌圖不正確")
             return
         }
-        let e = img.extent
-        let fitted = img.transformed(by: CGAffineTransform(scaleX: CGFloat(Self.W) / e.width, y: CGFloat(Self.H) / e.height))
         lock.lock()
-        brandImage = fitted
+        brandImage = img
         lock.unlock()
         call.resolve()
     }
 
     /** The scorebug as it is now: a PNG of its box, its top left at x, y (pixels of the frame). Empty: none. */
     @objc func overlay(_ call: CAPPluginCall) {
-        let b64 = call.getString("png") ?? ""
-        var placed: CIImage?
-        if !b64.isEmpty {
-            guard let data = Data(base64Encoded: b64), let img = CIImage(data: data) else {
-                call.reject("計分條圖不正確")
-                return
-            }
-            let x = CGFloat(call.getDouble("x") ?? 0), y = CGFloat(call.getDouble("y") ?? 0)
-            // Core Image's y runs up from the bottom
-            placed = img.transformed(by: CGAffineTransform(translationX: x - img.extent.minX, y: CGFloat(Self.H) - y - img.extent.height - img.extent.minY))
+        if (call.getString("png") ?? "").isEmpty {
+            lock.lock()
+            bugImage = nil
+            lock.unlock()
+            call.resolve()
+            return
+        }
+        guard let img = placed(call) else {
+            call.reject("計分條圖不正確")
+            return
         }
         lock.lock()
-        bugImage = placed
+        bugImage = img
         lock.unlock()
         call.resolve()
+    }
+
+    /** A PNG from the page, put in its place in Core Image's terms (y runs up from the bottom). */
+    private func placed(_ call: CAPPluginCall) -> CIImage? {
+        guard let b64 = call.getString("png"), let data = Data(base64Encoded: b64), let img = CIImage(data: data) else { return nil }
+        let x = CGFloat(call.getDouble("x") ?? 0), y = CGFloat(call.getDouble("y") ?? 0)
+        let H = CGFloat(call.getInt("frameH") ?? quality.h)
+        let e = img.extent
+        return img.transformed(by: CGAffineTransform(translationX: x - e.minX, y: H - y - e.height - e.minY))
     }
 
     // MARK: recording
@@ -367,6 +453,8 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
                 call.reject("已經在錄影")
                 return
             }
+            let q = self.quality
+            self.recQuality = q
             let stamp = Int(Date().timeIntervalSince1970)
             let url = self.folder.appendingPathComponent("game-\(stamp).mov")
             do {
@@ -375,18 +463,18 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
                 w.movieFragmentInterval = CMTime(seconds: 2, preferredTimescale: 600)
                 let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
                     AVVideoCodecKey: AVVideoCodecType.hevc,
-                    AVVideoWidthKey: Self.W,
-                    AVVideoHeightKey: Self.H,
+                    AVVideoWidthKey: q.w,
+                    AVVideoHeightKey: q.h,
                     AVVideoColorPropertiesKey: [
                         AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
                         AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
                         AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
                     ],
                     AVVideoCompressionPropertiesKey: [
-                        AVVideoAverageBitRateKey: Self.BITRATE,
-                        AVVideoExpectedSourceFrameRateKey: 30,
+                        AVVideoAverageBitRateKey: q.bitrate,
+                        AVVideoExpectedSourceFrameRateKey: q.fps,
                         // a key frame every second, so 精華 can be cut out without re-encoding
-                        AVVideoMaxKeyFrameIntervalKey: 30,
+                        AVVideoMaxKeyFrameIntervalKey: q.fps,
                     ],
                 ])
                 video.expectsMediaDataInRealTime = true
@@ -394,8 +482,8 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
                 w.add(video)
                 let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
                     kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-                    kCVPixelBufferWidthKey as String: Self.W,
-                    kCVPixelBufferHeightKey as String: Self.H,
+                    kCVPixelBufferWidthKey as String: q.w,
+                    kCVPixelBufferHeightKey as String: q.h,
                     kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](),
                 ])
                 var audio: AVAssetWriterInput?
@@ -474,13 +562,33 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
                 w.startSession(atSourceTime: pts)
                 started = true
             }
-            guard w.status == .writing, let video = videoIn, video.isReadyForMoreMediaData,
-                  let adaptor, let pool = adaptor.pixelBufferPool else { return }
-            var made: CVPixelBuffer?
-            CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
-            guard let out = made else { return }
-            ci.render(compose(px), to: out, bounds: CGRect(x: 0, y: 0, width: Self.W, height: Self.H), colorSpace: sRGB)
-            adaptor.append(out, withPresentationTime: pts)
+            guard w.status == .writing, let video = videoIn, video.isReadyForMoreMediaData, let adaptor else { return }
+            let q = recQuality
+            if CVPixelBufferGetWidth(px) == q.w && CVPixelBufferGetHeight(px) == q.h {
+                // the camera's frame is the recording's size (the phone sideways): the brand mark and the
+                // scorebug drawn straight onto it, only where they are (quick enough for 4K at 60 fps)
+                lock.lock()
+                let marks = [brandImage, bugImage].compactMap { $0 }
+                lock.unlock()
+                if !marks.isEmpty {
+                    let frame = CIImage(cvPixelBuffer: px)
+                    let full = CGRect(x: 0, y: 0, width: q.w, height: q.h)
+                    for m in marks {
+                        let r = m.extent.integral.intersection(full)
+                        guard !r.isEmpty else { continue }
+                        ci.render(m.composited(over: frame).cropped(to: r), to: px, bounds: r, colorSpace: rec709)
+                    }
+                }
+                adaptor.append(px, withPresentationTime: pts)
+            } else {
+                // upright: the 16 : 9 band out of the middle, filled to the recording's size
+                guard let pool = adaptor.pixelBufferPool else { return }
+                var made: CVPixelBuffer?
+                CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
+                guard let out = made else { return }
+                ci.render(compose(px, q), to: out, bounds: CGRect(x: 0, y: 0, width: q.w, height: q.h), colorSpace: sRGB)
+                adaptor.append(out, withPresentationTime: pts)
+            }
         } else if output === audioOut {
             guard started, w.status == .writing, let audio = audioIn, audio.isReadyForMoreMediaData else { return }
             audio.append(sample)
@@ -488,8 +596,8 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
     }
 
     /** A camera frame filling the 16 : 9 picture (centred, as the preview shows it), the page's pictures over it. */
-    private func compose(_ px: CVPixelBuffer) -> CIImage {
-        let W = CGFloat(Self.W), H = CGFloat(Self.H)
+    private func compose(_ px: CVPixelBuffer, _ q: Quality) -> CIImage {
+        let W = CGFloat(q.w), H = CGFloat(q.h)
         var img = CIImage(cvPixelBuffer: px)
         let e = img.extent
         let k = max(W / e.width, H / e.height)
