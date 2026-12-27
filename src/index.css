@@ -5692,3 +5692,7 @@ html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inse
 }
 .gc-quality button { padding: 9px 10px; color: #fff; font: 700 13px/1 var(--font-num); letter-spacing: .04em; }
 .gc-quality i { width: 3px; height: 3px; border-radius: 50%; background: rgb(255 255 255 / .6); }
+/* …it fades in once the camera is on (the page slides in black, so the slide stays smooth) */
+.gc-page { transition: background-color .3s ease-out; }
+/* a copy of the camera page sliding away (to 匯入, or back home) is black: the camera behind it is closed */
+.page-ghost-copy > .gc-page { background: #000; }

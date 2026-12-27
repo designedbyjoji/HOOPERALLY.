@@ -64,16 +64,37 @@ export function GameCam() {
   useWakeLock(true)
 
   const videoRef = useRef<HTMLVideoElement>(null)
+  const pageRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
+  // the page slides in first: the camera (and the heavy work that comes with it) starts once it's in,
+  // so the slide stays smooth
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    const el = pageRef.current
+    const done = () => setSettled(true)
+    if (!el || !el.getAnimations?.().length) return done()
+    const end = (e: AnimationEvent) => e.target === el && done()
+    el.addEventListener('animationend', end)
+    el.addEventListener('animationcancel', end)
+    const t = window.setTimeout(done, 600)
+    return () => {
+      el.removeEventListener('animationend', end)
+      el.removeEventListener('animationcancel', end)
+      clearTimeout(t)
+    }
+  }, [])
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const panelRef = useRef<HTMLCanvasElement>(null)
   const liveRef = useRef(false)
   // while the recording is being reviewed: screens of the phone's own (trimmer, share menu) may cut the
   // camera off for a while, and reopening it then would fight them
   const reviewRef = useRef(false)
-  const cam = useCam(videoRef, liveRef, reviewRef, stageRef)
+  const cam = useCam(videoRef, liveRef, reviewRef, stageRef, settled)
   const rec = useRec(canvasRef)
+  // the scorebug goes to the app's camera only once it's on (not while the page slides in)
+  const camOn = useRef(false)
   useLayoutEffect(() => {
+    camOn.current = cam.status === 'on'
     liveRef.current = rec.phase === 'recording'
     reviewRef.current = rec.phase === 'review'
   })
@@ -216,8 +237,10 @@ export function GameCam() {
           brandSent = false
           pushed = ''
         }
-        if (ready && !brandSent) sendBrand()
-        if (key !== pushed && !sending) sendBug(cur, t, key)
+        if (camOn.current) {
+          if (ready && !brandSent) sendBrand()
+          if (key !== pushed && !sending) sendBug(cur, t, key)
+        }
       } else drawFrame(ctx, videoRef.current, cam.digital.current, brand, bugRef.current, t)
       // the big scorebug under the picture (phone upright), at its own size on the screen
       const pc = panelRef.current
@@ -347,12 +370,12 @@ export function GameCam() {
     if (hasGameClip) void latestVideo().then(setThumb, () => {})
   }, [])
   useEffect(() => {
-    if (rec.phase !== 'idle') return
+    if (rec.phase !== 'idle' || !settled) return
     refreshThumb()
     const onShow = () => !document.hidden && refreshThumb()
     document.addEventListener('visibilitychange', onShow)
     return () => document.removeEventListener('visibilitychange', onShow)
-  }, [rec.phase, refreshThumb])
+  }, [rec.phase, refreshThumb, settled])
 
   const importVideo = async () => {
     if (importing !== null) return
@@ -405,7 +428,7 @@ export function GameCam() {
   }
 
   return (
-    <div className={'gc-page' + (portrait ? ' tall' : '') + (hasGameCam ? ' see-through' : '')} style={{ ['--away' as string]: b.colors.away, ['--home' as string]: b.colors.home }}>
+    <div ref={pageRef} className={'gc-page' + (portrait ? ' tall' : '') + (hasGameCam && cam.status === 'on' ? ' see-through' : '')} style={{ ['--away' as string]: b.colors.away, ['--home' as string]: b.colors.home }}>
       <div ref={stageRef} className="gc-stage" onPointerDown={pinchDown} onPointerMove={pinchMove} onPointerUp={pinchUp} onPointerCancel={pinchUp}>
         <canvas ref={canvasRef} className="gc-canvas" aria-label="相機畫面與計分條" role="img" />
         <div
@@ -1164,7 +1187,10 @@ type Cam = Omit<ReturnType<typeof useCamera>, 'revive'> & {
   quality?: QualityState
   setQuality?: (q: Quality) => void
 }
-type CamHook = (videoRef: RefObject<HTMLVideoElement | null>, recordingRef: RefObject<boolean>, holdRef: RefObject<boolean>, stageRef: RefObject<HTMLDivElement | null>) => Cam
+type CamHook = (
+  videoRef: RefObject<HTMLVideoElement | null>, recordingRef: RefObject<boolean>, holdRef: RefObject<boolean>,
+  stageRef: RefObject<HTMLDivElement | null>, ready: boolean,
+) => Cam
 
 function useCamera(videoRef: RefObject<HTMLVideoElement | null>, recordingRef: RefObject<boolean>, holdRef: RefObject<boolean>) {
   const { toast } = useUI()
@@ -1367,7 +1393,10 @@ const recSize = { w: FRAME.w, h: FRAME.h }
  * The app's camera (GameCam.swift): it shows behind the page, at the stage's place, and zooms as the
  * phone's camera app does (its lenses switch by themselves). The same controls as `useCamera`.
  */
-function useNativeCamera(_video: RefObject<HTMLVideoElement | null>, _recording: RefObject<boolean>, holdRef: RefObject<boolean>, stageRef: RefObject<HTMLDivElement | null>): Cam {
+function useNativeCamera(
+  _video: RefObject<HTMLVideoElement | null>, _recording: RefObject<boolean>, holdRef: RefObject<boolean>,
+  stageRef: RefObject<HTMLDivElement | null>, ready: boolean,
+): Cam {
   const [status, setStatus] = useState<'starting' | 'on' | 'error'>('starting')
   const [message, setMessage] = useState('')
   const [zoom, setZoomState] = useState(1)
@@ -1407,13 +1436,15 @@ function useNativeCamera(_video: RefObject<HTMLVideoElement | null>, _recording:
     }
   }, [])
 
+  // opened once the page has slid in (`ready`)
   useEffect(() => {
+    if (!ready) return
     void start()
     return () => {
       gen.current++
       void camPlugin.stop()
     }
-  }, [start])
+  }, [start, ready])
 
   // the picture goes where the stage is: as the page settles, turns or resizes
   useEffect(() => {
