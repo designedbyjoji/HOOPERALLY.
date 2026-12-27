@@ -23,6 +23,7 @@
 	<key>UIAppFonts</key>
 	<array>
 		<string>DelaGothicOne-LiveScore.ttf</string>
+		<string>ChironHeiHK-B-LiveScore.otf</string>
 	</array>
 	<key>NSExtension</key>
 	<dict>

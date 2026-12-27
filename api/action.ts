@@ -11,6 +11,7 @@ import { json, readDevice, readSession } from './_lib/session.js'
 import { loadState } from './_lib/state.js'
 import { MusicLinkError, resolveMusicLink } from './_lib/music.js'
 import { markAway, pushIfAway, pushTo } from './_lib/push.js'
+import { countdownOf, endCountdowns, tokensOf, updateCountdowns } from './_lib/liveActivity.js'
 import { admins } from './_lib/admins.js'
 import { removePhoto, storePhoto } from './_lib/photos.js'
 
@@ -327,12 +328,17 @@ const actions: Record<string, Handler> = {
         end_time = ${g.endTime}, intensity = ${g.intensity}, capacity = ${g.capacity}, fee = ${g.fee}, notes = ${g.notes},
         is_private = ${g.isPrivate}
       where id = ${id} and host_id = ${me}`
+    // 球局倒數 on players' phones. Awaited: a serverless function may be frozen as soon as it responds; never throws.
+    await updateCountdowns(id)
   },
 
   async cancelGame(me, a) {
     const id = str(a, 'id')
+    // the 球局倒數 to tell, read before the game (and its tokens) are gone
+    const [countdown, tokens] = await Promise.all([countdownOf(id), tokensOf(id)])
     const rows = await db()`delete from games where id = ${id} and host_id = ${me} returning id`
     if (!rows.length) throw new Fail('只有發起人可以取消這個球局', 403)
+    await endCountdowns(tokens, countdown, true)
   },
 
   async joinGame(me, a) {
@@ -367,13 +373,36 @@ const actions: Record<string, Handler> = {
         tag: `join-${id}`,
       })
     }
+    if (added.length) await updateCountdowns(id)
   },
 
   async leaveGame(me, a) {
     const id = str(a, 'id')
-    await db()`
+    const left = await db()`
       delete from game_players p using games g
-      where p.game_id = g.id and g.id = ${id} and p.user_id = ${me} and g.host_id <> ${me}`
+      where p.game_id = g.id and g.id = ${id} and p.user_id = ${me} and g.host_id <> ${me}
+      returning p.user_id`
+    if (!left.length) return
+    // their own 球局倒數 comes down; everyone else's shows one player fewer
+    await endCountdowns(await tokensOf(id, me), await countdownOf(id))
+    await updateCountdowns(id)
+  },
+
+  /** 球局倒數: this phone's Live Activity for a game the player is in, so changes to the game reach it. */
+  async saveLiveActivity(me, a) {
+    const gameId = str(a, 'gameId')
+    const token = str(a, 'token', { min: 32, max: 400 })
+    if (!/^[0-9a-f]+$/i.test(token)) throw new Fail('token 不正確')
+    const sql = db()
+    const rows = await sql`
+      insert into live_activities (token, user_id, game_id)
+      select ${token}, ${me}, ${gameId}
+      where exists(select 1 from game_players where game_id = ${gameId} and user_id = ${me})
+      on conflict (token) do update set user_id = excluded.user_id, game_id = excluded.game_id
+      returning token`
+    if (!rows.length) throw new Fail('只能倒數你有參加的球局')
+    // countdowns end within a day of their game: clear out the old ones
+    await sql`delete from live_activities where created_at < now() - interval '2 days'`
   },
 
   async setResult(me, a) {

@@ -283,6 +283,16 @@ create table if not exists event_listings (
 create index if not exists event_listings_user on event_listings (user_id, created_at);
 create index if not exists event_listings_status on event_listings (status, reviewed_at);
 
+-- 球局倒數 (iOS Live Activity): the push token of each phone's countdown for a game its player is in,
+-- so joining, leaving, editing or cancelling the game updates it (api/_lib/liveActivity.ts).
+create table if not exists live_activities (
+  token      text primary key,
+  user_id    text not null references users (id) on delete cascade,
+  game_id    text not null references games (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create index if not exists live_activities_game on live_activities (game_id);
+
 -- Courts (Taipei). Update with: insert … on conflict (id) do update.
 insert into courts (id, name, address, lat, lng, indoor, hue) values
   ('c-daan', '大安運動中心', '台北市大安區辛亥路三段55號', 25.0207, 121.5456, true, 18),

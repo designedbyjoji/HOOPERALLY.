@@ -14,6 +14,7 @@ import { ALL_DISTRICTS } from './districts'
 import type { PlaceDetails } from './places'
 import { existingSubscription, handleTappedPush, isPushOn, subscribePush, unsubscribePush } from './push'
 import { apiUrl } from './native'
+import { useLiveGame } from './liveGame'
 
 const LOCATION_KEY = 'hooperally.location'
 
@@ -356,6 +357,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (me) rememberLastAccount(me)
   }, [me])
+
+  // 球局倒數 on the iPhone's Lock Screen and Dynamic Island (lib/liveGame.ts)
+  useLiveGame(db, meId, !loading, (gameId, token) => void act('saveLiveActivity', { gameId, token }))
 
   // Notifications: after signing in, tie this browser's subscription (if it has one) to the account.
   const [pushOn, setPushOn] = useState(false)

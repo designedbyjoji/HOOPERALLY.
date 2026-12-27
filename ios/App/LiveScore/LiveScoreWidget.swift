@@ -13,10 +13,11 @@ import AppIntents
 struct LiveScoreBundle: WidgetBundle {
     var body: some Widget {
         LiveScoreWidget()
+        LiveGameWidget()
     }
 }
 
-private enum Look {
+enum Look {
     static let away = Color(red: 0x16 / 255, green: 0x8a / 255, blue: 0xe2 / 255)
     static let home = Color(red: 0xbb / 255, green: 0x32 / 255, blue: 0x32 / 255)
     /// brighter team colours for text on the Dynamic Island's black
@@ -35,6 +36,8 @@ private enum Look {
     )
 
     static func display(_ size: CGFloat) -> Font { .custom("DelaGothicOne-Regular", size: size) }
+    /// 中文 in Chiron (the common characters are in the bundled font; rarer ones fall back to the system's)
+    static func chiron(_ size: CGFloat) -> Font { .custom("ChironHeiHK-Bold", size: size) }
 }
 
 /// The clock as it should look now: after the moment it stops by itself the activity goes stale,

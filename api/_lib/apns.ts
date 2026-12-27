@@ -8,6 +8,7 @@
  *   APNS_TEAM_ID  the team ID (defaults to the app's signing team)
  *   APNS_TOPIC    the bundle ID (defaults to com.hooperally.app)
  * Without APNS_KEY / APNS_KEY_ID, iOS pushes are skipped.
+ * Also updates the app's Live Activities (sendLiveActivity: 球局倒數, api/_lib/liveActivity.ts).
  */
 import { createPrivateKey, sign, type KeyObject } from 'node:crypto'
 import { connect, type ClientHttp2Session } from 'node:http2'
@@ -55,20 +56,29 @@ export interface ApnsMessage {
 /** 'sent', 'gone' (token no longer valid) or 'failed <status> <reason>'. */
 export type ApnsResult = string
 
-function post(session: ClientHttp2Session, token: string, body: string, tag?: string): Promise<{ status: number; reason?: string }> {
+const TOPIC = () => process.env.APNS_TOPIC || 'com.hooperally.app'
+
+interface Kind {
+  /** 'alert' for a notification, 'liveactivity' for a Live Activity update */
+  type: 'alert' | 'liveactivity'
+  /** Notifications with the same tag replace each other (one per chat). */
+  tag?: string
+}
+
+function post(session: ClientHttp2Session, token: string, body: string, kind: Kind): Promise<{ status: number; reason?: string }> {
   return new Promise((resolve, reject) => {
     const headers: Record<string, string> = {
       ':method': 'POST',
       ':path': `/3/device/${token}`,
       authorization: `bearer ${providerToken()}`,
-      'apns-topic': process.env.APNS_TOPIC || 'com.hooperally.app',
-      'apns-push-type': 'alert',
+      'apns-topic': kind.type === 'liveactivity' ? `${TOPIC()}.push-type.liveactivity` : TOPIC(),
+      'apns-push-type': kind.type,
       'apns-priority': '10',
       // A message older than a day isn't worth a notification (as with Web Push).
       'apns-expiration': String(Math.floor(Date.now() / 1000) + 60 * 60 * 24),
     }
-    // Notifications with the same tag replace each other (one per chat). At most 64 bytes.
-    if (tag) headers['apns-collapse-id'] = tag.slice(0, 64)
+    // At most 64 bytes.
+    if (kind.tag) headers['apns-collapse-id'] = kind.tag.slice(0, 64)
     const req = session.request(headers)
     let status = 0
     let data = ''
@@ -90,11 +100,11 @@ function post(session: ClientHttp2Session, token: string, body: string, tag?: st
   })
 }
 
-async function sendVia(origin: string, tokens: string[], body: string, tag?: string) {
+async function sendVia(origin: string, tokens: string[], body: string, kind: Kind) {
   const session = connect(origin)
   session.on('error', () => {})
   try {
-    return await Promise.all(tokens.map((t) => post(session, t, body, tag).catch((e: Error) => ({ status: 0, reason: e.message }))))
+    return await Promise.all(tokens.map((t) => post(session, t, body, kind).catch((e: Error) => ({ status: 0, reason: e.message }))))
   } finally {
     session.close()
   }
@@ -102,18 +112,31 @@ async function sendVia(origin: string, tokens: string[], body: string, tag?: str
 
 /** Send one message to several device tokens. Never throws. */
 export async function sendApns(tokens: string[], m: ApnsMessage): Promise<Map<string, ApnsResult>> {
-  const out = new Map<string, ApnsResult>()
-  if (!tokens.length || !apnsReady()) return out
   const body = JSON.stringify({
     aps: { alert: { title: m.title, body: m.body }, sound: 'default', ...(m.tag ? { 'thread-id': m.tag } : {}) },
     url: m.url,
     account: m.account,
   })
+  return sendAll(tokens, body, { type: 'alert', tag: m.tag })
+}
+
+/**
+ * Update (or end) Live Activities by their push tokens. `aps` is the payload's aps without the timestamp:
+ * { event: 'update' | 'end', 'content-state': {...}, 'dismissal-date'?, 'stale-date'? }. Never throws.
+ */
+export async function sendLiveActivity(tokens: string[], aps: Record<string, unknown>): Promise<Map<string, ApnsResult>> {
+  const body = JSON.stringify({ aps: { timestamp: Math.floor(Date.now() / 1000), ...aps } })
+  return sendAll(tokens, body, { type: 'liveactivity' })
+}
+
+async function sendAll(tokens: string[], body: string, kind: Kind): Promise<Map<string, ApnsResult>> {
+  const out = new Map<string, ApnsResult>()
+  if (!tokens.length || !apnsReady()) return out
   try {
-    const first = await sendVia(PRODUCTION, tokens, body, m.tag)
+    const first = await sendVia(PRODUCTION, tokens, body, kind)
     // A development token: production says BadDeviceToken, so try the sandbox with those.
     const retry = tokens.filter((_, i) => first[i].status === 400 && first[i].reason === 'BadDeviceToken')
-    const second = retry.length ? await sendVia(SANDBOX, retry, body, m.tag) : []
+    const second = retry.length ? await sendVia(SANDBOX, retry, body, kind) : []
     const results = new Map<string, { status: number; reason?: string }>()
     tokens.forEach((t, i) => results.set(t, first[i]))
     retry.forEach((t, i) => results.set(t, second[i]))
@@ -122,7 +145,7 @@ export async function sendApns(tokens: string[], m: ApnsMessage): Promise<Map<st
       // 410: the app was removed or notifications turned off. BadDeviceToken on both servers: never valid.
       else if (r.status === 410 || r.reason === 'BadDeviceToken' || r.reason === 'Unregistered') out.set(t, 'gone')
       else {
-        console.error('apns push failed', r.status, r.reason, `key ${process.env.APNS_KEY_ID?.length ?? 0} chars, team ${process.env.APNS_TEAM_ID || '357M7R5652'}`)
+        console.error(`apns ${kind.type} push failed`, r.status, r.reason, `key ${process.env.APNS_KEY_ID?.length ?? 0} chars, team ${process.env.APNS_TEAM_ID || '357M7R5652'}`)
         out.set(t, `failed ${r.status} ${r.reason ?? ''}`.trim())
       }
     }
