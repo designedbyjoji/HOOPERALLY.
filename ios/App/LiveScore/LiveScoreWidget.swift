@@ -113,7 +113,7 @@ private struct BoardView: View {
     let place: Place
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             HStack(alignment: .bottom, spacing: 0) {
                 TeamView(team: "away", score: s.away, place: place)
                 if s.clockOn {
@@ -125,8 +125,8 @@ private struct BoardView: View {
             }
             if place == .lock {
                 Text("HOOPERALLY.")
-                    .font(Look.display(11))
-                    .tracking(1.5)
+                    .font(Look.display(9))
+                    .tracking(1.2)
                     .foregroundStyle(.white.opacity(0.55))
             }
         }
