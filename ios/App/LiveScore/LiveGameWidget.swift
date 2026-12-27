@@ -41,9 +41,10 @@ struct LiveGameWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: GameCountdownAttributes.self) { context in
             LockView(s: context.state)
+                // the Lock Screen allows 160 pt of height: this comes to about 145
                 .padding(.horizontal, 20)
-                .padding(.top, 16)
-                .padding(.bottom, 10)
+                .padding(.top, 22)
+                .padding(.bottom, 14)
                 .background(brand)
                 .activityBackgroundTint(brand)
                 .activitySystemActionForegroundColor(.white)
@@ -182,13 +183,13 @@ private struct LockView: View {
         let phase = Phase(s)
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 5) {
                     Text(s.title)
-                        .font(Look.chironHeavy(22))
+                        .font(Look.chironHeavy(24))
                         .foregroundStyle(phase == .cancelled ? .white.opacity(0.6) : .white)
                         .strikethrough(phase == .cancelled)
                         .minimumScaleFactor(0.7)
-                        .padding(.bottom, 6)
+                        .padding(.bottom, 10)
                     Group {
                         Text(s.court)
                         Text("\(clock(s.start)) - \(clock(s.end))")
@@ -198,7 +199,7 @@ private struct LockView: View {
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)
-                VStack(alignment: .trailing, spacing: 10) {
+                VStack(alignment: .trailing, spacing: 14) {
                     Countdown(s: s, phase: phase, size: 20)
                     if phase != .cancelled {
                         Players(s: s, empty: Color.black.opacity(0.45))
@@ -211,7 +212,7 @@ private struct LockView: View {
                 .tracking(1.2)
                 .foregroundStyle(.white.opacity(0.5))
                 .frame(maxWidth: .infinity)
-                .padding(.top, 12)
+                .padding(.top, 20)
         }
     }
 }
