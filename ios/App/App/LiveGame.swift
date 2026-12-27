@@ -29,9 +29,12 @@ struct GameCountdownAttributes: ActivityAttributes {
 enum LiveGameActivity {
     static var all: [Activity<GameCountdownAttributes>] { Activity<GameCountdownAttributes>.activities }
 
-    /// Goes stale at the start (the view switches to the time left in the game) and again at the end.
+    /// Goes stale, so it is drawn again, at each moment its look changes: an hour before the start
+    /// (the collapsed island goes from "1h" to a running countdown), at the start, and at the end.
+    /// The server works out the same (api/_lib/liveActivity.ts, staleAt).
     static func content(_ s: GameCountdownAttributes.ContentState) -> ActivityContent<GameCountdownAttributes.ContentState> {
         let now = Date().timeIntervalSince1970
-        return ActivityContent(state: s, staleDate: Date(timeIntervalSince1970: now < s.start ? s.start : s.end))
+        let next = [s.start - 3600, s.start, s.end].first { $0 > now } ?? s.end
+        return ActivityContent(state: s, staleDate: Date(timeIntervalSince1970: next))
     }
 }

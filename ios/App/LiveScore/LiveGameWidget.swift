@@ -64,8 +64,13 @@ struct LiveGameWidget: Widget {
             } compactTrailing: {
                 CompactTime(s: s, phase: phase)
             } minimal: {
-                Image(systemName: "basketball.fill")
-                    .foregroundStyle(accent)
+                // sharing the island (a hotspot, a call…): the countdown in small, else the ball
+                if phase == .before {
+                    ShortTime(s: s, size: 9, width: 30)
+                } else {
+                    Image(systemName: "basketball.fill")
+                        .foregroundStyle(accent)
+                }
             }
             .widgetURL(URL(string: "hooperally://game/\(context.attributes.gameId)"))
             .keylineTint(accent)
@@ -115,18 +120,40 @@ private struct CompactTime: View {
     var body: some View {
         switch phase {
         case .before:
-            Text(timerInterval: Date()...max(Date(), s.startDate), countsDown: true)
-                .font(Look.display(13))
-                .monospacedDigit()
-                .multilineTextAlignment(.trailing)
-                .foregroundStyle(.white)
-                .frame(maxWidth: 62, alignment: .trailing)
+            ShortTime(s: s, size: 13, width: 46)
         case .playing:
             Text("進行中").font(Look.chiron(12)).foregroundStyle(accent)
         case .over:
             Text("結束").font(Look.chiron(12)).foregroundStyle(.white.opacity(0.6))
         case .cancelled:
             Text("取消").font(Look.chiron(12)).foregroundStyle(.white.opacity(0.6))
+        }
+    }
+}
+
+/// The time until the start, short enough for the collapsed island: "1h" with an hour or more to go
+/// (the activity is drawn again an hour before the start), then "56:49" counting down.
+private struct ShortTime: View {
+    let s: GameCountdownAttributes.ContentState
+    let size: CGFloat
+    /// a fixed width for the running countdown, or the island squeezes it away
+    let width: CGFloat
+
+    var body: some View {
+        let left = s.start - Date().timeIntervalSince1970
+        if left >= 3600 {
+            Text("\(Int(left / 3600))h")
+                .font(Look.display(size))
+                .foregroundStyle(.white)
+                .fixedSize()
+        } else {
+            Text(timerInterval: Date()...max(Date(), s.startDate), countsDown: true, showsHours: false)
+                .font(Look.display(size))
+                .monospacedDigit()
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.white)
+                .minimumScaleFactor(0.6)
+                .frame(width: width)
         }
     }
 }

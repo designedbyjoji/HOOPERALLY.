@@ -44,6 +44,15 @@ export async function countdownOf(gameId: string): Promise<GameCountdown | null>
   }
 }
 
+/**
+ * The next moment the countdown's look changes, when the phone draws it again: an hour before the start
+ * (the collapsed Dynamic Island goes from "1h" to a running countdown), the start, the end.
+ * The same as LiveGameActivity.content in the app.
+ */
+export function staleAt(s: GameCountdown, now = Date.now() / 1000): number {
+  return [s.start - 3600, s.start, s.end].find((t) => t > now) ?? s.end
+}
+
 /** The tokens of the countdowns for a game (optionally only one player's). */
 export async function tokensOf(gameId: string, userId?: string): Promise<string[]> {
   const rows = (userId
@@ -64,7 +73,7 @@ async function send(tokens: string[], aps: Record<string, unknown>) {
 export async function updateCountdowns(gameId: string): Promise<void> {
   try {
     const state = await countdownOf(gameId)
-    if (state) await send(await tokensOf(gameId), { event: 'update', 'content-state': state, 'stale-date': state.end })
+    if (state) await send(await tokensOf(gameId), { event: 'update', 'content-state': state, 'stale-date': staleAt(state) })
   } catch (e) {
     console.error('updateCountdowns failed', e)
   }
