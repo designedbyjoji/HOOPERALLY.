@@ -120,7 +120,7 @@ private struct CompactTime: View {
     var body: some View {
         switch phase {
         case .before:
-            ShortTime(s: s, size: 13, width: 46)
+            ShortTime(s: s, size: 16, width: 58)
         case .playing:
             Text("進行中").font(Look.chiron(12)).foregroundStyle(accent)
         case .over:
@@ -132,7 +132,7 @@ private struct CompactTime: View {
 }
 
 /// The time until the start, short enough for the collapsed island: "1h" with an hour or more to go
-/// (the activity is drawn again an hour before the start), then "56:49" counting down.
+/// (the activity is drawn again an hour before the start), then "56:49" counting down, in red.
 private struct ShortTime: View {
     let s: GameCountdownAttributes.ContentState
     let size: CGFloat
@@ -151,7 +151,7 @@ private struct ShortTime: View {
                 .font(Look.display(size))
                 .monospacedDigit()
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.white)
+                .foregroundStyle(accent)
                 .minimumScaleFactor(0.6)
                 .frame(width: width)
         }
