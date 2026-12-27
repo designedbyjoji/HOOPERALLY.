@@ -40,7 +40,7 @@ private func clock(_ t: Double) -> String {
 struct LiveGameWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: GameCountdownAttributes.self) { context in
-            LockView(s: context.state)
+            GameBoard(s: context.state, place: .lock)
                 .padding(.horizontal, 20)
                 .padding(.top, 22)
                 .padding(.bottom, 14)
@@ -52,32 +52,11 @@ struct LiveGameWidget: Widget {
             let s = context.state
             let phase = Phase(s)
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(s.title)
-                            .font(Look.chiron(15))
-                            .foregroundStyle(.white)
-                        Text(s.court)
-                            .font(Look.chiron(12))
-                            .foregroundStyle(.white.opacity(0.7))
-                    }
-                    .lineLimit(1)
-                    .padding(.leading, 4)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    Countdown(s: s, phase: phase, size: 22)
-                        .padding(.trailing, 4)
-                }
+                // the same board as the Lock Screen, below the camera, without the wordmark
                 DynamicIslandExpandedRegion(.bottom) {
-                    HStack(spacing: 10) {
-                        Text("\(clock(s.start)) - \(clock(s.end))")
-                            .font(Look.chiron(12))
-                            .foregroundStyle(.white.opacity(0.6))
-                        Spacer(minLength: 0)
-                        Players(s: s, empty: Color.white.opacity(0.2))
-                    }
-                    .padding(.horizontal, 4)
-                    .padding(.top, 6)
+                    GameBoard(s: s, place: .island)
+                        .padding(.horizontal, 6)
+                        .padding(.bottom, 4)
                 }
             } compactLeading: {
                 Image(systemName: "basketball.fill")
@@ -176,19 +155,26 @@ private struct Players: View {
     }
 }
 
-/// Lock Screen: the name and the countdown on top; the court, then the time with the spots taken beside it;
-/// the wordmark at the foot. About 154 pt high (the Lock Screen allows 160).
-private struct LockView: View {
+/// The name and the countdown on top; the court, then the time with the spots taken beside it.
+/// On the Lock Screen also the wordmark at the foot: about 154 pt high there (it allows 160).
+/// Expanded in the Dynamic Island: the same, a size smaller, on black.
+private struct GameBoard: View {
+    enum Place { case lock, island }
+
     let s: GameCountdownAttributes.ContentState
+    let place: Place
+
+    private var titleSize: CGFloat { place == .lock ? 24 : 20 }
 
     /// How far down 開打倒數 sits so its top lines up with the top of the name's letters.
     /// Chiron's line starts 1.16 em above the baseline; capitals reach 0.725 em and 漢字 0.855 em,
-    /// so the room above them is 10.4 pt (capitals at 24 pt) or 7.3 pt (漢字 at 24 pt), against
-    /// 4.0 pt above 開打倒數 at 13 pt.
+    /// so the room above them is 0.435 em (capitals) or 0.305 em (漢字) of the name's size, against
+    /// 3.4 pt above 開打倒數 (11 pt, 0.31 em).
     private var countdownDrop: CGFloat {
         let first = s.title.unicodeScalars.first { !$0.properties.isWhitespace }
         let hanzi = first.map { (0x2E80...0x9FFF).contains($0.value) || (0xF900...0xFAFF).contains($0.value) } ?? false
-        return hanzi ? 3.3 : 6.4
+        let room = (hanzi ? 0.305 : 0.435) * titleSize
+        return max(0, room - 3.4)
     }
 
     var body: some View {
@@ -196,7 +182,7 @@ private struct LockView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
                 Text(s.title)
-                    .font(Look.chironHeavy(24))
+                    .font(Look.chironHeavy(titleSize))
                     .foregroundStyle(phase == .cancelled ? .white.opacity(0.6) : .white)
                     .strikethrough(phase == .cancelled)
                     .lineLimit(1)
@@ -216,16 +202,18 @@ private struct LockView: View {
                     .foregroundStyle(.white.opacity(0.6))
                 Spacer(minLength: 0)
                 if phase != .cancelled {
-                    Players(s: s, empty: Color.black.opacity(0.45))
+                    Players(s: s, empty: place == .lock ? Color.black.opacity(0.45) : Color.white.opacity(0.2))
                 }
             }
             .padding(.top, 5)
-            Text("HOOPERALLY.")
-                .font(Look.display(8))
-                .tracking(1.2)
-                .foregroundStyle(.white.opacity(0.5))
-                .frame(maxWidth: .infinity)
-                .padding(.top, 12)
+            if place == .lock {
+                Text("HOOPERALLY.")
+                    .font(Look.display(8))
+                    .tracking(1.2)
+                    .foregroundStyle(.white.opacity(0.5))
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 12)
+            }
         }
     }
 }
