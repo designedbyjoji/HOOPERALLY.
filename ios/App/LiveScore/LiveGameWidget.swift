@@ -1,28 +1,41 @@
 import SwiftUI
 import WidgetKit
 import ActivityKit
+import AppIntents
 
 /// 球局倒數: the next game the player is in, on the Lock Screen and in the Dynamic Island.
-/// Before the start: the time until it starts; during the game: the time left; then 已結束.
-/// A cancelled game says so until the countdown goes away. Tapping it opens the game.
+/// Before the start: the time until it starts; during the game: 進行中; after it: W / L buttons to report
+/// the result (iOS 17), then the result, for half an hour. A cancelled game says so until the countdown
+/// goes away. Tapping it opens the game.
 /// State: ios/App/App/LiveGame.swift; started by the page, updated by the server's pushes.
 
-private enum Phase {
-    case before, playing, over, cancelled
+private enum Phase: Equatable {
+    /// after the game: `report` until W / L is tapped, then `reported`
+    case before, playing, report, reported(win: Bool), cancelled
 
     init(_ s: GameCountdownAttributes.ContentState, now: Date = Date()) {
         if s.cancelled { self = .cancelled }
         else if now < s.startDate { self = .before }
         else if now < s.endDate { self = .playing }
-        else { self = .over }
+        else if let r = s.result { self = .reported(win: r == "win") }
+        else { self = .report }
     }
 
     var label: String {
         switch self {
         case .before: return "開打倒數"
         case .playing: return "已開打"
-        case .over: return "球局已結束"
+        case .report: return "回報戰績"
+        case .reported: return "已回報"
         case .cancelled: return "球局已取消"
+        }
+    }
+
+    /// the app's card grey (from the start on), instead of the brand red
+    var grey: Bool {
+        switch self {
+        case .playing, .report, .reported: return true
+        default: return false
         }
     }
 }
@@ -41,6 +54,9 @@ private let liveStroke = AngularGradient(
     center: .center
 )
 private let accent = Color(red: 0xe8 / 255, green: 0x5a / 255, blue: 0x5a / 255)
+/// 我的戰績's W and L (.wl-mark in index.css)
+private let winColor = Color(red: 0x5f / 255, green: 0xd2 / 255, blue: 0x7a / 255)
+private let lossColor = Color(red: 0xd9 / 255, green: 0x41 / 255, blue: 0x3a / 255)
 
 private func clock(_ t: Double) -> String {
     let f = DateFormatter()
@@ -52,16 +68,17 @@ private func clock(_ t: Double) -> String {
 struct LiveGameWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: GameCountdownAttributes.self) { context in
-            let live = Phase(context.state) == .playing
-            GameBoard(s: context.state, place: .lock)
+            let phase = Phase(context.state)
+            let live = phase == .playing
+            GameBoard(s: context.state, ids: context.attributes, place: .lock)
                 .padding(.horizontal, 20)
                 .padding(.top, 22)
                 .padding(.bottom, 14)
-                .background(live ? surface : brand)
+                .background(phase.grey ? surface : brand)
                 .overlay {
                     if live { ContainerRelativeShape().strokeBorder(liveStroke, lineWidth: 2) }
                 }
-                .activityBackgroundTint(live ? surface : brand)
+                .activityBackgroundTint(phase.grey ? surface : brand)
                 .activitySystemActionForegroundColor(.white)
                 .widgetURL(URL(string: "hooperally://game/\(context.attributes.gameId)"))
         } dynamicIsland: { context in
@@ -70,7 +87,7 @@ struct LiveGameWidget: Widget {
             return DynamicIsland {
                 // the same board as the Lock Screen, below the camera, without the wordmark
                 DynamicIslandExpandedRegion(.bottom) {
-                    GameBoard(s: s, place: .island)
+                    GameBoard(s: s, ids: context.attributes, place: .island)
                         .padding(.horizontal, 6)
                         .padding(.bottom, 4)
                 }
@@ -94,9 +111,10 @@ struct LiveGameWidget: Widget {
     }
 }
 
-/// The label over the big time: until the start, until the end, or that it's over / cancelled.
+/// The label over the big time: until the start, 進行中, the W / L buttons, the result, or cancelled.
 private struct Countdown: View {
     let s: GameCountdownAttributes.ContentState
+    let ids: GameCountdownAttributes
     let phase: Phase
     let size: CGFloat
     /// between the label and the time
@@ -113,7 +131,13 @@ private struct Countdown: View {
                     Text(timerInterval: Date()...max(Date(), s.startDate), countsDown: true)
                 case .playing:
                     Text("進行中").font(Look.chironHeavy(size))
-                case .over, .cancelled:
+                case .report:
+                    ResultButtons(ids: ids)
+                case .reported(let win):
+                    Text(win ? "W" : "L")
+                        .font(Look.chironHeavy(size + 6))
+                        .foregroundStyle(win ? winColor : lossColor)
+                case .cancelled:
                     Text("—")
                 }
             }
@@ -128,6 +152,35 @@ private struct Countdown: View {
     }
 }
 
+/// W and L, as in 我的戰績: tapping one reports the game (LiveGameResultIntent, in the app's process).
+/// Before iOS 17 a Live Activity has no buttons: it says to report in the app.
+private struct ResultButtons: View {
+    let ids: GameCountdownAttributes
+
+    var body: some View {
+        if #available(iOS 17.0, *) {
+            HStack(spacing: 8) {
+                mark("W", "win", winColor)
+                mark("L", "loss", lossColor)
+            }
+        } else {
+            Text("請到 App 回報").font(Look.chiron(13)).foregroundStyle(.white)
+        }
+    }
+
+    @available(iOS 17.0, *)
+    private func mark(_ letter: String, _ result: String, _ color: Color) -> some View {
+        Button(intent: LiveGameResultIntent(gameId: ids.gameId, userId: ids.userId, result: result)) {
+            Text(letter)
+                .font(Look.chironHeavy(22))
+                .foregroundStyle(color)
+                .frame(width: 48, height: 32)
+                .background(Capsule().fill(Color.white.opacity(0.1)))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// Collapsed Dynamic Island, right of the camera: the running time, or a word.
 private struct CompactTime: View {
     let s: GameCountdownAttributes.ContentState
@@ -139,8 +192,10 @@ private struct CompactTime: View {
             ShortTime(s: s, size: 16, width: 58)
         case .playing:
             Text("進行中").font(Look.chiron(12)).foregroundStyle(accent)
-        case .over:
-            Text("結束").font(Look.chiron(12)).foregroundStyle(.white.opacity(0.6))
+        case .report:
+            Text("回報").font(Look.chiron(12)).foregroundStyle(accent)
+        case .reported(let win):
+            Text(win ? "W" : "L").font(Look.chironHeavy(15)).foregroundStyle(win ? winColor : lossColor)
         case .cancelled:
             Text("取消").font(Look.chiron(12)).foregroundStyle(.white.opacity(0.6))
         }
@@ -208,6 +263,7 @@ private struct GameBoard: View {
     enum Place { case lock, island }
 
     let s: GameCountdownAttributes.ContentState
+    let ids: GameCountdownAttributes
     let place: Place
 
     private var titleSize: CGFloat { place == .lock ? 24 : 20 }
@@ -234,7 +290,7 @@ private struct GameBoard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
-                Countdown(s: s, phase: phase, size: 20, gap: 8)
+                Countdown(s: s, ids: ids, phase: phase, size: 20, gap: phase == .report ? 6 : 8)
                     .padding(.top, countdownDrop)
             }
             Text(s.court)
@@ -248,7 +304,7 @@ private struct GameBoard: View {
                     .foregroundStyle(.white.opacity(0.6))
                 Spacer(minLength: 0)
                 if phase != .cancelled {
-                    Players(s: s, empty: place == .lock && phase != .playing ? Color.black.opacity(0.45) : Color.white.opacity(0.2))
+                    Players(s: s, empty: place == .lock && !phase.grey ? Color.black.opacity(0.45) : Color.white.opacity(0.2))
                 }
             }
             .padding(.top, 5)

@@ -1,5 +1,6 @@
 import Foundation
 import ActivityKit
+import AppIntents
 
 /// 球局倒數 on the Lock Screen and in the Dynamic Island (Live Activity) for the next game the player is in.
 /// Built into both the app and the LiveScore widget extension (which draws it, LiveGameWidget.swift).
@@ -17,12 +18,16 @@ struct GameCountdownAttributes: ActivityAttributes {
         var capacity: Int
         /// the host cancelled it: shown for a while, then gone
         var cancelled: Bool
+        /// after the game: "win" / "loss" once reported with the W / L buttons (missing from the server's pushes)
+        var result: String?
 
         var startDate: Date { Date(timeIntervalSince1970: start) }
         var endDate: Date { Date(timeIntervalSince1970: end) }
     }
 
     var gameId: String
+    /// the account in the game (several can be signed in on a phone): W / L reports for it
+    var userId: String
 }
 
 @available(iOS 16.2, *)
@@ -36,5 +41,46 @@ enum LiveGameActivity {
         let now = Date().timeIntervalSince1970
         let next = [s.start - 3600, s.start, s.end].first { $0 > now } ?? s.end
         return ActivityContent(state: s, staleDate: Date(timeIntervalSince1970: next))
+    }
+}
+
+// MARK: - W / L after the game (iOS 17): runs in the app's process, even when the app isn't open.
+
+@available(iOS 17.0, *)
+struct LiveGameResultIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "回報戰績"
+    static var isDiscoverable = false
+
+    @Parameter(title: "球局") var gameId: String
+    @Parameter(title: "帳號") var userId: String
+    @Parameter(title: "結果") var result: String
+
+    init() {}
+    init(gameId: String, userId: String, result: String) {
+        self.gameId = gameId
+        self.userId = userId
+        self.result = result
+    }
+
+    /// The same setResult the page sends (signed in with the app's session cookie, kept by CapacitorCookies),
+    /// then the countdown shows it and goes away half an hour later.
+    func perform() async throws -> some IntentResult {
+        var req = URLRequest(url: URL(string: "https://hooperally.com/api/action")!)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "content-type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: [
+            "type": "setResult", "gameId": gameId, "userId": userId, "result": result,
+        ])
+        req.timeoutInterval = 15
+        let (data, response) = try await URLSession.shared.data(for: req)
+        let ok = (response as? HTTPURLResponse)?.statusCode == 200
+            && ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["ok"] as? Bool == true
+        guard ok else { return .result() }
+        for activity in LiveGameActivity.all where activity.attributes.gameId == gameId {
+            var state = activity.content.state
+            state.result = result
+            await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(30 * 60)))
+        }
+        return .result()
     }
 }

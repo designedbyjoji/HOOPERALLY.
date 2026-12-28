@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import type { DB, Game } from '../types'
-import { upcomingOf } from './selectors'
+import { gamesOf, upcomingOf } from './selectors'
 import { gameEnd, gameStart } from './utils'
 
 /**
  * 球局倒數 on the iPhone's Lock Screen and Dynamic Island (Live Activity) for the next game the player
- * is in: up from COUNTDOWN_MS before the start until the game ends. The app can only start it while
- * it is open, so it appears the first time the app is opened in that window.
+ * is in: up from COUNTDOWN_MS before the start until the game ends, then with W / L buttons to report
+ * the result until it is reported (or REPORT_MS has passed). The app can only start it while it is open,
+ * so it appears the first time the app is opened in that window.
  * Native code: ios/App/App/LiveGame.swift, LiveGamePlugin.swift, ios/App/LiveScore/LiveGameWidget.swift.
  * Its push token goes to the server (saveLiveActivity), which updates it when the game changes
  * (api/_lib/liveActivity.ts).
@@ -15,6 +16,8 @@ import { gameEnd, gameStart } from './utils'
 
 /** How long before the start the countdown appears. */
 export const COUNTDOWN_MS = 3 * 60 * 60 * 1000
+/** How long after the end it still asks for the result (a Live Activity lasts 8 hours at most anyway). */
+export const REPORT_MS = 4 * 60 * 60 * 1000
 
 /** The countdown's content: the Swift ContentState, the same as the server sends. */
 interface CountdownState {
@@ -29,7 +32,7 @@ interface CountdownState {
 }
 
 interface LiveGame {
-  show(o: { gameId: string; state: CountdownState }): Promise<{ shown: boolean }>
+  show(o: { gameId: string; userId: string; state: CountdownState }): Promise<{ shown: boolean }>
   end(): Promise<void>
   addListener(event: 'token', cb: (e: { gameId: string; token: string }) => void): Promise<PluginListenerHandle>
   addListener(event: 'open', cb: (e: { hash: string }) => void): Promise<PluginListenerHandle>
@@ -38,9 +41,19 @@ interface LiveGame {
 const plugin = registerPlugin<LiveGame>('LiveGame')
 const hasLiveGame = Capacitor.getPlatform() === 'ios' && Capacitor.isPluginAvailable('LiveGame')
 
-/** The game to count down to now, if any: the player's soonest that starts within COUNTDOWN_MS or is being played. */
+/**
+ * The game to show now, if any: the player's soonest that starts within COUNTDOWN_MS or is being played;
+ * else the one that ended last, within REPORT_MS, whose result they haven't reported.
+ */
 export function countdownGame(db: DB, userId: string, now = Date.now()): Game | undefined {
-  return upcomingOf(db, userId).find((g) => gameStart(g).getTime() - now <= COUNTDOWN_MS && gameEnd(g).getTime() > now)
+  const next = upcomingOf(db, userId).find((g) => gameStart(g).getTime() - now <= COUNTDOWN_MS && gameEnd(g).getTime() > now)
+  if (next) return next
+  return gamesOf(db, userId)
+    .filter((g) => {
+      const end = gameEnd(g).getTime()
+      return end <= now && now - end < REPORT_MS && !db.results.some((r) => r.userId === userId && r.gameId === g.id)
+    })
+    .sort((a, b) => gameEnd(b).getTime() - gameEnd(a).getTime())[0]
 }
 
 function stateOf(db: DB, g: Game): CountdownState {
@@ -101,9 +114,9 @@ export function useLiveGame(db: DB, userId: string | null, ready: boolean, save:
       return
     }
     const state = stateOf(db, g)
-    const key = JSON.stringify([g.id, state])
+    const key = JSON.stringify([g.id, userId, state])
     if (key === last.current) return
     last.current = key
-    plugin.show({ gameId: g.id, state }).catch(() => {})
+    plugin.show({ gameId: g.id, userId: userId!, state }).catch(() => {})
   }, [db, userId, ready, tick])
 }

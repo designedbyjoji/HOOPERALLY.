@@ -3,7 +3,7 @@ import ActivityKit
 import Capacitor
 
 /// The page's side of 球局倒數 (LiveGame.swift):
-/// - `show({ gameId, state })`: start the countdown for that game, or update it (one game at a time:
+/// - `show({ gameId, userId, state })`: start the countdown for that game, or update it (one game at a time:
 ///   a countdown for another game is taken down).
 /// - `end()`: take it down (no game coming up).
 /// Events: `token` { gameId, token } — the push token the server updates it with (api saveLiveActivity);
@@ -57,6 +57,7 @@ public class LiveGamePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func show(_ call: CAPPluginCall) {
         guard #available(iOS 16.2, *) else { return call.resolve(["shown": false]) }
         guard let gameId = call.getString("gameId"),
+              let userId = call.getString("userId"),
               let raw = call.getObject("state"),
               let data = try? JSONSerialization.data(withJSONObject: raw),
               let state = try? JSONDecoder().decode(GameCountdownAttributes.ContentState.self, from: data) else {
@@ -65,7 +66,7 @@ public class LiveGamePlugin: CAPPlugin, CAPBridgedPlugin {
         Task {
             var current: Activity<GameCountdownAttributes>?
             for activity in LiveGameActivity.all {
-                if activity.attributes.gameId == gameId && current == nil { current = activity }
+                if activity.attributes.gameId == gameId && activity.attributes.userId == userId && current == nil { current = activity }
                 else { await activity.end(nil, dismissalPolicy: .immediate) }
             }
             if let activity = current {
@@ -76,7 +77,7 @@ public class LiveGamePlugin: CAPPlugin, CAPBridgedPlugin {
             guard ActivityAuthorizationInfo().areActivitiesEnabled else { return call.resolve(["shown": false]) }
             do {
                 let activity = try Activity.request(
-                    attributes: GameCountdownAttributes(gameId: gameId),
+                    attributes: GameCountdownAttributes(gameId: gameId, userId: userId),
                     content: LiveGameActivity.content(state),
                     pushType: .token
                 )

@@ -407,6 +407,13 @@ const actions: Record<string, Handler> = {
 
   async setResult(me, a) {
     const gameId = str(a, 'gameId')
+    // 球局倒數's W / L buttons (iOS Live Activity) report for the account whose game it is, which may not be
+    // the one active on the phone (多帳號): only an account signed in on this device (from the cookie, below).
+    if (a.userId !== undefined && a.userId !== me) {
+      const userId = str(a, 'userId')
+      if (!((a.deviceAccounts as string[] | undefined) ?? []).includes(userId)) throw new Fail('這個帳號沒有登入這支手機', 403)
+      me = userId
+    }
     const sql = db()
     if (a.result === null) {
       await sql`delete from results where user_id = ${me} and game_id = ${gameId}`
@@ -995,8 +1002,9 @@ export async function POST(request: Request): Promise<Response> {
     return json({ ok: true })
   }
 
-  // Push subscriptions cover every account signed in on this device (多帳號): those come from the cookie, not the client.
-  if (args && (args.type === 'savePushSubscription' || args.type === 'removePushSubscription')) {
+  // Push subscriptions cover every account signed in on this device (多帳號), and a Live Activity's W / L may report for
+  // any of them: those come from the cookie, not the client.
+  if (args && (args.type === 'savePushSubscription' || args.type === 'removePushSubscription' || (args.type === 'setResult' && args.userId !== undefined))) {
     args.deviceAccounts = (await readDevice(request)).accounts.map((x) => x.userId)
   }
   const handler = typeof args?.type === 'string' && Object.hasOwn(actions, args.type) ? actions[args.type] : null
