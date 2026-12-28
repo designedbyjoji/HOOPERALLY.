@@ -13,7 +13,9 @@ private enum Phase: Equatable {
     /// after the game: `report` until W / L is tapped, then `reported`
     case before, playing, report, reported(win: Bool), cancelled
 
-    init(_ s: GameCountdownAttributes.ContentState, now: Date = Date()) {
+    /// `now` a second ahead: the redraw at the start (the stale date) can come a moment early,
+    /// and would then draw the countdown at 0:00 again
+    init(_ s: GameCountdownAttributes.ContentState, now: Date = Date().addingTimeInterval(1)) {
         if s.cancelled { self = .cancelled }
         else if now < s.startDate { self = .before }
         else if now < s.endDate { self = .playing }

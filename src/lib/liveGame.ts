@@ -118,7 +118,10 @@ export function useLiveGame(db: DB, userId: string | null, ready: boolean, save:
       return
     }
     const state = stateOf(db, g)
-    const key = JSON.stringify([g.id, userId, state])
+    // the phase too: at the start and the end it must be drawn again, though nothing in it changed
+    const now = Date.now() / 1000
+    const phase = now < state.start ? 'before' : now < state.end ? 'playing' : 'after'
+    const key = JSON.stringify([g.id, userId, state, phase])
     if (key === last.current) return
     last.current = key
     plugin.show({ gameId: g.id, userId: userId!, state }).catch(() => {})

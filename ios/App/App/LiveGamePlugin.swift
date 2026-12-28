@@ -70,8 +70,10 @@ public class LiveGamePlugin: CAPPlugin, CAPBridgedPlugin {
                 else { await activity.end(nil, dismissalPolicy: .immediate) }
             }
             if let activity = current {
-                // nothing new: leave it be (the page calls this on every refresh)
-                if activity.content.state != state { await activity.update(LiveGameActivity.content(state)) }
+                // nothing new: leave it be (the page calls this on every refresh). Past its stale date
+                // (it started or ended, and the system may not have drawn it again): draw it again.
+                let stale = activity.content.staleDate.map { $0 <= Date() } ?? false
+                if activity.content.state != state || stale { await activity.update(LiveGameActivity.content(state)) }
                 return call.resolve(["shown": true])
             }
             guard ActivityAuthorizationInfo().areActivitiesEnabled else { return call.resolve(["shown": false]) }
