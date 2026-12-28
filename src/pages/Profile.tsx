@@ -16,7 +16,8 @@ import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { MyShelves, PlayerShelves } from '../components/ProfileShelves'
 import { AppleLogo, FigmaBackEnd, FigmaBillboard, FigmaBlock, FigmaCamera, FigmaAboutDev, FigmaContactDev, FigmaCourt, FigmaGear, FigmaInvite, FigmaNotifications, FigmaPrivacy, FigmaTerms, FigmaVersion, IconAccount, IconBack, IconClose, IconMenu, IconMore, IconPinSolid, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
-import { AboutDevSheet, BlockedSheet } from '../components/SettingsSheets'
+import { AboutDevSheet, BlockedSheet, LiveActivitiesSheet } from '../components/SettingsSheets'
+import { hasLiveActivities, setLiveAll, useLivePrefs } from '../lib/livePrefs'
 import { isNative, SITE_ORIGIN } from '../lib/native'
 import { currentPosition } from '../lib/geo'
 import { ProfileSkeleton } from '../components/Loader'
@@ -130,8 +131,8 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
   const nav = useNavigate()
   const { confirm, toast } = useUI()
   const [deleting, setDeleting] = useState(false)
-  /** 已封鎖的用戶 or 關於開發者, open over 設定與動態 */
-  const [sub, setSub] = useState<'blocked' | 'about' | null>(null)
+  /** 已封鎖的用戶, 動態島 or 關於開發者, open over 設定與動態 */
+  const [sub, setSub] = useState<'blocked' | 'live' | 'about' | null>(null)
   const admin = isAdmin(me.id)
 
   useEffect(() => {
@@ -212,6 +213,7 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
             <span className="sg-icon"><FigmaBlock /></span>已封鎖的用戶
             {(db.blocked?.length ?? 0) > 0 && <span className="sg-value">{db.blocked!.length}</span>}
           </button>
+          {hasLiveActivities && <LiveActivitiesItem onOpen={() => setSub('live')} />}
         </SgGroup>
 
         <SgGroup id="support" title="支援與條款">
@@ -249,6 +251,7 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
       </div>
     </div>
     {sub === 'blocked' && <BlockedSheet onClose={() => setSub(null)} />}
+    {sub === 'live' && <LiveActivitiesSheet onClose={() => setSub(null)} />}
     {sub === 'about' && <AboutDevSheet onClose={() => setSub(null)} />}
     </>
   )
@@ -284,6 +287,29 @@ function SgGroup({ id, title, className, children }: { id: string; title: string
         <div className={'sg-body-in' + (className ? ' ' + className : '')}>{children}</div>
       </div>
     </section>
+  )
+}
+
+/**
+ * 動態島 (iOS app only): the switch turns every Live Activity on or off; the row itself opens a sheet
+ * with a switch for each kind.
+ */
+function LiveActivitiesItem({ onOpen }: { onOpen: () => void }) {
+  const { any } = useLivePrefs()
+  return (
+    <div className="sg-item sg-item-split">
+      <button type="button" className="sg-item-open" onClick={onOpen}>
+        <span className="sg-icon">
+          <svg width="34" height="14" viewBox="0 0 34 14" fill="none" aria-hidden>
+            <rect x="1" y="1" width="32" height="12" rx="6" stroke="currentColor" strokeWidth="1.8" />
+          </svg>
+        </span>
+        動態島
+      </button>
+      <button type="button" className={'toggle' + (any ? ' on' : '')} role="switch" aria-checked={any} aria-label="動態島" onClick={() => setLiveAll(!any)}>
+        <i />
+      </button>
+    </div>
   )
 }
 

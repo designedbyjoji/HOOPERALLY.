@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { liveOn, onLivePrefs } from './livePrefs'
 
 /**
  * 計分版 on the Lock Screen and in the Dynamic Island (iOS Live Activity).
@@ -34,11 +35,28 @@ const plugin = registerPlugin<LiveScore>('LiveScore')
 
 export const hasLiveScore = Capacitor.getPlatform() === 'ios' && Capacitor.isPluginAvailable('LiveScore')
 
+/** The last state the page sent, to show again if 動態島 › 計分版 is turned back on while it is open. */
+let lastState: LiveScoreState | null = null
+
+/** Shown only while 動態島 › 計分版 in 設定與動態 is on. */
 export function showLiveScore(state: LiveScoreState) {
-  if (hasLiveScore) plugin.update({ state }).catch(() => {})
+  lastState = state
+  if (hasLiveScore && liveOn('scoreboard')) plugin.update({ state }).catch(() => {})
+}
+
+if (hasLiveScore) {
+  let was = liveOn('scoreboard')
+  onLivePrefs(() => {
+    const on = liveOn('scoreboard')
+    if (on === was) return
+    was = on
+    if (!on) plugin.end().catch(() => {})
+    else if (lastState) plugin.update({ state: lastState }).catch(() => {})
+  })
 }
 
 export function endLiveScore() {
+  lastState = null
   if (hasLiveScore) plugin.end().catch(() => {})
 }
 

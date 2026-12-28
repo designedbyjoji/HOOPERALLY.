@@ -3,6 +3,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor
 import type { DB, Game } from '../types'
 import { gamesOf, upcomingOf } from './selectors'
 import { gameEnd, gameStart } from './utils'
+import { useLivePrefs } from './livePrefs'
 
 /**
  * 球局倒數 on the iPhone's Lock Screen and Dynamic Island (Live Activity) for the next game the player
@@ -103,10 +104,13 @@ export function useLiveGame(db: DB, userId: string | null, ready: boolean, save:
     }
   }, [])
 
+  // 動態島 › 球局倒數 in 設定與動態 turned off: take it down and start none
+  const { countdown: allowed } = useLivePrefs()
+
   useEffect(() => {
     // not before the first load: the countdown up from before would be taken down and started again
     if (!hasLiveGame || !ready) return
-    const g = userId ? countdownGame(db, userId) : undefined
+    const g = userId && allowed ? countdownGame(db, userId) : undefined
     if (!g) {
       // once on start-up too: a countdown left over from before can't be told apart until then
       if (last.current !== '') plugin.end().catch(() => {})
@@ -118,5 +122,5 @@ export function useLiveGame(db: DB, userId: string | null, ready: boolean, save:
     if (key === last.current) return
     last.current = key
     plugin.show({ gameId: g.id, userId: userId!, state }).catch(() => {})
-  }, [db, userId, ready, tick])
+  }, [db, userId, ready, tick, allowed])
 }

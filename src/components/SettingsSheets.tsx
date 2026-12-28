@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../lib/store'
+import { LIVE_KINDS, setLiveKind, useLivePrefs } from '../lib/livePrefs'
 import { Avatar, useUI } from './ui'
 import { IconClose } from './Icons'
 import dbjSvg from '../assets/DBJ.svg'
@@ -91,6 +92,34 @@ export function AboutDevSheet({ onClose }: { onClose: () => void }) {
           關注 @jojicoltd
         </a>
         <p className="sg-dev-copy">© 2026 Designed by Joji. All Rights Reserved.</p>
+      </div>
+    </SubSheet>
+  )
+}
+
+/** 動態島: a switch for each kind of Live Activity (球局倒數, 計分版). */
+export function LiveActivitiesSheet({ onClose }: { onClose: () => void }) {
+  const prefs = useLivePrefs()
+  return (
+    <SubSheet title="動態島" onClose={onClose}>
+      <p className="sg-note">選擇要在動態島與鎖定畫面顯示哪些即時動態。</p>
+      <div className="sg-live">
+        {LIVE_KINDS.map(({ kind, label, hint }) => (
+          <button
+            key={kind}
+            type="button"
+            className="sg-item sg-live-item"
+            role="switch"
+            aria-checked={prefs[kind]}
+            onClick={() => setLiveKind(kind, !prefs[kind])}
+          >
+            <span className="sg-live-text">
+              {label}
+              <small>{hint}</small>
+            </span>
+            <span className={'toggle' + (prefs[kind] ? ' on' : '')} aria-hidden><i /></span>
+          </button>
+        ))}
       </div>
     </SubSheet>
   )

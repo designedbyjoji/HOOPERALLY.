@@ -2531,6 +2531,15 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .sg-icon { flex: none; display: grid; place-items: center; width: 44px; height: 32px; color: #fff; }
 .sg-value { margin-left: auto; font-size: 15px; font-weight: 700; letter-spacing: .08em; color: rgb(255 255 255 / .6); }
 .sg-item .toggle { margin-left: auto; }
+/* 動態島: the row opens its sheet, the switch beside it turns it all on or off */
+.sg-item-split:active { opacity: 1 !important; }
+.sg-item-open { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 16px; font: inherit; letter-spacing: inherit; color: inherit; text-align: left; -webkit-tap-highlight-color: transparent; }
+.sg-item-open:active { opacity: .6; }
+.sg-note { margin: 14px 0 6px; font-size: 13px; line-height: 1.7; letter-spacing: .04em; color: rgb(255 255 255 / .55); }
+.sg-live { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.sg-live-item { min-height: 64px; }
+.sg-live-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.sg-live-text small { font-size: 12.5px; font-weight: 500; line-height: 1.5; letter-spacing: .04em; color: rgb(255 255 255 / .5); }
 .sg-sign { gap: 14px; padding-top: 4px; }
 .sg-link { align-self: flex-start; padding: 4px 0; font-size: 15px; font-weight: 700; letter-spacing: .1em; }
 .sg-link.add { color: #5b8cff; }
