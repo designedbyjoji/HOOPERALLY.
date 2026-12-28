@@ -1873,6 +1873,13 @@ function useNativeRecorder(): ReturnType<typeof useRecorder> {
       const go = await confirm({ title: '無法使用麥克風', message: '請到 iPhone「設定 › HOOPERALLY. › 麥克風」允許。要錄沒有聲音的影片嗎？', confirmText: '只錄畫面' })
       if (!go) return setPhase('idle')
     }
+    // the camera giving pictures first (started over if something cut it off)
+    const { ok } = await camPlugin.resume().catch(() => ({ ok: false }))
+    if (!ok) {
+      setPhase('idle')
+      toast('相機沒有畫面，請返回後重新開啟賽事錄影')
+      return
+    }
     await lockTurn()
     try {
       const { path } = await camPlugin.record()

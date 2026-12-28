@@ -24,7 +24,7 @@ interface GameCam {
   setQuality(o: Quality): Promise<QualityState>
   stop(): Promise<void>
   pause(): Promise<void>
-  resume(): Promise<void>
+  resume(): Promise<{ ok: boolean }>
   layout(o: { x: number; y: number; w: number; h: number; vw: number }): Promise<void>
   zoom(o: { z: number }): Promise<{ z: number }>
   brand(o: { png: string; x: number; y: number; frameH: number }): Promise<void>

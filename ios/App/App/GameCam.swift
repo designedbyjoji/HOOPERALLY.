@@ -59,6 +59,12 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
     private let audioOut = AVCaptureAudioDataOutput()
     private var device: AVCaptureDevice?
     private var configured = false
+    /// sessionQueue: whether the camera should be giving pictures now (not resting, not closed)
+    private var wantRunning = false
+    /// dataQueue: when the camera last gave a picture (CACurrentMediaTime)
+    private var lastFrame: CFTimeInterval = 0
+    private var lastRestart: CFTimeInterval = 0
+    private var watchdog: DispatchSourceTimer?
     private var hasAudio = false
     /// the camera's zoom factor at "1×" (with an ultra-wide built in, its own 1 is the ultra-wide's 0.5×)
     private var base: CGFloat = 1
@@ -128,7 +134,10 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
                     }
                     if !self.recording { self.apply(want) }
                     self.takeAudio()
+                    self.wantRunning = true
+                    self.dataQueue.sync { self.lastFrame = CACurrentMediaTime() }
                     if !self.session.isRunning { self.session.startRunning() }
+                    self.watch()
                     let zooms = self.zooms()
                     DispatchQueue.main.async {
                         self.showPreview()
@@ -253,11 +262,15 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         }
     }
 
-    /** The microphone on, the page's own sounds still out of the speaker; and back as it was. */
+    /**
+     * The microphone on, the page's own sounds still out of the speaker; and back as it was.
+     * Set again each time: a video played on the page (the recording's review) can switch the app's
+     * sound to playing only, which cuts the camera off along with the microphone.
+     */
     private func takeAudio() {
-        guard hasAudio, savedAudio == nil else { return }
+        guard hasAudio else { return }
         let s = AVAudioSession.sharedInstance()
-        savedAudio = (s.category, s.mode, s.categoryOptions)
+        if savedAudio == nil { savedAudio = (s.category, s.mode, s.categoryOptions) }
         try? s.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetoothA2DP])
         try? s.setActive(true)
     }
@@ -378,15 +391,72 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
     /** The camera off for a while (the recording being reviewed), and back on. */
     @objc func pause(_ call: CAPPluginCall) {
         sessionQueue.async {
+            self.wantRunning = false
             if self.session.isRunning { self.session.stopRunning() }
             call.resolve()
         }
     }
 
+    /**
+     * The camera on, and giving pictures: if it isn't (cut off by something else), started over.
+     * Resolves { ok } once a picture has come (or after a few seconds without one).
+     */
     @objc func resume(_ call: CAPPluginCall) {
         sessionQueue.async {
-            if self.configured && !self.session.isRunning { self.session.startRunning() }
-            call.resolve()
+            guard self.configured else {
+                call.resolve(["ok": false])
+                return
+            }
+            self.wantRunning = true
+            self.takeAudio()
+            if !self.session.isRunning || self.frameAge() > 1 { self.restart(force: true) }
+            // wait for a picture (they come on the other queue)
+            for _ in 0..<30 where self.frameAge() > 0.5 { Thread.sleep(forTimeInterval: 0.1) }
+            call.resolve(["ok": self.frameAge() <= 0.5])
+        }
+    }
+
+    private func frameAge() -> CFTimeInterval {
+        CACurrentMediaTime() - dataQueue.sync { lastFrame }
+    }
+
+    /** sessionQueue: the camera started over (sound set up again first). */
+    private func restart(force: Bool = false) {
+        let now = CACurrentMediaTime()
+        guard force || now - lastRestart > 3 else { return }
+        lastRestart = now
+        NSLog("[GameCam] restarting the camera (running: \(session.isRunning), last picture \(String(format: "%.1f", frameAge()))s ago)")
+        takeAudio()
+        if session.isRunning { session.stopRunning() }
+        dataQueue.sync { lastFrame = CACurrentMediaTime() }
+        session.startRunning()
+    }
+
+    /**
+     * sessionQueue: every second, while the camera should be on, checks that pictures are coming; if
+     * they stopped (the session cut off by a sound, a call, the system), it is started over.
+     * Also listens for the session's own errors and cuts.
+     */
+    private func watch() {
+        guard watchdog == nil else { return }
+        let t = DispatchSource.makeTimerSource(queue: sessionQueue)
+        t.schedule(deadline: .now() + 2, repeating: 1)
+        t.setEventHandler { [weak self] in
+            guard let self, self.wantRunning, self.configured else { return }
+            if !self.session.isRunning || self.frameAge() > 2.5 { self.restart() }
+        }
+        t.resume()
+        watchdog = t
+        let nc = NotificationCenter.default
+        nc.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] n in
+            NSLog("[GameCam] session error: \(String(describing: n.userInfo?[AVCaptureSessionErrorKey]))")
+            self?.sessionQueue.async {
+                guard let self, self.wantRunning else { return }
+                self.restart(force: true)
+            }
+        }
+        nc.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { n in
+            NSLog("[GameCam] interrupted: \(String(describing: n.userInfo?[AVCaptureSessionInterruptionReasonKey]))")
         }
     }
 
@@ -394,6 +464,7 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
     @objc func stop(_ call: CAPPluginCall) {
         dataQueue.async { self.endRecording(nil) }
         sessionQueue.async {
+            self.wantRunning = false
             if self.session.isRunning { self.session.stopRunning() }
             self.giveAudio()
         }
@@ -537,7 +608,7 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         guard wasStarted, w.status == .writing else {
             w.cancelWriting()
             try? FileManager.default.removeItem(at: url)
-            call?.reject("錄影失敗，請再試一次")
+            call?.reject(wasStarted ? "錄影失敗，請再試一次" : "錄影失敗：相機沒有畫面，請再試一次")
             return
         }
         video?.markAsFinished()
@@ -553,6 +624,7 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
     }
 
     public func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
+        if output === videoOut { lastFrame = CACurrentMediaTime() }
         guard recording, let w = writer else { return }
         let pts = CMSampleBufferGetPresentationTimeStamp(sample)
         if output === videoOut {
