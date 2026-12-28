@@ -99,7 +99,12 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
     private var hasAudio = false
     /// the camera's zoom factor at "1×" (with an ultra-wide built in, its own 1 is the ultra-wide's 0.5×)
     private var base: CGFloat = 1
-    private var savedAudio: (category: AVAudioSession.Category, mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions)?
+    /// the microphone, while it's in the session (taken out if iOS won't let the app record sound)
+    private var micInput: AVCaptureDeviceInput?
+    /// whether the microphone may be used (asked as the camera first opens)
+    private var micAllowed = false
+    /// sessionQueue: the session's recent errors (a run of them with the microphone in: it goes)
+    private var errorTimes: [CFTimeInterval] = []
 
     // the picture behind the page (main thread)
     private var backdrop: UIView?
@@ -164,7 +169,8 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
                         }
                     }
                     if !self.recording { self.apply(want) }
-                    self.takeAudio()
+                    // dropped last time (something else had it): tried again
+                    if !self.recording { self.addMic() }
                     self.wantRunning = true
                     self.dataQueue.sync { self.lastFrame = CACurrentMediaTime() }
                     if !self.session.isRunning { self.session.startRunning() }
@@ -185,8 +191,9 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
     private func configure(mic: Bool) throws {
         session.beginConfiguration()
         defer { session.commitConfiguration() }
-        // the sound is set up here, so the page's own sounds still play from the speaker
-        session.automaticallyConfiguresApplicationAudioSession = false
+        // the app's sound is set up by the session itself, as for the phone's camera app (setting it up
+        // here made iOS refuse the microphone, '!pri', which stopped the camera with it)
+        session.automaticallyConfiguresApplicationAudioSession = true
         if session.canSetSessionPreset(.hd1920x1080) { session.sessionPreset = .hd1920x1080 } else { session.sessionPreset = .high }
         // (the exact size and frame rate are set by `apply`, once the camera is in)
 
@@ -223,15 +230,39 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
             c.preferredVideoStabilizationMode = .auto
         }
 
-        if mic, let micDev = AVCaptureDevice.default(for: .audio), let micIn = try? AVCaptureDeviceInput(device: micDev), session.canAddInput(micIn) {
-            session.addInput(micIn)
-            audioOut.setSampleBufferDelegate(self, queue: dataQueue)
-            if session.canAddOutput(audioOut) {
-                session.addOutput(audioOut)
-                hasAudio = true
-            }
-        }
+        micAllowed = mic
+        audioOut.setSampleBufferDelegate(self, queue: dataQueue)
+        if session.canAddOutput(audioOut) { session.addOutput(audioOut) }
+        addMic()
         configured = true
+    }
+
+    /** sessionQueue: the microphone into the session (if allowed and not already in). */
+    private func addMic() {
+        guard micAllowed, micInput == nil, let dev = AVCaptureDevice.default(for: .audio),
+              let input = try? AVCaptureDeviceInput(device: dev) else { return }
+        session.beginConfiguration()
+        if session.canAddInput(input) {
+            session.addInput(input)
+            micInput = input
+        }
+        session.commitConfiguration()
+        hasAudio = micInput != nil && session.outputs.contains(audioOut)
+    }
+
+    /**
+     * sessionQueue: the microphone out, so the camera goes on without sound rather than not at all
+     * (iOS stops the whole session when it won't give the app the microphone). The page is told.
+     */
+    private func dropMic() {
+        guard let input = micInput else { return }
+        session.beginConfiguration()
+        session.removeInput(input)
+        session.commitConfiguration()
+        micInput = nil
+        hasAudio = false
+        note("microphone dropped: going on without sound")
+        notifyListeners("mic", data: ["on": false])
     }
 
     /**
@@ -292,25 +323,6 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
             if !self.recording { self.apply(want) }
             call.resolve(self.state())
         }
-    }
-
-    /**
-     * The microphone on, the page's own sounds still out of the speaker; and back as it was.
-     * Set again each time: a video played on the page (the recording's review) can switch the app's
-     * sound to playing only, which cuts the camera off along with the microphone.
-     */
-    private func takeAudio() {
-        guard hasAudio else { return }
-        let s = AVAudioSession.sharedInstance()
-        if savedAudio == nil { savedAudio = (s.category, s.mode, s.categoryOptions) }
-        try? s.setCategory(.playAndRecord, mode: .videoRecording, options: [.defaultToSpeaker, .mixWithOthers, .allowBluetoothA2DP])
-        try? s.setActive(true)
-    }
-
-    private func giveAudio() {
-        guard let a = savedAudio else { return }
-        savedAudio = nil
-        try? AVAudioSession.sharedInstance().setCategory(a.category, mode: a.mode, options: a.options)
     }
 
     /** The zoom's range and the preset buttons, in the phone's camera app's numbers (1 = the main lens). */
@@ -441,7 +453,6 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
                 return
             }
             self.wantRunning = true
-            self.takeAudio()
             if !self.session.isRunning || self.frameAge() > 1 { self.restart(force: true) }
             // wait for a picture (they come on the other queue)
             for _ in 0..<30 where self.frameAge() > 0.5 { Thread.sleep(forTimeInterval: 0.1) }
@@ -461,7 +472,6 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         guard force || now - lastRestart > 3 else { return }
         lastRestart = now
         note("restart (running: \(session.isRunning), interrupted: \(session.isInterrupted), last picture \(String(format: "%.1f", frameAge()))s ago)")
-        takeAudio()
         if session.isRunning { session.stopRunning() }
         dataQueue.sync { lastFrame = CACurrentMediaTime() }
         session.startRunning()
@@ -484,10 +494,17 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         watchdog = t
         let nc = NotificationCenter.default
         nc.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] n in
-            self?.note("session error: \(String(describing: n.userInfo?[AVCaptureSessionErrorKey]))")
+            let err = n.userInfo?[AVCaptureSessionErrorKey] as? NSError
+            let code = (err?.userInfo[NSUnderlyingErrorKey] as? NSError)?.code ?? err?.code ?? 0
+            self?.note("session error \(code): \(err?.localizedFailureReason ?? err?.localizedDescription ?? "?")")
             self?.sessionQueue.async {
                 guard let self, self.wantRunning else { return }
-                self.restart(force: true)
+                let now = CACurrentMediaTime()
+                self.errorTimes = self.errorTimes.filter { now - $0 < 10 } + [now]
+                // iOS won't give the app the microphone ('!pri', 561017449), or errors keep coming:
+                // on without it. Started over a few times at most, not in a loop.
+                if code == 561017449 || self.errorTimes.count >= 3 { self.dropMic() }
+                if self.errorTimes.count <= 4 { self.restart(force: true) }
             }
         }
         nc.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] n in
@@ -526,7 +543,6 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         sessionQueue.async {
             self.wantRunning = false
             if self.session.isRunning { self.session.stopRunning() }
-            self.giveAudio()
             self.note("stop")
         }
         DispatchQueue.main.async {

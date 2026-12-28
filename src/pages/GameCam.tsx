@@ -1503,6 +1503,15 @@ function useNativeCamera(
     }
   }, [status, stageRef])
 
+  // the microphone lost (another app has it): the camera goes on, the recording without sound
+  useEffect(() => {
+    const h = camPlugin.addListener('mic', (e) => {
+      camAudio = e.on
+      if (!e.on) toast('麥克風被其他 App 使用中，錄影將沒有聲音')
+    })
+    return () => void h.then((x) => x.remove())
+  }, [toast])
+
   /** The camera back on after resting (not while the recording is reviewed). */
   const revive = useCallback(() => {
     if (document.hidden || gen.current === 0 || holdRef.current) return

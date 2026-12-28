@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
+import type { PluginListenerHandle } from '@capacitor/core'
 import type { NativeClip } from './gameClip'
 
 /**
@@ -33,6 +34,8 @@ interface GameCam {
   finish(): Promise<NativeClip>
   probe(o: { path: string }): Promise<{ duration: number }>
   remove(o: { path: string }): Promise<void>
+  /** the microphone taken out (iOS wouldn't give it to the app): the camera goes on without sound */
+  addListener(event: 'mic', fn: (e: { on: boolean }) => void): Promise<PluginListenerHandle>
 }
 
 export const camPlugin = registerPlugin<GameCam>('GameCam')
