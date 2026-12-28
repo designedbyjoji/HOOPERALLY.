@@ -9,8 +9,8 @@ import { Capacitor } from '@capacitor/core'
 export type LiveKind = 'countdown' | 'scoreboard'
 
 export const LIVE_KINDS: { kind: LiveKind; label: string; hint: string }[] = [
-  { kind: 'countdown', label: '球局倒數', hint: '球局開始前 3 小時起顯示倒數，結束後可直接回報戰績' },
-  { kind: 'scoreboard', label: '計分版', hint: '使用計分版時顯示比分與計時，可直接加減分' },
+  { kind: 'countdown', label: '球局倒數', hint: '球局開始前 3 小時起顯示倒數' },
+  { kind: 'scoreboard', label: '計分版', hint: '使用計分版時顯示比分與計時' },
 ]
 
 type Prefs = Record<LiveKind, boolean> & { last?: LiveKind[] }
