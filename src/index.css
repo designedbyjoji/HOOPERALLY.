@@ -742,14 +742,36 @@ a.stat-tile:hover { border-color: #4a4a4a; }
 .crop-hint { font-size: 12.5px !important; color: rgb(255 255 255 / .5) !important; }
 .crop-dialog .btn-pair { align-self: stretch; }
 
+/* toast: a 10% white glass pill that drops in from the top, then slides back up (.leaving) */
 .toast {
-  position: fixed; left: 50%; bottom: calc(var(--nav-h) + var(--safe-b) + 28px); transform: translateX(-50%);
-  background: var(--text); color: var(--bg); font-weight: 700; font-size: 14px;
-  padding: 10px 18px; border-radius: 999px; z-index: 80; white-space: nowrap;
-  animation: toast-in .2s;
+  position: fixed; left: 50%; top: calc(max(14px, var(--safe-t)) + 6px); z-index: 80;
+  max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 12px 24px; border-radius: 999px;
+  color: #fff; font-weight: 700; font-size: 15px; letter-spacing: .06em;
+  isolation: isolate;
+  background: linear-gradient(140deg, rgb(255 255 255 / .08), rgb(255 255 255 / 0) 45%, rgb(255 255 255 / .04)), rgb(255 255 255 / .1);
+  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), inset 0 -1px 2px rgb(0 0 0 / .2), 0 10px 28px rgb(0 0 0 / .35);
+  transform: translateX(-50%);
+  animation: toast-in .55s cubic-bezier(.2, .9, .3, 1.08) both;
 }
-@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 6px); } }
-@media (min-width: 768px) { .toast { bottom: 28px; } }
+.toast::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; padding: 1.2px;
+  background: linear-gradient(135deg, rgb(255 255 255 / .7), rgb(255 255 255 / .14) 30%, rgb(255 255 255 / 0) 55%, rgb(255 255 255 / .32));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+  pointer-events: none;
+}
+.toast.leaving { animation: toast-out .42s cubic-bezier(.4, 0, .7, .2) both; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, calc(-100% - 40px)); } 40% { opacity: 1; } }
+@keyframes toast-out { to { opacity: 0; transform: translate(-50%, calc(-100% - 40px)); } }
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: toast-fade .2s both; }
+  .toast.leaving { animation: toast-fade .2s reverse both; }
+  @keyframes toast-fade { from { opacity: 0; } }
+}
+/* on the white pages (計分板, 戰術版, 分隊, 數據表, 球員卡) a 10% white glass would vanish: dark glass there */
+html:has(:is(.sb-page, .cb-page, .ts-page, .hc-page, .st-page)) .toast { background-color: rgb(30 30 30 / .62); }
 
 /* in-app banner for a new message (components/MessageBanner.tsx) */
 .msg-banner {
@@ -3957,8 +3979,8 @@ body > .page-ghost.over-cam { z-index: 41; }
 }
 .gc-msg p { margin: 0; max-width: 420px; white-space: pre-line; font-size: 15px; line-height: 1.7; }
 .gc-rotate { pointer-events: none; }
-/* toasts sit up top here: the scorebug is at the bottom */
-html:has(.gc-page) .toast { bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 58px); }
+/* toasts sit below the top controls here */
+html:has(.gc-page) .toast { top: calc(max(14px, env(safe-area-inset-top)) + 58px); }
 
 /* the SCOREBUG card, drawn at 720 × ~700 design units (min font sizes take up the rest) and shrunk to fit a phone lying sideways */
 .gc-set-backdrop {

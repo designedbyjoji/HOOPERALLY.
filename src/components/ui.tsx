@@ -472,7 +472,8 @@ const UIContext = createContext<UIApi | null>(null)
 
 export function UIProvider({ children }: { children: ReactNode }) {
   const [dialog, setDialog] = useState<(ConfirmOptions & { resolve: (v: boolean) => void }) | null>(null)
-  const [toastText, setToastText] = useState<string | null>(null)
+  // the toast drops in from the top, stays a moment, then slides back up (`leaving`) before it goes
+  const [toastMsg, setToastMsg] = useState<{ text: string; leaving: boolean } | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
   const confirmBtn = useRef<HTMLButtonElement>(null)
 
@@ -481,9 +482,13 @@ export function UIProvider({ children }: { children: ReactNode }) {
     [],
   )
   const toast = useCallback((text: string) => {
-    setToastText(text)
+    // a new one while one shows just swaps the text in place, and stops it leaving
+    setToastMsg({ text, leaving: false })
     clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToastText(null), 2200)
+    toastTimer.current = window.setTimeout(() => {
+      setToastMsg((t) => t && { ...t, leaving: true })
+      toastTimer.current = window.setTimeout(() => setToastMsg(null), 420)
+    }, 2400)
   }, [])
 
   const close = (v: boolean) => {
@@ -522,9 +527,9 @@ export function UIProvider({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
-      {toastText && (
-        <div className="toast" role="status">
-          {toastText}
+      {toastMsg && (
+        <div className={'toast' + (toastMsg.leaving ? ' leaving' : '')} role="status">
+          {toastMsg.text}
         </div>
       )}
     </UIContext.Provider>
