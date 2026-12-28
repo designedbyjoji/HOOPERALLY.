@@ -1055,7 +1055,7 @@ function Setup({ st, setSt }: { st: Saved; setSt: (f: (s: Saved) => Saved) => vo
           </button>
           <button type="button" role="radio" aria-checked={one} className={one ? 'on' : ''} onClick={() => setMode('one')}>
             <b>只記一隊</b>
-            <small>只記自己這隊的球員，對手只記比分與犯規</small>
+            <small>只記一隊的球員數據</small>
           </button>
         </div>
       </section>
@@ -1134,7 +1134,7 @@ function OpponentEditor({ name, setName }: { name: string; setName: (n: string) 
         />
         <span className="st-opp-tag">對手</span>
       </div>
-      <p className="st-opp-body">對手不用輸入球員。比賽中只記對手的得分（+1／+2／+3）、團隊犯規和暫停，比分、各節比分、比分走勢和正負值都會照算。</p>
+      <p className="st-opp-body">比賽中只記對手的得分、團隊犯規和暫停</p>
     </section>
   )
 }
