@@ -2951,13 +2951,20 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .view-switch-pill.right { transform: translateX(100%); }
 @media (prefers-reduced-motion: reduce) { .view-switch-pill { transition: none; } }
 
-/* the switch sits in the header, opposite the back button */
+/* tablet / desktop: the switch sits in the header, opposite the back button */
 .fc-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
 .fc-head .gmap-back { justify-self: start; }
 .fc-head .view-switch { justify-self: end; }
-@media (max-width: 480px) {
-  .fc-head .view-switch button, .fc-head .view-switch-pill { width: 46px; height: 32px; }
-  .fc-head .view-switch svg { width: 19px; height: 19px; }
+.view-switch.fc-switch-float { display: none; }
+/* phone: it floats centred just above the tab bar, wherever you have scrolled to */
+@media (max-width: 767px) {
+  .view-switch.fc-switch-head { display: none; }
+  .view-switch.fc-switch-float {
+    display: inline-grid; position: fixed; z-index: 19; left: 50%; translate: -50% 0;
+    bottom: calc(max(10px, var(--safe-b) - 12px) + var(--nav-h) + 14px);
+    box-shadow: 0 8px 20px rgb(0 0 0 / .5);
+  }
+  .fc-body { padding-bottom: calc(var(--nav-h) + var(--safe-b) + 44px + 60px); }
 }
 
 .fc-card {

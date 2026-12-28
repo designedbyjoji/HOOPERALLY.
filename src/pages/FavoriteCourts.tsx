@@ -64,9 +64,11 @@ export function FavoriteCourts() {
         <span className="wordmark">HOOP COURT</span>
         <span className="gmap-sub">收藏球場</span>
       </h1>
-      <ViewSwitch view={view} onChange={setView} />
+      <ViewSwitch view={view} onChange={setView} className="fc-switch-head" />
     </header>
   )
+  // phone: the switch floats just above the tab bar instead of crowding the title
+  const floatSwitch = <ViewSwitch view={view} onChange={setView} className="fc-switch-float" />
 
   const sheets = (
     <>
@@ -99,6 +101,7 @@ export function FavoriteCourts() {
             新增球場 <IconPlus width={22} height={22} strokeWidth={2.4} />
           </button>
         </div>
+        {floatSwitch}
         {sheets}
       </div>
     )
@@ -137,6 +140,7 @@ export function FavoriteCourts() {
         </button>
       </div>
 
+      {floatSwitch}
       {sheets}
     </div>
   )
