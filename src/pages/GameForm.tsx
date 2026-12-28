@@ -71,6 +71,14 @@ export function GameForm() {
     [db.favoriteCourts, db.courts],
   )
   const favIds = useMemo(() => new Set(favorites.map((x) => x.court.id)), [favorites])
+  // 更多球場 (•••): every court any player has saved, most saved first, then nearest; yours included
+  const savedCourts = useMemo(
+    () =>
+      db.courts
+        .filter((c) => (c.saves ?? 0) > 0 || favIds.has(c.id))
+        .sort((a, b) => (b.saves ?? 0) - (a.saves ?? 0) || distanceKm(location, a) - distanceKm(location, b)),
+    [db.courts, favIds, location],
+  )
   // saved courts first, then by distance
   const courts = useMemo(
     () =>
@@ -130,6 +138,7 @@ export function GameForm() {
   }, [editing, db.games, me.id])
   const [historyOpen, setHistoryOpen] = useState(false)
   const [favOnly, setFavOnly] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [saved] = useState(() => (editing ? null : loadDraft()))
   // a draft saved before 私人球局 existed has no isPrivate
   const [f, setF] = useState<Draft>(saved?.f ? { ...saved.f, isPrivate: !!saved.f.isPrivate } : initial)
@@ -384,20 +393,29 @@ export function GameForm() {
               )}
               <div className="fav-pick">
                 <h4 className="fav-pick-label">收藏球場</h4>
-                {favorites.length > 0 ? (
-                  <div className="sh-chips">
-                    {favorites.map(({ court: c, isDefault }) => (
+                {favorites.length > 0 || savedCourts.length > 0 ? (
+                  <div className="fav-chips">
+                    {favorites.slice(0, 2).map(({ court: c, isDefault }) => (
                       <button
                         type="button"
                         key={c.id}
-                        className={'sh-chip fav-chip' + (c.id === f.courtId ? ' on' : '')}
+                        className={'btn fav-chip ' + (c.id === f.courtId ? 'btn-primary on' : 'btn-ghost')}
                         aria-pressed={c.id === f.courtId}
                         onClick={() => setF((s) => ({ ...s, courtId: c.id, place: c.name }))}
                       >
-                        {c.name}
+                        <span className="ellipsis">{c.name}</span>
                         {isDefault && <span className="fav-main">主場</span>}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      className="btn btn-ghost fav-more"
+                      aria-label="更多球場"
+                      aria-haspopup="dialog"
+                      onClick={() => setMoreOpen(true)}
+                    >
+                      <span aria-hidden>•••</span>
+                    </button>
                   </div>
                 ) : (
                   <p className="card-hint">
@@ -562,6 +580,20 @@ export function GameForm() {
         />
       )}
 
+      {moreOpen && (
+        <SavedCourtsSheet
+          courts={savedCourts}
+          mainId={favorites.find((x) => x.isDefault)?.court.id}
+          selectedId={f.courtId}
+          location={location}
+          onPick={(c) => {
+            setF((s) => ({ ...s, courtId: c.id, place: c.name }))
+            setMoreOpen(false)
+          }}
+          onClose={() => setMoreOpen(false)}
+        />
+      )}
+
       {historyOpen && (
         <HistorySheet games={history} courts={db.courts} onPick={(g) => void importGame(g)} onClose={() => setHistoryOpen(false)} />
       )}
@@ -607,6 +639,67 @@ function HistorySheet({ games, courts, onPick, onClose }: { games: Game[]; court
             )
           })}
         </ul>
+        <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>取消</button>
+      </div>
+    </div>
+  )
+}
+
+/** 更多球場 (••• under 收藏球場): every court players have saved; tap one to make it the game's place. */
+function SavedCourtsSheet({
+  courts,
+  mainId,
+  selectedId,
+  location,
+  onPick,
+  onClose,
+}: {
+  courts: Court[]
+  mainId?: string
+  selectedId: string
+  location: { lat: number; lng: number }
+  onPick: (c: Court) => void
+  onClose: () => void
+}) {
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet history-sheet" role="dialog" aria-modal="true" aria-labelledby="saved-courts-title" onClick={(e) => e.stopPropagation()}>
+        <div>
+          <h2 id="saved-courts-title">更多球場</h2>
+          <p className="history-sub">所有球友收藏的球場，依收藏人數排序。</p>
+        </div>
+        {courts.length > 0 ? (
+          <ul className="history-list">
+            {courts.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  className={'sheet-option history-item saved-court' + (c.id === selectedId ? ' on' : '')}
+                  aria-pressed={c.id === selectedId}
+                  onClick={() => onPick(c)}
+                >
+                  <span className="history-top">
+                    <b className="ellipsis">
+                      {c.name}
+                      {c.id === mainId && <span className="fav-main">主場</span>}
+                    </b>
+                    <span className="history-date">{c.saves ?? 0} 人收藏</span>
+                  </span>
+                  <span className="history-meta ellipsis">
+                    <IconPinSolid /> {c.address}・{c.indoor ? '室內' : '戶外'}・{formatKm(distanceKm(location, c))}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted small">還沒有球友收藏球場。</p>
+        )}
         <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>取消</button>
       </div>
     </div>

@@ -86,7 +86,7 @@ export function FavoriteCourts() {
             <h2 id="fc-menu-title" className="ellipsis">{menuFor.name}</h2>
             <div className="stack-8">
               {menuFor.id !== main?.id && (
-                <button className="sheet-option" onClick={() => makeDefault(menuFor)}><b>設為常去球場</b></button>
+                <button className="sheet-option" onClick={() => makeDefault(menuFor)}><b>設為常去球場（主場）</b></button>
               )}
               <button className="sheet-option" onClick={() => { setMenuFor(null); setSelectedId(menuFor.id); setView('map') }}><b>在地圖上查看</b></button>
               <button className="sheet-option" onClick={() => remove(menuFor)}><b className="pl-danger">取消收藏</b></button>
@@ -121,7 +121,7 @@ export function FavoriteCourts() {
       <div className="page pl-body fc-body">
         {main ? (
           <section className="pl-main" aria-labelledby="fc-main">
-            <h2 id="fc-main" className="set-label">常去球場</h2>
+            <h2 id="fc-main" className="set-label">常去球場（主場）</h2>
             <CourtCard court={main} big onMenu={() => setMenuFor(main)} />
           </section>
         ) : (
