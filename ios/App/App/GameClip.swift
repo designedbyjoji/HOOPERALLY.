@@ -32,6 +32,7 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
         CAPPluginMethod(name: "pick", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "frames", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "burn", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clean", returnType: CAPPluginReturnPromise),
     ]
 
     private var writers: [String: FileHandle] = [:]
@@ -594,6 +595,19 @@ public class GameClipPlugin: CAPPlugin, CAPBridgedPlugin, UIVideoEditorControlle
             } else {
                 call.reject("無法剪出這段精華")
             }
+        }
+    }
+
+    /** Every file left in the folder removed but those in `keep` (clips from visits that ended without tidying up). */
+    @objc func clean(_ call: CAPPluginCall) {
+        let keep = Set(call.getArray("keep", String.self) ?? [])
+        DispatchQueue.global(qos: .utility).async {
+            let files = (try? FileManager.default.contentsOfDirectory(at: self.folder, includingPropertiesForKeys: nil)) ?? []
+            var removed = 0
+            for f in files where !keep.contains(f.path) {
+                if (try? FileManager.default.removeItem(at: f)) != nil { removed += 1 }
+            }
+            call.resolve(["removed": removed])
         }
     }
 

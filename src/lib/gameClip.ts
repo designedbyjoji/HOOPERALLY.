@@ -31,6 +31,7 @@ interface GameClip {
   pick(): Promise<Picked | { cancelled: true }>
   frames(o: { job?: string; frames: BugFrame[] }): Promise<{ job: string }>
   burn(o: { path: string; start: number; end: number; job: string; brand?: string }): Promise<NativeClip>
+  clean(o: { keep: string[] }): Promise<{ removed: number }>
   addListener(event: 'importProgress' | 'burnProgress', fn: (e: { done: number }) => void): Promise<PluginListenerHandle>
 }
 
@@ -104,6 +105,9 @@ export const clipToIgStory = (c: NativeClip) => plugin.igStory({ path: c.path, a
 /** The sideways clip as an upright story: laid under `overlay` (highlightStory.ts) in its hole. */
 export const storyClip = (c: NativeClip, overlay: string) =>
   plugin.story({ path: c.path, overlay, width: STORY_W, height: STORY_H, ...STORY_VIDEO })
+
+/** Clips left over from earlier visits (cuts, imports) removed, all but `keep`. */
+export const cleanClips = (keep: string[]) => (hasGameClip ? plugin.clean({ keep }).catch(() => undefined) : Promise.resolve(undefined))
 
 export const removeClip = (c: NativeClip) => plugin.remove({ path: c.path }).catch(() => undefined)
 

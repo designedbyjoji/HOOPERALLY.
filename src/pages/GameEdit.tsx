@@ -60,7 +60,7 @@ function Editor({ first }: { first: EditProject }) {
   const overRef = useRef<HTMLCanvasElement>(null)
   const panelRef = useRef<HTMLCanvasElement>(null)
   const stripRef = useRef<HTMLDivElement>(null)
-  // the moment shown, exactly (the state below follows it a tenth of a second at a time)
+  // the moment shown, exactly (the state below follows it a second at a time)
   const tRef = useRef(0)
   const [time, setTime] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -77,14 +77,20 @@ function Editor({ first }: { first: EditProject }) {
 
   /* ---------- the picture: the video, with the scorebug and the brand mark over it ---------- */
 
-  // the overlay is drawn small (it's only a preview; the 精華 get it at the video's own size)
-  const scale = Math.min(1, 1280 / Math.max(W, H))
-  const ow = Math.round(W * scale)
-  const oh = Math.round(H * scale)
+  // the last scorebug tap: stopped, its roll or three plays out in real time from when it was made
+  // (on the video's clock it would wait at its first frame until the video moves on)
+  const lastTap = useRef<{ t: number; at: number } | null>(null)
+
   useEffect(() => {
     const over = overRef.current
     const ctx = over?.getContext('2d')
     if (!over || !ctx) return
+    // the overlay is only a preview (the 精華 get it at the video's own size): drawn as big as it shows
+    // on the screen (2× at most), not at the video's size, a fraction of the pixels to paint
+    const shown = over.clientWidth * Math.min(2, window.devicePixelRatio || 1)
+    const scale = Math.min(1, Math.max(480, shown || 1280) / W)
+    const ow = Math.round(W * scale)
+    const oh = Math.round(H * scale)
     over.width = ow
     over.height = oh
     let raf = 0
@@ -110,7 +116,8 @@ function Editor({ first }: { first: EditProject }) {
         strip.scrollLeft = x
       }
       // the state behind the page's buttons, a tenth of a second at a time
-      setTime((s) => (Math.abs(s - t) >= 0.1 ? t : s))
+      // (once a second: the page's buttons and clock only need that, and each update redraws the page)
+      setTime((s) => (Math.floor(s) !== Math.floor(t) ? t : s))
       const proj = pRef.current
       if (!proj.bugOn) {
         if (painted !== 'off') {
@@ -120,8 +127,19 @@ function Editor({ first }: { first: EditProject }) {
         return
       }
       const { b, motion } = bugAt(proj, t)
-      setScoreMotion(motion)
       const ms = t * 1000
+      if (v && !v.paused) setScoreMotion(motion)
+      else {
+        // stopped: a score just tapped here plays out from when the finger made it; any other is done
+        const last = lastTap.current
+        const since = last && Math.abs(last.t - t) < 0.001 ? performance.now() - last.at : 1e7
+        const settled: typeof motion = {}
+        for (const side of ['away', 'home'] as const) {
+          const m = motion[side]
+          if (m) settled[side] = { ...m, at: Math.abs(m.at - ms) < 1 ? ms - since : ms - 1e7 }
+        }
+        setScoreMotion(settled)
+      }
       const key = [overlayKey(b, ms), !!brand?.wordmark.complete].join('|')
       if (key !== painted) {
         painted = key
@@ -144,7 +162,7 @@ function Editor({ first }: { first: EditProject }) {
       cancelAnimationFrame(raf)
       setScoreMotion(null)
     }
-  }, [ow, oh])
+  }, [W, H])
 
   // the names' characters, for the canvas (it doesn't make the browser fetch fonts by itself)
   const names = p.bug.game + p.bug.away + p.bug.home
@@ -262,6 +280,7 @@ function Editor({ first }: { first: EditProject }) {
 
   const nextId = useRef(Math.max(0, ...p.taps.map((t) => t.id)) + 1)
   const tap = (k: TapKind) => {
+    lastTap.current = { t: tRef.current, at: performance.now() }
     const id = nextId.current++
     setP((s) => ({ ...s, taps: [...s.taps, { ...k, id, t: tRef.current } as EditProject['taps'][number]] }))
     return id

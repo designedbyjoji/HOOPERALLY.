@@ -17,7 +17,7 @@ import type { Brand, Bug, Periods, Show, Side } from '../lib/scorebug'
 import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import dbjSvg from '../assets/DBJ.svg'
 import { WordmarkLoader } from '../components/Loader'
-import { hasGameClip, latestVideo, pickVideo, removeClip } from '../lib/gameClip'
+import { cleanClips, hasGameClip, latestVideo, pickVideo, removeClip } from '../lib/gameClip'
 import type { NativeClip } from '../lib/gameClip'
 import { ScreenOrientation } from '@capacitor/screen-orientation'
 import { camPlugin, dropRec, hasGameCam, loadQuality, loadRec, saveQuality, saveRec } from '../lib/gameCam'
@@ -376,6 +376,13 @@ export function GameCam() {
     document.addEventListener('visibilitychange', onShow)
     return () => document.removeEventListener('visibilitychange', onShow)
   }, [rec.phase, refreshThumb, settled])
+
+  // the camera page opens with nothing of the app's own in use but the last import's video: whatever
+  // else earlier visits left (cuts, imports, made before a crash) is cleared away
+  useEffect(() => {
+    const keep = loadProject()?.video.path
+    void cleanClips(keep ? [keep] : [])
+  }, [])
 
   const importVideo = async () => {
     if (importing !== null) return
