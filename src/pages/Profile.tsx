@@ -193,18 +193,16 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
           <h2 id="sg-title">設定與動態</h2>
         </header>
 
-        <section className="sg-group" aria-labelledby="sg-g-lounge">
-          <h3 id="sg-g-lounge">HOOPER 休息室</h3>
+        <SgGroup id="lounge" title="HOOPER 休息室">
           <Link to="/me/courts" className="sg-item" onClick={onClose}>
             <span className="sg-icon"><FigmaCourt width={44} /></span>收藏球場
           </Link>
           <Link to="/me/events" className="sg-item" onClick={onClose}>
             <span className="sg-icon"><FigmaBillboard /></span>刊登賽事
           </Link>
-        </section>
+        </SgGroup>
 
-        <section className="sg-group" aria-labelledby="sg-g-account">
-          <h3 id="sg-g-account">帳號與隱私</h3>
+        <SgGroup id="account" title="帳號與隱私">
           <NotificationsItem />
           <div className="sg-item static">
             <span className="sg-icon"><IconAccount /></span>帳號綁定
@@ -214,10 +212,9 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
             <span className="sg-icon"><FigmaBlock /></span>已封鎖的用戶
             {(db.blocked?.length ?? 0) > 0 && <span className="sg-value">{db.blocked!.length}</span>}
           </button>
-        </section>
+        </SgGroup>
 
-        <section className="sg-group" aria-labelledby="sg-g-support">
-          <h3 id="sg-g-support">支援與條款</h3>
+        <SgGroup id="support" title="支援與條款">
           <a href={legal('/terms.html')} target="_blank" rel="noreferrer" className="sg-item">
             <span className="sg-icon"><FigmaTerms /></span>服務條款
           </a>
@@ -227,10 +224,9 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
           <Link to="/me/feedback" className="sg-item" onClick={onClose}>
             <span className="sg-icon"><FigmaContactDev /></span>聯繫開發者
           </Link>
-        </section>
+        </SgGroup>
 
-        <section className="sg-group" aria-labelledby="sg-g-dev">
-          <h3 id="sg-g-dev">{admin ? '開發者/管理員' : '開發者'}</h3>
+        <SgGroup id="dev" title={admin ? '開發者/管理員' : '開發者'}>
           {admin && (
             <Link to="/admin" className="sg-item" onClick={onClose}>
               <span className="sg-icon"><FigmaBackEnd /></span>管理後台
@@ -243,19 +239,51 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
           <button type="button" className="sg-item" onClick={() => setSub('about')}>
             <span className="sg-icon"><FigmaAboutDev /></span>關於開發者
           </button>
-        </section>
+        </SgGroup>
 
-        <section className="sg-group sg-sign" aria-labelledby="sg-g-sign">
-          <h3 id="sg-g-sign">登入</h3>
+        <SgGroup id="sign" title="登入" className="sg-sign">
           <button type="button" className="sg-link add" onClick={onAdd}>新增帳號</button>
           <button type="button" className="sg-link danger" onClick={onLogout}>登出</button>
           <button type="button" className="sg-link danger" onClick={onDelete} disabled={deleting}>{deleting ? '刪除中…' : '刪除帳號'}</button>
-        </section>
+        </SgGroup>
       </div>
     </div>
     {sub === 'blocked' && <BlockedSheet onClose={() => setSub(null)} />}
     {sub === 'about' && <AboutDevSheet onClose={() => setSub(null)} />}
     </>
+  )
+}
+
+/** 設定與動態's groups fold away under their heading; which ones are folded is kept on this device. */
+const SG_FOLDED_KEY = 'sg-folded'
+function SgGroup({ id, title, className, children }: { id: string; title: string; className?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(() => {
+    try { return !(JSON.parse(localStorage.getItem(SG_FOLDED_KEY) ?? '[]') as string[]).includes(id) } catch { return true }
+  })
+  const toggle = () => {
+    const next = !open
+    setOpen(next)
+    try {
+      const folded = new Set(JSON.parse(localStorage.getItem(SG_FOLDED_KEY) ?? '[]') as string[])
+      if (next) folded.delete(id)
+      else folded.add(id)
+      localStorage.setItem(SG_FOLDED_KEY, JSON.stringify([...folded]))
+    } catch { /* storage off: folding still works for now */ }
+  }
+  return (
+    <section className={'sg-group' + (open ? ' open' : '')} aria-labelledby={`sg-g-${id}`}>
+      <h3>
+        <button type="button" id={`sg-g-${id}`} className="sg-fold" onClick={toggle} aria-expanded={open} aria-controls={`sg-b-${id}`}>
+          {title}
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="m5 15 7-7 7 7" />
+          </svg>
+        </button>
+      </h3>
+      <div className="sg-body" id={`sg-b-${id}`} inert={!open}>
+        <div className={'sg-body-in' + (className ? ' ' + className : '')}>{children}</div>
+      </div>
+    </section>
   )
 }
 

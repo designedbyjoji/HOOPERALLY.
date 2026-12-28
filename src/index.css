@@ -2508,7 +2508,19 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .sg-close svg { stroke-width: 1.4; }
 .sg-close:active { color: #fff; }
 .sg-group { display: flex; flex-direction: column; margin-top: 26px; }
-.sg-group > h3 { margin: 0 0 6px; font-size: 14px; font-weight: 700; letter-spacing: .1em; color: rgb(255 255 255 / .72); }
+.sg-group > h3 { margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .1em; color: rgb(255 255 255 / .72); }
+/* the heading folds its group: chevron up when open, down when folded */
+.sg-fold {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 36px; padding: 0 0 6px;
+  font: inherit; letter-spacing: inherit; color: inherit; text-align: left; -webkit-tap-highlight-color: transparent;
+}
+.sg-fold svg { flex: none; transform: rotate(180deg); transition: transform .25s ease; }
+.sg-group.open .sg-fold svg { transform: none; }
+.sg-fold:active { opacity: .6; }
+.sg-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
+.sg-group.open .sg-body { grid-template-rows: 1fr; }
+.sg-body-in { min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+@media (prefers-reduced-motion: reduce) { .sg-body, .sg-fold svg { transition: none; } }
 .sg-item {
   display: flex; align-items: center; gap: 16px; width: 100%; min-height: 54px; padding: 4px 0;
   color: #fff; text-align: left; text-decoration: none; font-size: 15px; font-weight: 700; letter-spacing: .1em;
@@ -2519,8 +2531,7 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .sg-icon { flex: none; display: grid; place-items: center; width: 44px; height: 32px; color: #fff; }
 .sg-value { margin-left: auto; font-size: 15px; font-weight: 700; letter-spacing: .08em; color: rgb(255 255 255 / .6); }
 .sg-item .toggle { margin-left: auto; }
-.sg-sign { gap: 14px; }
-.sg-sign > h3 { margin-bottom: 4px; }
+.sg-sign { gap: 14px; padding-top: 4px; }
 .sg-link { align-self: flex-start; padding: 4px 0; font-size: 15px; font-weight: 700; letter-spacing: .1em; }
 .sg-link.add { color: #5b8cff; }
 .sg-link.danger { color: #ec4a3f; }
