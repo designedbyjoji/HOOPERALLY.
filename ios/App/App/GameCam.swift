@@ -65,6 +65,37 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
     private var lastFrame: CFTimeInterval = 0
     private var lastRestart: CFTimeInterval = 0
     private var watchdog: DispatchSourceTimer?
+
+    // MARK: the camera's log (Library/Caches/gamecam.log): what it did and what cut it off, to read
+    // off the phone (xcrun devicectl device copy from … --domain-type appDataContainer)
+
+    private let logQueue = DispatchQueue(label: "hooperally.gamecam.log", qos: .utility)
+    private lazy var logURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("gamecam.log")
+    private static let stamp: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MM-dd HH:mm:ss.SSS"
+        return f
+    }()
+
+    private func note(_ text: String) {
+        NSLog("[GameCam] \(text)")
+        let line = "\(Self.stamp.string(from: Date())) \(text)\n"
+        logQueue.async {
+            let url = self.logURL
+            // kept short: the last 256 KB or so
+            if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int, size > 512_000,
+               let data = try? Data(contentsOf: url) {
+                try? data.suffix(256_000).write(to: url)
+            }
+            if let h = try? FileHandle(forWritingTo: url) {
+                h.seekToEndOfFile()
+                h.write(Data(line.utf8))
+                try? h.close()
+            } else {
+                try? Data(line.utf8).write(to: url)
+            }
+        }
+    }
     private var hasAudio = false
     /// the camera's zoom factor at "1×" (with an ultra-wide built in, its own 1 is the ultra-wide's 0.5×)
     private var base: CGFloat = 1
@@ -141,6 +172,7 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
                     let zooms = self.zooms()
                     DispatchQueue.main.async {
                         self.showPreview()
+                        self.note("start: \(self.quality.res)\(self.quality.fps), audio \(self.hasAudio), running \(self.session.isRunning)")
                         call.resolve(self.state(["min": zooms.min, "max": zooms.max, "presets": zooms.presets, "audio": self.hasAudio]))
                     }
                 }
@@ -393,6 +425,7 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         sessionQueue.async {
             self.wantRunning = false
             if self.session.isRunning { self.session.stopRunning() }
+            self.note("pause")
             call.resolve()
         }
     }
@@ -412,7 +445,9 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
             if !self.session.isRunning || self.frameAge() > 1 { self.restart(force: true) }
             // wait for a picture (they come on the other queue)
             for _ in 0..<30 where self.frameAge() > 0.5 { Thread.sleep(forTimeInterval: 0.1) }
-            call.resolve(["ok": self.frameAge() <= 0.5])
+            let ok = self.frameAge() <= 0.5
+            self.note("resume: \(ok ? "pictures coming" : "NO PICTURES") (running: \(self.session.isRunning), interrupted: \(self.session.isInterrupted))")
+            call.resolve(["ok": ok])
         }
     }
 
@@ -425,7 +460,7 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         let now = CACurrentMediaTime()
         guard force || now - lastRestart > 3 else { return }
         lastRestart = now
-        NSLog("[GameCam] restarting the camera (running: \(session.isRunning), last picture \(String(format: "%.1f", frameAge()))s ago)")
+        note("restart (running: \(session.isRunning), interrupted: \(session.isInterrupted), last picture \(String(format: "%.1f", frameAge()))s ago)")
         takeAudio()
         if session.isRunning { session.stopRunning() }
         dataQueue.sync { lastFrame = CACurrentMediaTime() }
@@ -449,14 +484,39 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         watchdog = t
         let nc = NotificationCenter.default
         nc.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] n in
-            NSLog("[GameCam] session error: \(String(describing: n.userInfo?[AVCaptureSessionErrorKey]))")
+            self?.note("session error: \(String(describing: n.userInfo?[AVCaptureSessionErrorKey]))")
             self?.sessionQueue.async {
                 guard let self, self.wantRunning else { return }
                 self.restart(force: true)
             }
         }
-        nc.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { n in
-            NSLog("[GameCam] interrupted: \(String(describing: n.userInfo?[AVCaptureSessionInterruptionReasonKey]))")
+        nc.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] n in
+            let raw = (n.userInfo?[AVCaptureSessionInterruptionReasonKey] as? NSNumber)?.intValue ?? -1
+            let reason: String
+            switch AVCaptureSession.InterruptionReason(rawValue: raw) {
+            case .videoDeviceNotAvailableInBackground: reason = "in background"
+            case .audioDeviceInUseByAnotherClient: reason = "audio in use by another client"
+            case .videoDeviceInUseByAnotherClient: reason = "camera in use by another client"
+            case .videoDeviceNotAvailableWithMultipleForegroundApps: reason = "multiple foreground apps"
+            case .videoDeviceNotAvailableDueToSystemPressure: reason = "system pressure (heat)"
+            default: reason = "reason \(raw)"
+            }
+            self?.note("interrupted: \(reason)")
+        }
+        nc.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil) { [weak self] _ in
+            self?.note("interruption ended")
+        }
+        nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] n in
+            let type = (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? NSNumber)?.uintValue ?? 99
+            self?.note("audio interruption \(type == 1 ? "began" : type == 0 ? "ended" : "\(type)")")
+        }
+        nc.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil) { [weak self] n in
+            let why = (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? NSNumber)?.uintValue ?? 99
+            let s = AVAudioSession.sharedInstance()
+            self?.note("audio route change \(why): category \(s.category.rawValue), mode \(s.mode.rawValue)")
+        }
+        nc.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: nil) { [weak self] _ in
+            self?.note("media services were reset")
         }
     }
 
@@ -467,6 +527,7 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
             self.wantRunning = false
             if self.session.isRunning { self.session.stopRunning() }
             self.giveAudio()
+            self.note("stop")
         }
         DispatchQueue.main.async {
             self.hidePreview()
@@ -577,6 +638,7 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
                 self.recURL = url
                 self.started = false
                 self.recording = true
+                self.note("record \(q.res)\(q.fps) → \(url.lastPathComponent)")
                 call.resolve(["path": url.path])
             } catch {
                 try? FileManager.default.removeItem(at: url)
@@ -608,6 +670,7 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         guard wasStarted, w.status == .writing else {
             w.cancelWriting()
             try? FileManager.default.removeItem(at: url)
+            note("finish FAILED: \(wasStarted ? "writer \(w.status.rawValue) \(String(describing: w.error))" : "no picture came")")
             call?.reject(wasStarted ? "錄影失敗，請再試一次" : "錄影失敗：相機沒有畫面，請再試一次")
             return
         }
@@ -616,8 +679,11 @@ public class GameCamPlugin: CAPPlugin, CAPBridgedPlugin, AVCaptureVideoDataOutpu
         w.finishWriting {
             guard let call else { return }
             if w.status == .completed {
-                call.resolve(["path": url.path, "duration": CMTimeGetSeconds(AVURLAsset(url: url).duration)])
+                let d = CMTimeGetSeconds(AVURLAsset(url: url).duration)
+                self.note("finish: \(String(format: "%.1f", d))s")
+                call.resolve(["path": url.path, "duration": d])
             } else {
+                self.note("finish FAILED: \(String(describing: w.error))")
                 call.reject("錄影失敗，請再試一次")
             }
         }
