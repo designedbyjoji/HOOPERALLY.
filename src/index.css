@@ -2954,7 +2954,8 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 /* tablet / desktop: the switch sits in the header, opposite the back button */
 .fc-head { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
 .fc-head .gmap-back { justify-self: start; }
-.fc-head .view-switch { justify-self: end; }
+.fc-head-end { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 12px; }
+.fc-head-end .gmap-plus { margin-right: -6px; }
 .view-switch.fc-switch-float { display: none; }
 /* phone: it floats centred just above the tab bar, wherever you have scrolled to */
 @media (max-width: 767px) {
@@ -3009,7 +3010,6 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
   .fc-card.big .fc-text h3 { font-size: 21px; }
   .fc-card.big .fc-text > span { font-size: 14px; }
 }
-.fc-add { height: 116px; }
 @media (min-width: 1024px) {
   /* 常去球場 gets the wider column so its name stays on one line */
   .fc-body { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }

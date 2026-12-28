@@ -64,7 +64,14 @@ export function FavoriteCourts() {
         <span className="wordmark">HOOP COURT</span>
         <span className="gmap-sub">收藏球場</span>
       </h1>
-      <ViewSwitch view={view} onChange={setView} className="fc-switch-head" />
+      <div className="fc-head-end">
+        {view === 'list' && (
+          <button type="button" className="gmap-plus" onClick={() => setAdding(true)} aria-label="新增球場">
+            <IconPlus width={26} height={26} strokeWidth={2.4} />
+          </button>
+        )}
+        <ViewSwitch view={view} onChange={setView} className="fc-switch-head" />
+      </div>
     </header>
   )
   // phone: the switch floats just above the tab bar instead of crowding the title
@@ -134,10 +141,6 @@ export function FavoriteCourts() {
             </div>
           </section>
         )}
-
-        <button type="button" className="pl-add fc-add" onClick={() => setAdding(true)}>
-          新增球場 <IconPlus width={34} height={34} strokeWidth={2.4} />
-        </button>
       </div>
 
       {floatSwitch}
