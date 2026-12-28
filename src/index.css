@@ -1321,12 +1321,14 @@ input.white-box:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .fav-pick { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
 .fav-pick-label { margin: 0; font-size: 13.5px; font-weight: 500; letter-spacing: .04em; color: rgb(255 255 255 / .55); }
 /* 收藏球場: two saved courts (主場 first) as glass pills — green when chosen, dark otherwise — then ••• (更多球場) */
-.fav-chips { display: flex; gap: 10px; min-width: 0; }
-.fav-chip { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 10px; padding: 0 20px; letter-spacing: .08em; }
+/* full names: a chip that doesn't fit drops to the next line rather than shrinking (ellipsis only past the card's width) */
+.fav-chips { display: flex; flex-wrap: wrap; gap: 10px; min-width: 0; }
+.fav-chip { flex: none; max-width: 100%; min-width: 0; display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; letter-spacing: .06em; }
 .fav-chip > .ellipsis { min-width: 0; }
 .fav-more { flex: none; padding: 0 18px; letter-spacing: .18em; font-size: 14px; }
 .fav-main { flex: none; padding: 2px 8px; border-radius: 4px; background: rgb(255 255 255 / .16); font-size: 11px; font-weight: 700; letter-spacing: .06em; }
 .saved-court b .fav-main { margin-left: 8px; vertical-align: 1px; }
+.saved-court .history-top { justify-content: flex-start; }
 .saved-court.on { box-shadow: inset 0 0 0 1.5px rgb(120 190 135 / .8); }
 .fav-link { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .pick-pin.on .pick-pin-name { color: #fff; font-weight: 700; font-size: 14px; }

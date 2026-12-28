@@ -71,14 +71,6 @@ export function GameForm() {
     [db.favoriteCourts, db.courts],
   )
   const favIds = useMemo(() => new Set(favorites.map((x) => x.court.id)), [favorites])
-  // 更多球場 (•••): every court any player has saved, most saved first, then nearest; yours included
-  const savedCourts = useMemo(
-    () =>
-      db.courts
-        .filter((c) => (c.saves ?? 0) > 0 || favIds.has(c.id))
-        .sort((a, b) => (b.saves ?? 0) - (a.saves ?? 0) || distanceKm(location, a) - distanceKm(location, b)),
-    [db.courts, favIds, location],
-  )
   // saved courts first, then by distance
   const courts = useMemo(
     () =>
@@ -393,7 +385,7 @@ export function GameForm() {
               )}
               <div className="fav-pick">
                 <h4 className="fav-pick-label">收藏球場</h4>
-                {favorites.length > 0 || savedCourts.length > 0 ? (
+                {favorites.length > 0 ? (
                   <div className="fav-chips">
                     {favorites.slice(0, 2).map(({ court: c, isDefault }) => (
                       <button
@@ -582,7 +574,7 @@ export function GameForm() {
 
       {moreOpen && (
         <SavedCourtsSheet
-          courts={savedCourts}
+          courts={favorites.map((x) => x.court)}
           mainId={favorites.find((x) => x.isDefault)?.court.id}
           selectedId={f.courtId}
           location={location}
@@ -645,7 +637,7 @@ function HistorySheet({ games, courts, onPick, onClose }: { games: Game[]; court
   )
 }
 
-/** 更多球場 (••• under 收藏球場): every court players have saved; tap one to make it the game's place. */
+/** 更多球場 (••• under 收藏球場): all of your own saved courts, 主場 first; tap one to make it the game's place. */
 function SavedCourtsSheet({
   courts,
   mainId,
@@ -671,7 +663,7 @@ function SavedCourtsSheet({
       <div className="sheet history-sheet" role="dialog" aria-modal="true" aria-labelledby="saved-courts-title" onClick={(e) => e.stopPropagation()}>
         <div>
           <h2 id="saved-courts-title">更多球場</h2>
-          <p className="history-sub">所有球友收藏的球場，依收藏人數排序。</p>
+          <p className="history-sub">你收藏的所有球場。</p>
         </div>
         {courts.length > 0 ? (
           <ul className="history-list">
@@ -688,7 +680,6 @@ function SavedCourtsSheet({
                       {c.name}
                       {c.id === mainId && <span className="fav-main">主場</span>}
                     </b>
-                    <span className="history-date">{c.saves ?? 0} 人收藏</span>
                   </span>
                   <span className="history-meta ellipsis">
                     <IconPinSolid /> {c.address}・{c.indoor ? '室內' : '戶外'}・{formatKm(distanceKm(location, c))}
@@ -698,7 +689,7 @@ function SavedCourtsSheet({
             ))}
           </ul>
         ) : (
-          <p className="muted small">還沒有球友收藏球場。</p>
+          <p className="muted small">還沒有收藏球場。</p>
         )}
         <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>取消</button>
       </div>
