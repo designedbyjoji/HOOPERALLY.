@@ -53,7 +53,7 @@ export function MyEvents() {
           <p className="mye-empty">
             還沒有刊登過賽事。
             <br />
-            審核通過的比賽會出現在首頁「打個比賽？」。
+            審核通過的比賽會出現在首頁。
           </p>
         ) : (
           <div className="mye-list">
@@ -68,7 +68,7 @@ export function MyEvents() {
                       : ev.organizer}
                   </span>
                   {ev.status === 'pending' && <p className="mye-text">審核中，結果會出現在通知。</p>}
-                  {ev.status === 'approved' && <p className="mye-text">正在首頁「打個比賽？」{ev.endsOn ? `，${shortDate(ev.endsOn)} 後自動下架` : ''}。</p>}
+                  {ev.status === 'approved' && <p className="mye-text">正在首頁刊登{ev.endsOn ? `，${shortDate(ev.endsOn)} 後自動下架` : ''}。</p>}
                   {ev.status === 'rejected' && (
                     <div className="evs-advice">
                       <b>修改建議</b>

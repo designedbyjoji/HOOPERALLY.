@@ -62,25 +62,57 @@ struct LiveGameResultIntent: LiveActivityIntent {
         self.result = result
     }
 
-    /// The same setResult the page sends (signed in with the app's session cookie, kept by CapacitorCookies),
-    /// then the countdown shows it and goes away half an hour later.
+    /// The tap shows at once ("已回報" with the W / L, the buttons gone, so a second tap can't send another
+    /// result), then the same setResult the page sends goes out (signed in with the app's session cookie,
+    /// kept by CapacitorCookies). Sent: it goes away half an hour later. Not sent: the buttons come back.
     func perform() async throws -> some IntentResult {
-        var req = URLRequest(url: URL(string: "https://hooperally.com/api/action")!)
-        req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "content-type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: [
-            "type": "setResult", "gameId": gameId, "userId": userId, "result": result,
-        ])
-        req.timeoutInterval = 15
-        let (data, response) = try await URLSession.shared.data(for: req)
-        let ok = (response as? HTTPURLResponse)?.statusCode == 200
-            && ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["ok"] as? Bool == true
-        guard ok else { return .result() }
-        for activity in LiveGameActivity.all where activity.attributes.gameId == gameId {
+        guard await LiveGameReporting.shared.begin(gameId) else { return .result() }
+        let activities = LiveGameActivity.all.filter { $0.attributes.gameId == gameId && $0.content.state.result == nil }
+        guard !activities.isEmpty else {
+            await LiveGameReporting.shared.finish(gameId)
+            return .result()
+        }
+        for activity in activities {
             var state = activity.content.state
             state.result = result
-            await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(30 * 60)))
+            await activity.update(ActivityContent(state: state, staleDate: nil))
         }
+
+        var ok = false
+        do {
+            var req = URLRequest(url: URL(string: "https://hooperally.com/api/action")!)
+            req.httpMethod = "POST"
+            req.setValue("application/json", forHTTPHeaderField: "content-type")
+            req.httpBody = try JSONSerialization.data(withJSONObject: [
+                "type": "setResult", "gameId": gameId, "userId": userId, "result": result,
+            ])
+            req.timeoutInterval = 15
+            let (data, response) = try await URLSession.shared.data(for: req)
+            ok = (response as? HTTPURLResponse)?.statusCode == 200
+                && ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["ok"] as? Bool == true
+        } catch {}
+
+        for activity in activities {
+            var state = activity.content.state
+            if ok {
+                state.result = result
+                await activity.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(30 * 60)))
+            } else {
+                state.result = nil
+                await activity.update(LiveGameActivity.content(state))
+            }
+        }
+        await LiveGameReporting.shared.finish(gameId)
         return .result()
     }
+}
+
+/// One report at a time per game: taps that come while one is being sent are dropped.
+@available(iOS 17.0, *)
+actor LiveGameReporting {
+    static let shared = LiveGameReporting()
+    private var sending: Set<String> = []
+
+    func begin(_ gameId: String) -> Bool { sending.insert(gameId).inserted }
+    func finish(_ gameId: String) { sending.remove(gameId) }
 }

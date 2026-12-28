@@ -26,7 +26,7 @@ function ProfileShareMenu({ user, location, onClose }: { user: User; location?: 
     <ShareOutMenu
       heading="分享檔案"
       title={`${user.displayName} 的 HOOPER 檔案`}
-      text={`來看看我的 HOOPER 檔案！${user.displayName}${user.handle ? ` @${user.handle}` : ''}`}
+      text={`這是我的 HOOPER 檔案！${user.displayName}${user.handle ? ` @${user.handle}` : ''}`}
       url={profileUrl(user.id)}
       linkName="檔案連結"
       story={story}

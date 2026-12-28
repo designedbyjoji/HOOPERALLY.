@@ -47,7 +47,7 @@ function GameShareSheet({ game, onClose }: { game: Game; onClose: () => void }) 
         <ShareOutMenu
           heading="分享球局"
           title={game.title}
-          text={`一起來打球！${game.title}`}
+          text={`該你上場打球了！${game.title}`}
           url={gameUrl(game.id)}
           linkName="球局連結"
           story={story}
