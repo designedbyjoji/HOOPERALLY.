@@ -11,7 +11,8 @@ import { json, readDevice, readSession } from './_lib/session.js'
 import { loadState } from './_lib/state.js'
 import { MusicLinkError, resolveMusicLink } from './_lib/music.js'
 import { markAway, pushIfAway, pushTo } from './_lib/push.js'
-import { countdownOf, endCountdowns, tokensOf, updateCountdowns } from './_lib/liveActivity.js'
+import { countdownOf, endCountdowns, scheduleTicks, tokensOf, updateCountdowns } from './_lib/liveActivity.js'
+import { fromQStash } from './_lib/qstash.js'
 import { admins } from './_lib/admins.js'
 import { removePhoto, storePhoto } from './_lib/photos.js'
 
@@ -329,7 +330,7 @@ const actions: Record<string, Handler> = {
         is_private = ${g.isPrivate}
       where id = ${id} and host_id = ${me}`
     // 球局倒數 on players' phones. Awaited: a serverless function may be frozen as soon as it responds; never throws.
-    await updateCountdowns(id)
+    await Promise.all([updateCountdowns(id), scheduleTicks(id)])
   },
 
   async cancelGame(me, a) {
@@ -403,6 +404,8 @@ const actions: Record<string, Handler> = {
     if (!rows.length) throw new Fail('只能倒數你有參加的球局')
     // countdowns end within a day of their game: clear out the old ones
     await sql`delete from live_activities where created_at < now() - interval '2 days'`
+    // pushed again when it starts and ends, so it changes even with the app closed
+    await scheduleTicks(gameId)
   },
 
   async setResult(me, a) {
@@ -986,7 +989,22 @@ const actions: Record<string, Handler> = {
   },
 }
 
+/** QStash calling back (api/_lib/qstash.ts): 球局倒數 pushed again as its game starts or ends. */
+async function callback(request: Request): Promise<Response> {
+  const body = await request.text()
+  if (!(await fromQStash(request, body))) return json({ ok: false, error: '簽章不正確' }, { status: 401 })
+  let args: Args
+  try {
+    args = JSON.parse(body) as Args
+  } catch {
+    return json({ ok: false, error: '格式錯誤' }, { status: 400 })
+  }
+  if (args?.type === 'liveTick' && typeof args.gameId === 'string') await updateCountdowns(args.gameId)
+  return json({ ok: true })
+}
+
 export async function POST(request: Request): Promise<Response> {
+  if (request.headers.has('upstash-signature')) return callback(request)
   const me = await readSession(request)
   if (!me) return json({ ok: false, error: '尚未登入' }, { status: 401 })
 

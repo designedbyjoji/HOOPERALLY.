@@ -6,6 +6,7 @@
  */
 import { db } from './db.js'
 import { sendLiveActivity } from './apns.js'
+import { scheduleCallbacks } from './qstash.js'
 
 export interface GameCountdown {
   title: string
@@ -95,5 +96,19 @@ export async function endCountdowns(tokens: string[], state: GameCountdown | nul
     if (tokens.length) await db()`delete from live_activities where token = any(${tokens})`
   } catch (e) {
     console.error('endCountdowns failed', e)
+  }
+}
+
+/**
+ * Have QStash call back (type liveTick) at each moment the countdown's look changes (staleAt's), so it is
+ * pushed again then and the phone draws it again: on its own it may stay at 0:00 until the app is opened.
+ * Asked again whenever a phone starts counting down or the game's times change. Never throws.
+ */
+export async function scheduleTicks(gameId: string): Promise<void> {
+  try {
+    const s = await countdownOf(gameId)
+    if (s) await scheduleCallbacks(`live-${gameId}`, { type: 'liveTick', gameId }, [s.start - 3600, s.start, s.end])
+  } catch (e) {
+    console.error('scheduleTicks failed', e)
   }
 }
