@@ -13,7 +13,7 @@
  *
  * Privacy, enforced here rather than in the UI:
  * - other users' email and provider id are never sent;
- * - height / weight / gender of users who hid their basic info are blanked;
+ * - height / weight / gender of users who hid their basic info are blanked (height / weight 0 also when not filled in);
  * - pending friend requests and messages only for the signed-in user.
  */
 import { db } from './db.js'
@@ -74,9 +74,10 @@ export const USER_COLS = `
   u.avatar_url as "avatarUrl",
   u.profile_complete as "profileComplete",
   case when u.id = $1 or u.show_basic_info then u.gender else 'other' end as gender,
-  case when u.id = $1 or u.show_basic_info then u.height else 0 end as height,
-  case when u.id = $1 or u.show_basic_info then u.weight else 0 end as weight,
+  case when u.id = $1 or u.show_basic_info then coalesce(u.height, 0) else 0 end as height,
+  case when u.id = $1 or u.show_basic_info then coalesce(u.weight, 0) else 0 end as weight,
   u.positions, u.intensity, u.show_basic_info as "showBasicInfo", u.avatar_hue as "avatarHue",
+  (u.id = $1 and u.suspended_at is not null) as suspended,
   ${MS('u.created_at')} as "createdAt",
   json_build_object(
     'friends', (select count(*)::int from friendships f where f.status = 'accepted' and (f.from_id = u.id or f.to_id = u.id)),
@@ -87,8 +88,9 @@ export const USER_COLS = `
 
 /** Drop empty fields from USER_COLS rows, to match the client's User type. */
 export function tidyUsers(users: unknown[]): unknown[] {
-  for (const u of users as { avatarUrl: string | null; email?: string | null }[]) {
+  for (const u of users as { avatarUrl: string | null; email?: string | null; suspended?: boolean }[]) {
     if (u.avatarUrl === null) delete (u as { avatarUrl?: string }).avatarUrl
+    if (!u.suspended) delete u.suspended // only ever true for the signed-in player (停權)
     if (u.email === null) delete u.email
   }
   return users
@@ -107,6 +109,7 @@ export const BLOCKED = `
  */
 const GAME_IDS = `
   select id from games where date >= $2 and host_id not in (${BLOCKED})
+    and host_id not in (select id from users where suspended_at is not null)
     and (not is_private or host_id in (
       select case when from_id = $1 then to_id else from_id end from friendships
       where status = 'accepted' and (from_id = $1 or to_id = $1)))

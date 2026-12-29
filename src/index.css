@@ -282,6 +282,13 @@ body { background: var(--bg); }
     translate: 0 calc(100% + 60px); pointer-events: none;
     visibility: hidden; transition: translate .32s cubic-bezier(.2, .8, .2, 1), visibility 0s .32s;
   }
+  /* typing (keyboard up, lib/keyboard, or a text field focused): the bar steps aside so it can't
+     cover the field or the suggestions under it (e.g. 球局地點 in 建立球局) */
+  html.kb-open .app-nav,
+  html:has(.shell-main :is(input:not([type=checkbox], [type=radio], [type=range], [type=file]), textarea):focus) .app-nav {
+    translate: 0 calc(100% + 60px); pointer-events: none;
+    visibility: hidden; transition: translate .32s cubic-bezier(.2, .8, .2, 1), visibility 0s .32s;
+  }
 }
 @media (prefers-reduced-motion: reduce) { .app-nav, .app-nav.phone-hidden { transition: none; } }
 
@@ -2235,6 +2242,10 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 }
 .cv-back { display: grid; place-items: center; width: 48px; height: 48px; color: rgb(255 255 255 / .6); }
 .cv-who { grid-column: 2; display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; }
+.cv-more { grid-column: 3; justify-self: end; }
+/* a message wrapper for 檢舉's long press (pages/Chat.tsx): no box of its own; no iOS callout on their messages */
+.cv-press { display: contents; }
+.cv-press .cv-msg.theirs, .cv-press .cv-msg.theirs * { -webkit-touch-callout: none; }
 .cv-name { display: flex; align-items: center; gap: 18px; min-width: 0; max-width: 100%; }
 .cv-name b { font-size: 24px; font-weight: 700; letter-spacing: .02em; }
 .cv-stats { font-size: 14px; font-weight: 700; letter-spacing: .04em; }
@@ -5043,6 +5054,17 @@ html:has(.gc-page) .toast { top: calc(max(14px, env(safe-area-inset-top)) + 58px
 .cs-reason { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; border: 1.5px solid transparent; }
 .cs-reason.on { border-color: #fff; }
 .cs-report-note { text-align: left; }
+/* 檢舉 a player or a message (components/ReportUser.tsx) */
+.ru-quote {
+  margin: 0; padding: 10px 14px; border-left: 3px solid rgb(255 255 255 / .4); border-radius: 4px;
+  background: rgb(255 255 255 / .06); color: rgb(255 255 255 / .85); font-size: 14px;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
+}
+.ru-note {
+  width: 100%; min-height: 72px; padding: 10px 14px; resize: vertical; font-size: 16px;
+  border-radius: 14px; border: 1.5px solid rgb(255 255 255 / .18); background: rgb(255 255 255 / .06);
+}
+.ru-note:focus { outline: none; border-color: #fff; }
 
 
 /* 管理後台: 球員卡檢舉 */
@@ -5781,3 +5803,10 @@ html:has(.gc-page) .toast { top: calc(max(14px, env(safe-area-inset-top)) + 58px
 .page-ghost-copy > .gc-page { background: #000; }
 /* upright: the SCOREBUG button takes the top right, so the quality sits by the back button, at its height */
 .gc-page.tall .gc-quality { left: calc(var(--gc-l) + 46px + 10px); translate: none; top: calc(var(--gc-t) + 5px); }
+
+/* 停權 notice at the top of every page (App.tsx Shell) */
+.suspended-note {
+  margin: calc(var(--safe-t) + 12px) 16px 0; padding: 12px 16px; border-radius: 14px;
+  background: #2a0d0d; border: 1.5px solid #e0524a; color: #fff; font-size: 14px; line-height: 1.6;
+}
+.suspended-note a { text-decoration: underline; }

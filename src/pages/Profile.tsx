@@ -1,3 +1,4 @@
+import { ReportUserSheet } from '../components/ReportUser'
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -159,7 +160,7 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
     const sure = await confirm({
       title: '刪除帳號？',
       message:
-        '你的 HOOPER 檔案、照片、球鞋櫃、球員卡、歌單、好友與聊天訊息都會永久刪除。你開過的球局（包括已經打完的）也會一起刪除，參加過的球友將看不到這些球局與戰績。',
+        '你的 HOOPER 檔案、照片、球鞋櫃、球員卡、歌單、好友與聊天訊息都會永久刪除。你開過的球局（包括已經打完的）也會一起刪除，參加過的球友將看不到這些球局與戰績；還沒開打的球局，已報名的球友會收到取消通知。',
       confirmText: '繼續',
       danger: true,
     })
@@ -412,8 +413,9 @@ export function useProfileForm() {
   const problem =
     !f.displayName.trim() ? '請輸入暱稱'
     : !/^[a-zA-Z0-9_.]{3,20}$/.test(f.handle.trim()) ? '用戶名稱需為 3–20 個英數字、底線或點'
-    : !(height >= 120 && height <= 230) ? '請輸入 120–230 之間的身高'
-    : !(weight >= 30 && weight <= 200) ? '請輸入 30–200 之間的體重'
+    // 選填: empty is fine, a number must be in range
+    : f.height && !(height >= 120 && height <= 230) ? '請輸入 120–230 之間的身高'
+    : f.weight && !(weight >= 30 && weight <= 200) ? '請輸入 30–200 之間的體重'
     : f.positions.length === 0 ? '請至少選擇一個場上位置'
     : ''
 
@@ -425,8 +427,8 @@ export function useProfileForm() {
       ...(avatarUrl !== initial.avatarUrl && avatarUrl ? { avatarUrl } : {}),
       displayName: f.displayName.trim(),
       handle: f.handle.trim(),
-      height,
-      weight,
+      height: f.height ? height : null,
+      weight: f.weight ? weight : null,
     }
   }
   /** The 主場區域 picked, if it differs from the current one. */
@@ -543,14 +545,14 @@ export function BasicInfoSection({ f, set, showToggle = true }: { f: ProfileForm
 
       <div className="set-two set-body-size">
         <label className="set-field set-unit">
-          <span>身高</span>
+          <span>身高<small className="set-optional">（選填）</small></span>
           <span className="set-unit-row">
             <input inputMode="numeric" maxLength={3} value={f.height} placeholder="180" onChange={(e) => set('height', e.target.value.replace(/\D/g, ''))} style={{ width: `${Math.max(3, f.height.length) + 0.4}ch` }} />
             <em>cm</em>
           </span>
         </label>
         <label className="set-field set-unit">
-          <span>體重</span>
+          <span>體重<small className="set-optional">（選填）</small></span>
           <span className="set-unit-row">
             <input inputMode="numeric" maxLength={3} value={f.weight} placeholder="75" onChange={(e) => set('weight', e.target.value.replace(/\D/g, ''))} style={{ width: `${Math.max(2, f.weight.length) + 0.4}ch` }} />
             <em>kg</em>
@@ -741,6 +743,7 @@ export function UserProfile() {
   const { confirm, toast } = useUI()
   const [inviting, setInviting] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [reporting, setReporting] = useState(false)
   // someone the app has not loaded yet (e.g. a profile opened from a link) is fetched
   const { user, loading } = useUser(id)
 
@@ -851,6 +854,9 @@ export function UserProfile() {
         <div className="sheet-backdrop" onClick={() => setMoreOpen(false)}>
           <div className="sheet glass-sheet" role="dialog" aria-modal="true" aria-label={`${user.displayName} 的選項`} onClick={(e) => e.stopPropagation()}>
             <div className="stack-8">
+              <button className="sheet-option" onClick={() => { setMoreOpen(false); setReporting(true) }}>
+                <b className="pl-danger">檢舉 {user.displayName}</b>
+              </button>
               <button className="sheet-option" onClick={onBlock}>
                 <b className={blocked ? '' : 'pl-danger'}>{blocked ? '解除封鎖' : `封鎖 ${user.displayName}`}</b>
               </button>
@@ -858,6 +864,7 @@ export function UserProfile() {
           </div>
         </div>
       )}
+      {reporting && <ReportUserSheet user={user} onClose={() => setReporting(false)} />}
 
       {inviting && (
         <div className="sheet-backdrop" onClick={() => setInviting(false)}>

@@ -21,6 +21,11 @@ create table if not exists users (
   unique (provider, provider_id)
 );
 create unique index if not exists users_handle_lower on users (lower(handle));
+-- 身高 / 體重 are 選填 (App Store 5.1.1): null when not filled in. New accounts start without them.
+alter table users alter column height drop not null;
+alter table users alter column height drop default;
+alter table users alter column weight drop not null;
+alter table users alter column weight drop default;
 -- Sign in with Apple (iOS app).
 alter table users drop constraint if exists users_provider_check;
 alter table users add constraint users_provider_check check (provider in ('google', 'line', 'apple'));
@@ -235,6 +240,26 @@ create table if not exists card_reports (
   created_at  timestamptz not null default now(),
   primary key (card_id, reporter_id)
 );
+-- 檢舉 a player (from their HOOPER 檔案) or one of their chat messages (App Store 1.2). Read in 管理後台.
+-- reason: harassment / inappropriate / impersonation / scam / other. message_text: the reported message as it was,
+-- kept even if the message goes. The reporter's id goes when they delete their account; the report stays.
+create table if not exists user_reports (
+  id           text primary key,
+  reporter_id  text references users (id) on delete set null,
+  reported_id  text not null references users (id) on delete cascade,
+  message_id   text references messages (id) on delete set null,
+  message_text text not null default '',
+  reason       text not null,
+  note         text not null default '',
+  done         boolean not null default false,
+  created_at   timestamptz not null default now()
+);
+create index if not exists user_reports_reported on user_reports (reported_id);
+create index if not exists user_reports_reporter on user_reports (reporter_id, created_at);
+-- 停權 by an admin after a report: the player can't host, join, message, friend or change what others see,
+-- and their games and profile drop out of others' 球局地圖 and search. null: not suspended.
+alter table users add column if not exists suspended_at timestamptz;
+
 -- 分享球員卡: a 球員卡收藏 card sent in a chat (kind 'card'). The friend sees it whether or not it's public,
 -- until it's deleted (card_id becomes null) or taken down after a 檢舉 (hidden): then it shows as 已刪除.
 alter table messages add column if not exists card_id text references player_cards (id) on delete set null;

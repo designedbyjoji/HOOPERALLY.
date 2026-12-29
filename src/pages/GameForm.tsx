@@ -166,6 +166,11 @@ export function GameForm() {
     return chars.slice(0, titleMax).join('')
   }
 
+  // a place picked (from the list, the map, a 收藏球場 chip or Google) answers 請選擇一個地點 at once
+  useEffect(() => {
+    if (f.courtId) setError((e) => (e.includes('地點') ? '' : e))
+  }, [f.courtId])
+
   /** Checks one step; returns the problem to show, if any. */
   const check = (s: number): string | null => {
     if (s === 0) {

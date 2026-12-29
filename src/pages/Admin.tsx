@@ -4,7 +4,8 @@ import { useMe } from '../lib/store'
 import { isAdmin } from '../lib/admin'
 import { PageHead, useUI } from '../components/ui'
 import { CardViewer, REPORT_REASONS } from '../components/KeptCards'
-import type { CardReportReason, EventStatus } from '../types'
+import { USER_REPORT_REASONS } from '../components/ReportUser'
+import type { CardReportReason, EventStatus, UserReportReason } from '../types'
 import { EventCard } from '../components/EventCard'
 import { shortDate } from '../lib/events'
 import { apiUrl } from '../lib/native'
@@ -34,6 +35,27 @@ interface AdminUser {
   createdAt: string
   hosted: number
   joined: number
+  suspended?: boolean
+}
+
+/** A 用戶檢舉: a player, or one of their messages, reported by another (api/admin.ts) */
+interface UserReport {
+  id: string
+  reason: UserReportReason
+  note: string
+  messageText: string
+  aboutMessage: boolean
+  done: boolean
+  createdAt: string
+  reportedId: string
+  reportedName: string
+  reportedHandle: string
+  reportedAvatar: string | null
+  reportedSuspended: boolean
+  reportedTimes: number
+  /** null once the reporter deleted their account */
+  reporterId: string | null
+  reporterName: string | null
 }
 
 /** A 球員卡 someone 檢舉 (api/admin.ts) */
@@ -94,6 +116,7 @@ interface Stats {
   reports?: ReportedCard[]
   feedback?: FeedbackItem[]
   events?: AdminEvent[]
+  userReports?: UserReport[]
 }
 
 const FEEDBACK_KIND: Record<FeedbackItem['kind'], string> = { idea: '功能建議', bug: '問題回報', other: '其他' }
@@ -171,6 +194,8 @@ export function Admin() {
 
           {stats.feedback && <UserFeedback items={stats.feedback} reload={load} />}
 
+          {stats.userReports && <UserReports items={stats.userReports} reload={load} />}
+
           {stats.reports && <CardReports reports={stats.reports} reload={load} />}
 
           <section>
@@ -184,6 +209,7 @@ export function Admin() {
                     <span>
                       @{u.handle} · {u.provider === 'line' ? 'LINE' : u.provider === 'apple' ? 'Apple' : 'Google'}
                       {!u.complete && ' · 未完成檔案'}
+                      {u.suspended && ' · 已停權'}
                     </span>
                   </div>
                   <div className="admin-user-side">
@@ -197,6 +223,85 @@ export function Admin() {
         </>
       )}
     </div>
+  )
+}
+
+/**
+ * 用戶檢舉: open ones first. 已處理 moves one down (and can be undone). 停權 stops the player from hosting, joining,
+ * messaging and friending, and takes their games out of others' 球局地圖; it closes all their reports. 解除停權 lifts it.
+ */
+function UserReports({ items, reload }: { items: UserReport[]; reload: () => void }) {
+  const { confirm, toast } = useUI()
+  const open = items.filter((r) => !r.done).length
+  const label = (id: UserReportReason) => USER_REPORT_REASONS.find((r) => r.id === id)?.label ?? id
+
+  const post = async (type: 'reportDone' | 'reportOpen' | 'suspendUser' | 'unsuspendUser', id: string) => {
+    const res = await fetch(apiUrl('/api/admin'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ type, id }),
+    }).catch(() => null)
+    const data = (await res?.json().catch(() => ({}))) as { error?: string } | undefined
+    if (!res?.ok) return toast(data?.error || '操作失敗，請稍後再試')
+    if (type === 'suspendUser') toast('已停權')
+    if (type === 'unsuspendUser') toast('已解除停權')
+    reload()
+  }
+  const suspend = async (r: UserReport) => {
+    const sure = await confirm({
+      title: `停權 ${r.reportedName}？`,
+      message: '對方將無法發起或加入球局、傳送訊息與加好友，他開的球局也不會出現在其他人的球局地圖。這位用戶的檢舉會全部標為已處理。之後可以解除停權。',
+      confirmText: '停權',
+      danger: true,
+    })
+    if (sure) post('suspendUser', r.reportedId)
+  }
+
+  return (
+    <section>
+      <h2 className="admin-title">用戶檢舉 <small>{open ? `${open} 則待處理` : '沒有待處理'}・共 {items.length} 則</small></h2>
+      {items.length === 0 ? (
+        <p className="admin-muted">目前沒有人被檢舉。</p>
+      ) : (
+        <div className="admin-users">
+          {items.map((r) => (
+            <div key={r.id} className={'admin-user admin-fb' + (r.done ? ' done' : '')}>
+              <Link to={`/user/${r.reportedId}`} aria-label={r.reportedName}>
+                {r.reportedAvatar ? <img src={r.reportedAvatar} alt="" className="admin-fb-avatar" /> : <i className="admin-fb-avatar">{r.reportedName.slice(0, 1)}</i>}
+              </Link>
+              <div className="admin-user-main">
+                <b>
+                  <Link to={`/user/${r.reportedId}`}>{r.reportedName}</Link>
+                  {r.reportedSuspended && <em className="cs-tag down">已停權</em>}
+                </b>
+                <span className="admin-fb-meta">
+                  <em className="admin-fb-kind bug">{label(r.reason)}</em>
+                  @{r.reportedHandle} · 被檢舉 {r.reportedTimes} 次 · {joinedAt.format(new Date(r.createdAt))}
+                </span>
+                {r.aboutMessage && <p className="admin-fb-body">訊息：「{r.messageText}」</p>}
+                {r.note && <p className="admin-fb-body">說明：{r.note}</p>}
+                <span className="admin-fb-device">
+                  檢舉人：{r.reporterId ? <Link to={`/user/${r.reporterId}`}>{r.reporterName}</Link> : '已刪除帳號'}
+                </span>
+              </div>
+              <div className="admin-report-acts">
+                {r.reportedSuspended ? (
+                  <button type="button" onClick={() => post('unsuspendUser', r.reportedId)}>解除停權</button>
+                ) : (
+                  <button type="button" className="danger" onClick={() => suspend(r)}>停權</button>
+                )}
+                {r.done ? (
+                  <button type="button" onClick={() => post('reportOpen', r.id)}>未處理</button>
+                ) : (
+                  <button type="button" onClick={() => post('reportDone', r.id)}>已處理</button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   )
 }
 

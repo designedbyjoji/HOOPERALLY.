@@ -151,3 +151,8 @@ export async function pushTo(userId: string, payload: PushPayload): Promise<Push
   }
   return report
 }
+
+/** Push to the players of a game (球局已取消, 球局有異動). Awaited by the callers; never throws (pushTo doesn't). */
+export async function notifyPlayers(userIds: string[], payload: PushPayload): Promise<void> {
+  await Promise.all(userIds.map((u) => pushTo(u, payload)))
+}

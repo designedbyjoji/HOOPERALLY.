@@ -9,7 +9,8 @@ import { markThreadSeen, seenAt, useSeen } from '../lib/unread'
 import type { DB, Game, Message, SharedCard, User } from '../types'
 import { Avatar, PageHead, useUI } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
-import { IconBack, IconSearch, IconSend } from '../components/Icons'
+import { IconBack, IconMore, IconSearch, IconSend } from '../components/Icons'
+import { ReportUserSheet } from '../components/ReportUser'
 import { ChatSkeleton } from '../components/Loader'
 import { CardViewer } from '../components/KeptCards'
 
@@ -140,11 +141,15 @@ function ThreadPane({ activeId }: { activeId?: string }) {
 
 function Conversation({ userId }: { userId: string }) {
   const [params] = useSearchParams()
-  const { db, sendMessage, pollFast } = useStore()
+  const { db, sendMessage, pollFast, blockUser, unblockUser } = useStore()
   const me = useMe()
   const nav = useNavigate()
-  const { toast } = useUI()
+  const { toast, confirm } = useUI()
   const [text, setText] = useState('')
+  // 更多 (檢舉 / 封鎖), and what is being reported: the player, or one of their messages (long press)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [reporting, setReporting] = useState<{ message?: { id: string; preview: string } } | null>(null)
+  const press = useLongPress()
   const logRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   // someone you have not talked to yet is fetched (a chat opened from their profile or a link)
@@ -222,6 +227,32 @@ function Conversation({ userId }: { userId: string }) {
   }
 
   const stats = statsOf(db, other.id)
+  const blocked = (db.blocked ?? []).some((b) => b.id === other.id)
+
+  /** What a reported message says, as the report sheet quotes it. */
+  const previewOf = (m: Message) =>
+    m.kind === 'game' ? `［球局邀請］${db.games.find((g) => g.id === m.gameId)?.title ?? '球局'}`
+    : m.kind === 'card' ? `［球員卡］${m.card?.name || '球員卡'}`
+    : m.text
+  /** Long press (or right click) on one of their messages: 檢舉 it. */
+  const reportable = (m: Message) => press(() => setReporting({ message: { id: m.id, preview: previewOf(m) } }))
+
+  const onBlock = async () => {
+    setMoreOpen(false)
+    if (blocked) {
+      const r = await unblockUser(other.id)
+      return toast(r.ok ? `已解除封鎖 ${other.displayName}` : r.error)
+    }
+    const sure = await confirm({
+      title: `封鎖 ${other.displayName}？`,
+      message: '對方將無法傳訊息給你、加你好友或加入你開的球局，你們也會互相看不到檔案與聊天紀錄。好友關係會一併解除。對方不會收到通知。',
+      confirmText: '封鎖',
+      danger: true,
+    })
+    if (!sure) return
+    const r = await blockUser(other.id)
+    toast(r.ok ? `已封鎖 ${other.displayName}` : r.error)
+  }
   const askedAlready = !!aboutGame && messages.some((m) => m.kind === 'game' && m.gameId === aboutGame.id)
 
   const send = async (e: FormEvent) => {
@@ -264,6 +295,9 @@ function Conversation({ userId }: { userId: string }) {
             累積 {stats.games} 場球局，{stats.wins} W {stats.losses} L
           </span>
         </Link>
+        <button type="button" className="cv-back cv-more" onClick={() => setMoreOpen(true)} aria-label="更多" aria-haspopup="dialog">
+          <IconMore width={22} height={22} />
+        </button>
       </header>
 
       <div className="cv-log" ref={logRef} aria-live="polite">
@@ -289,6 +323,8 @@ function Conversation({ userId }: { userId: string }) {
                   <span>以下是未讀取的訊息</span>
                 </div>
               )}
+              {/* their messages: long press (or right click) to 檢舉. display: contents, so the layout is untouched */}
+              <div className="cv-press" {...(mine ? {} : reportable(m))}>
               {m.kind === 'game' ? (
                 <GameMessage mine={mine} me={me} other={other} game={db.games.find((g) => g.id === m.gameId)} fresh={isFresh(m)} />
               ) : m.kind === 'card' ? (
@@ -301,6 +337,7 @@ function Conversation({ userId }: { userId: string }) {
                   </div>
                 </>
               )}
+              </div>
             </Fragment>
           )
         })}
@@ -318,7 +355,24 @@ function Conversation({ userId }: { userId: string }) {
         })}
       </div>
 
-      {(db.blocked ?? []).some((b) => b.id === other.id) ? (
+      {moreOpen && (
+        <div className="sheet-backdrop" onClick={() => setMoreOpen(false)}>
+          <div className="sheet glass-sheet" role="dialog" aria-modal="true" aria-label={`${other.displayName} 的選項`} onClick={(e) => e.stopPropagation()}>
+            <div className="stack-8">
+              <button className="sheet-option" onClick={() => { setMoreOpen(false); setReporting({}) }}>
+                <b className="pl-danger">檢舉 {other.displayName}</b>
+                <span className="muted small">要檢舉某則訊息，長按那則訊息</span>
+              </button>
+              <button className="sheet-option" onClick={onBlock}>
+                <b className={blocked ? '' : 'pl-danger'}>{blocked ? '解除封鎖' : `封鎖 ${other.displayName}`}</b>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {reporting && <ReportUserSheet user={other} message={reporting.message} onClose={() => setReporting(null)} />}
+
+      {blocked ? (
         <p className="cv-blocked">你已封鎖 {other.displayName}，無法傳送訊息。<Link to={`/user/${other.id}`}>到對方檔案解除封鎖</Link></p>
       ) : (
       <form className="cv-input glass-search" onSubmit={send}>
@@ -383,4 +437,42 @@ function GameMessage({ mine, me, other, game, fresh }: { mine: boolean; me: User
       )}
     </>
   )
+}
+
+/**
+ * Long press (~0.5 s, holding still) or right click: for 檢舉 on a chat message. Returns the handlers for one element.
+ * A scroll or a moved finger cancels it, so scrolling the conversation never opens it.
+ */
+function useLongPress() {
+  const timer = useRef<number | null>(null)
+  const start = useRef<{ x: number; y: number } | null>(null)
+  const cancel = () => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+    start.current = null
+  }
+  useEffect(() => cancel, [])
+  return (onPress: () => void) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return
+      cancel()
+      start.current = { x: e.clientX, y: e.clientY }
+      timer.current = window.setTimeout(() => {
+        timer.current = null
+        navigator.vibrate?.(10)
+        onPress()
+      }, 500)
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      const s = start.current
+      if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 10) cancel()
+    },
+    onPointerUp: cancel,
+    onPointerCancel: cancel,
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault()
+      cancel()
+      onPress()
+    },
+  })
 }

@@ -4,7 +4,9 @@
  *                 { type: 'feedbackDone' | 'feedbackOpen', id } — mark a 用戶回饋 handled, or not;
  *                 { type: 'approveEvent' | 'rejectEvent' | 'endEvent', id, note? } — review a 賽事刊登 (the organizer gets a push and
  *                   a 通知); rejectEvent is 退回修改 and needs the note (what to change), which the organizer edits from;
- *                 { type: 'deleteEvent', id } — remove a 賽事刊登 and its 主視覺 for good.
+ *                 { type: 'deleteEvent', id } — remove a 賽事刊登 and its 主視覺 for good;
+ *                 { type: 'reportDone' | 'reportOpen', id } — mark a 用戶檢舉 handled, or not;
+ *                 { type: 'suspendUser' | 'unsuspendUser', id } — 停權 a player (id is the user's), or lift it.
  * Anyone else gets 404, as if the endpoint did not exist.
  * Admins: see api/_lib/admins.ts.
  */
@@ -20,7 +22,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const sql = db()
     // Days and "today" are counted in Taiwan time.
-    const [totals, daily, users, reports, feedback, events] = await sql.transaction([
+    const [totals, daily, users, reports, feedback, events, userReports] = await sql.transaction([
       sql`select
             (select count(*)::int from users) as users,
             (select count(*)::int from users where provider = 'google') as google,
@@ -39,7 +41,7 @@ export async function GET(request: Request): Promise<Response> {
           where created_at > now() - interval '30 days'
           group by 1 order by 1`,
       sql`select u.id, u.display_name as name, u.handle, u.provider, u.avatar_url as avatar,
-                 u.profile_complete as complete, u.created_at as "createdAt",
+                 u.profile_complete as complete, u.created_at as "createdAt", u.suspended_at is not null as suspended,
                  (select count(*)::int from games g where g.host_id = u.id) as hosted,
                  (select count(*)::int from game_players p where p.user_id = u.id) as joined
           from users u
@@ -72,8 +74,20 @@ export async function GET(request: Request): Promise<Response> {
           join users u on u.id = e.user_id
           order by case e.status when 'pending' then 0 when 'approved' then 1 else 2 end, e.created_at desc
           limit 200`,
+      // 用戶檢舉: open ones first, newest first; how often the reported player was reported in all
+      sql`select r.id, r.reason, r.note, r.message_text as "messageText", r.message_id is not null as "aboutMessage",
+                 r.done, r.created_at as "createdAt",
+                 t.id as "reportedId", t.display_name as "reportedName", t.handle as "reportedHandle", t.avatar_url as "reportedAvatar",
+                 t.suspended_at is not null as "reportedSuspended",
+                 (select count(*)::int from user_reports x where x.reported_id = t.id) as "reportedTimes",
+                 f.id as "reporterId", f.display_name as "reporterName"
+          from user_reports r
+          join users t on t.id = r.reported_id
+          left join users f on f.id = r.reporter_id
+          order by r.done, r.created_at desc
+          limit 300`,
     ])
-    return json({ totals: totals[0], daily, users, reports, feedback, events })
+    return json({ totals: totals[0], daily, users, reports, feedback, events, userReports })
   } catch (e) {
     console.error(e)
     return json({ error: '讀取統計失敗' }, { status: 500 })
@@ -124,6 +138,16 @@ export async function POST(request: Request): Promise<Response> {
       }[status]!
       // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
       await pushTo(ev.user_id, { title: '賽事刊登', body: text, url: status === 'rejected' ? `/#/me/events/${id}/edit` : '/#/me/events', tag: 'event-listing' })
+    } else if (body.type === 'reportDone' || body.type === 'reportOpen') {
+      await sql`update user_reports set done = ${body.type === 'reportDone'} where id = ${id}`
+    } else if (body.type === 'suspendUser' || body.type === 'unsuspendUser') {
+      if (admins().includes(id)) return json({ ok: false, error: '不能停權管理員' }, { status: 400 })
+      const suspend = body.type === 'suspendUser'
+      const [u] = await sql`
+        update users set suspended_at = ${suspend ? new Date().toISOString() : null} where id = ${id} returning id`
+      if (!u) return json({ ok: false, error: '找不到這位用戶' }, { status: 404 })
+      // their open reports are dealt with
+      if (suspend) await sql`update user_reports set done = true where reported_id = ${id}`
     } else if (body.type === 'deleteEvent') {
       const [ev] = await sql`delete from event_listings where id = ${id} returning image`
       if (ev) await removePhoto(ev.image)

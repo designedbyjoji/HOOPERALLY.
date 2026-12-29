@@ -30,6 +30,8 @@ export interface User {
    * friendships, games and results, not everyone's.
    */
   stats?: UserStats
+  /** 停權 by an admin after a report: only ever set on the signed-in player's own row */
+  suspended?: boolean
 }
 
 export interface UserStats {
@@ -187,6 +189,9 @@ export interface KeptCard {
 }
 
 export type CardReportReason = 'portrait' | 'inappropriate' | 'impersonation' | 'other'
+
+/** 檢舉 a player or one of their messages (api/action.ts reportUser) */
+export type UserReportReason = 'harassment' | 'inappropriate' | 'impersonation' | 'scam' | 'other'
 
 /** A tournament's card on Home's「打個比賽？」: 主標題, 附標題, the two-line Slogan, the 主視覺 and where 了解更多 goes. */
 export interface EventCardData {

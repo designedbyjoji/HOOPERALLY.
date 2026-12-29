@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
 import { useLocation, useNavigationType } from 'react-router-dom'
 import type { Location } from 'react-router-dom'
 
@@ -80,9 +79,10 @@ export function useTransitionLocation(): Location {
     if (!ghost) document.body.style.minHeight = ''
     if (swipe) delete root.dataset.pageNav // swipe: no slide
     else root.dataset.pageNav = dir
-    flushSync(() => setShown(location))
+    // a state update in a layout effect is rendered before the browser paints (flushSync can't
+    // render from inside an effect, it only warned): the new page is in the DOM on the next commit
+    setShown(location)
     window.scrollTo({ top, behavior: 'instant' })
-    // flushSync can't render from inside an effect, so the new page is only in the DOM on the next commit
     pendingStack.current = ghost && { ghost, dir, top }
   }, [location, navType])
 

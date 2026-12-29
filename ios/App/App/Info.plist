@@ -17,7 +17,11 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>把比賽影片、球員卡與分享圖存到你的相簿。</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hant</string>
+	</array>
 	<key>CFBundleDisplayName</key>
         <string>HOOPERALLY.</string>
 	<key>CFBundleExecutable</key>

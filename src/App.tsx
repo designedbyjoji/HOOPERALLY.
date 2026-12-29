@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { rememberReturn, peekReturn, clearReturn } from './lib/returnTo'
-import { HashRouter, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { HashRouter, Link, matchPath, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { StoreProvider, useStore } from './lib/store'
 import { resumeLine, setAuthError, shouldResumeLine } from './lib/auth'
 import { AppNav, UIProvider } from './components/ui'
@@ -70,12 +70,19 @@ function GuestOnly({ children }: { children: ReactNode }) {
 
 function Shell() {
   const { pathname } = useLocation()
+  const { me } = useStore()
   const isTab = showsTabBar(pathname)
   return (
     <div className="shell">
       <AppNav hideOnPhone={!isTab} />
       <MessageBanner />
       <main className={'shell-main' + (isTab ? ' has-tabbar' : '')}>
+        {/* 停權 after a report (管理後台): said once, on every page, with the way to appeal */}
+        {me?.suspended && (
+          <p className="suspended-note" role="status">
+            你的帳號因違反服務條款已被停權，暫時無法發起或加入球局、傳送訊息與加好友。如有疑問，請到「<Link to="/me/feedback">聯繫開發者</Link>」申訴。
+          </p>
+        )}
         {/* keyed by page so each page plays its slide-in (index.css, "page transitions") */}
         <div key={pathname} className="page-enter">
           <Outlet />

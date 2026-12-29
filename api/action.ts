@@ -10,7 +10,7 @@ import { db, isUniqueViolation, newId, threadKeyOf } from './_lib/db.js'
 import { json, readDevice, readSession } from './_lib/session.js'
 import { loadState } from './_lib/state.js'
 import { MusicLinkError, resolveMusicLink } from './_lib/music.js'
-import { markAway, pushIfAway, pushTo } from './_lib/push.js'
+import { markAway, notifyPlayers, pushIfAway, pushTo } from './_lib/push.js'
 import { countdownOf, endCountdowns, scheduleTicks, tokensOf, updateCountdowns } from './_lib/liveActivity.js'
 import { fromQStash } from './_lib/qstash.js'
 import { admins } from './_lib/admins.js'
@@ -104,8 +104,9 @@ const PROFILE_FIELDS: Record<string, (a: Args) => [string, unknown]> = {
     return ['handle', h]
   },
   gender: (a) => ['gender', oneOf(a, 'gender', GENDERS)],
-  height: (a) => ['height', int(a, 'height', 120, 230, '請輸入 120–230 之間的身高')],
-  weight: (a) => ['weight', int(a, 'weight', 30, 200, '請輸入 30–200 之間的體重')],
+  // 選填: null clears it (needs db/schema.sql's nullable height / weight)
+  height: (a) => ['height', a.height === null ? null : int(a, 'height', 120, 230, '請輸入 120–230 之間的身高')],
+  weight: (a) => ['weight', a.weight === null ? null : int(a, 'weight', 30, 200, '請輸入 30–200 之間的體重')],
   positions: (a) => ['positions', positions(a)],
   intensity: (a) => ['intensity', oneOf(a, 'intensity', INTENSITIES)],
   // a photo picked on the device: the app shrinks it to a small JPEG data URL first
@@ -155,6 +156,23 @@ const photoVersion = (photo: string | null) => (photo ? newId(/^data:image\/(png
 /** One side of a 球員卡收藏 card as the app renders it: a 1000 × 1400 JPEG (a few hundred KB). */
 const MAX_CARD_PICTURE = 2_000_000
 const CARD_REPORT_REASONS = ['portrait', 'inappropriate', 'impersonation', 'other'] as const
+/** 檢舉 a player or their message. Keep in step with src/components/ReportUser.tsx. */
+const USER_REPORT_REASONS = ['harassment', 'inappropriate', 'impersonation', 'scam', 'other'] as const
+const USER_REPORT_LABEL: Record<(typeof USER_REPORT_REASONS)[number], string> = {
+  harassment: '騷擾', inappropriate: '不當內容', impersonation: '假冒', scam: '詐騙', other: '其他',
+}
+/** 檢舉 a player may send in 24 hours. */
+const MAX_USER_REPORTS_PER_DAY = 20
+/**
+ * What a 停權 player may still do: leave, clean up after themselves, block, report, and write to the developer
+ * (to appeal). Everything that reaches other players or changes what they see is refused.
+ */
+const ALLOWED_WHILE_SUSPENDED = new Set([
+  'savePushSubscription', 'removePushSubscription', 'leaveGame', 'cancelGame', 'removeFriend', 'blockUser', 'unblockUser',
+  'reportUser', 'reportCard', 'sendFeedback', 'setResult', 'removeCard', 'removeShoe', 'removePlaylist', 'withdrawEvent',
+  'removeFavoriteCourt',
+])
+
 /** 聯繫開發者: 功能建議 / 問題回報 / 其他. Keep in step with src/pages/Feedback.tsx. */
 const FEEDBACK_KINDS = ['idea', 'bug', 'other'] as const
 const FEEDBACK_LABEL: Record<(typeof FEEDBACK_KINDS)[number], string> = { idea: '功能建議', bug: '問題回報', other: '其他' }
@@ -286,7 +304,8 @@ async function updateProfile(me: string, patch: Args, complete: boolean) {
 
 const actions: Record<string, Handler> = {
   async completeProfile(me, a) {
-    for (const k of ['displayName', 'gender', 'height', 'weight', 'positions', 'intensity']) {
+    // height and weight are 選填 (null, or left out)
+    for (const k of ['displayName', 'gender', 'positions', 'intensity']) {
       if (!(k in a)) throw new Fail('請填寫完整的球員資料')
     }
     await updateProfile(me, a, true)
@@ -319,7 +338,8 @@ const actions: Record<string, Handler> = {
     const g = gameInput(a)
     const sql = db()
     const [game] = await sql`
-      select host_id, (select count(*)::int from game_players where game_id = ${id}) as players
+      select host_id, date, start_time, end_time, court_id,
+             (select count(*)::int from game_players where game_id = ${id}) as players
       from games where id = ${id}`
     if (!game) throw new Fail('找不到這個球局', 404)
     if (game.host_id !== me) throw new Fail('只有發起人可以編輯這個球局', 403)
@@ -331,15 +351,33 @@ const actions: Record<string, Handler> = {
       where id = ${id} and host_id = ${me}`
     // 球局倒數 on players' phones. Awaited: a serverless function may be frozen as soon as it responds; never throws.
     await Promise.all([updateCountdowns(id), scheduleTicks(id)])
+    // 球局異動: the players hear of a new day, time or place (not of a new title or notes)
+    const moved = game.date !== g.date || game.start_time !== g.startTime || game.end_time !== g.endTime || game.court_id !== g.courtId
+    if (moved) {
+      const players = await sql`select user_id from game_players where game_id = ${id} and user_id <> ${me}`
+      const when = `${Number(g.date.slice(5, 7))}/${Number(g.date.slice(8))} ${g.startTime}–${g.endTime}`
+      await notifyPlayers(players.map((p) => p.user_id as string), {
+        title: '球局有異動', body: `「${g.title}」改為 ${when}，請確認時間與地點`, url: `/#/game/${id}`, tag: `game-${id}`,
+      })
+    }
   },
 
   async cancelGame(me, a) {
     const id = str(a, 'id')
     // the 球局倒數 to tell, read before the game (and its tokens) are gone
-    const [countdown, tokens] = await Promise.all([countdownOf(id), tokensOf(id)])
-    const rows = await db()`delete from games where id = ${id} and host_id = ${me} returning id`
+    const [countdown, tokens, players] = await Promise.all([
+      countdownOf(id),
+      tokensOf(id),
+      db()`select user_id from game_players where game_id = ${id} and user_id <> ${me}`,
+    ])
+    const rows = await db()`delete from games where id = ${id} and host_id = ${me} returning id, title, date, start_time`
     if (!rows.length) throw new Fail('只有發起人可以取消這個球局', 403)
     await endCountdowns(tokens, countdown, true)
+    // 球局已取消: the game is gone from their app, so a push is the only way they hear of it
+    const g = rows[0] as { title: string; date: string; start_time: string }
+    await notifyPlayers(players.map((p) => p.user_id as string), {
+      title: '球局已取消', body: `「${g.title}」（${Number(g.date.slice(5, 7))}/${Number(g.date.slice(8))} ${g.start_time}）已被發起人取消`, url: '/#/', tag: `game-${id}`,
+    })
   },
 
   async joinGame(me, a) {
@@ -896,6 +934,49 @@ const actions: Record<string, Handler> = {
       on conflict (card_id, reporter_id) do update set reason = excluded.reason, created_at = now()`
   },
 
+  /**
+   * 檢舉 another player, from their HOOPER 檔案 or a chat message of theirs (messageId). The message is kept as it was,
+   * for 管理後台. The reported player is not told. The admins get a push.
+   */
+  async reportUser(me, a) {
+    const other = await otherUser(a.userId, me)
+    const reason = oneOf(a, 'reason', USER_REPORT_REASONS)
+    const note = a.note === undefined ? '' : str(a, 'note', { max: 500 })
+    const sql = db()
+    let messageId: string | null = null
+    let messageText = ''
+    if (a.messageId !== undefined && a.messageId !== null) {
+      messageId = str(a, 'messageId', { min: 1, max: 100 })
+      // only a message they sent to me
+      const [m] = (await sql`
+        select m.kind, m.text, g.title as game, c.name as card from messages m
+        left join games g on g.id = m.game_id left join player_cards c on c.id = m.card_id
+        where m.id = ${messageId} and m.from_id = ${other} and m.to_id = ${me}`) as { kind: string; text: string; game: string | null; card: string | null }[]
+      if (!m) throw new Fail('找不到這則訊息', 404)
+      messageText = m.kind === 'game' ? `［球局邀請］${m.game ?? '已取消的球局'}` : m.kind === 'card' ? `［球員卡］${m.card ?? '已刪除的卡片'}` : m.text
+    }
+    const [recent] = (await sql`
+      select count(*)::int as n from user_reports where reporter_id = ${me} and created_at > now() - interval '1 day'`) as { n: number }[]
+    if (recent.n >= MAX_USER_REPORTS_PER_DAY) throw new Fail('今天已經送出很多則檢舉了，我們會盡快處理')
+    await sql`
+      insert into user_reports (id, reporter_id, reported_id, message_id, message_text, reason, note)
+      values (${newId('ur')}, ${me}, ${other}, ${messageId}, ${messageText}, ${reason}, ${note})`
+
+    // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
+    const names = (await sql`select id, display_name from users where id = any(${[me, other]})`) as { id: string; display_name: string }[]
+    const name = (id: string) => names.find((n) => n.id === id)?.display_name ?? '有人'
+    await Promise.all(
+      admins().filter((id) => id !== me).map((id) =>
+        pushTo(id, {
+          title: `用戶檢舉・${USER_REPORT_LABEL[reason]}`,
+          body: `${name(me)} 檢舉了 ${name(other)}${messageId ? '的訊息' : ''}`,
+          url: '/#/admin',
+          tag: 'user-report',
+        }),
+      ),
+    )
+  },
+
   /** 聯繫開發者: a suggestion or bug report, kept for 管理後台; the admins get a push. */
   async sendFeedback(me, a) {
     const kind = oneOf(a, 'kind', FEEDBACK_KINDS)
@@ -1003,6 +1084,18 @@ async function callback(request: Request): Promise<Response> {
   return json({ ok: true })
 }
 
+/** 停權 by an admin (user_reports in 管理後台). */
+async function suspended(me: string): Promise<boolean> {
+  try {
+    const [u] = (await db()`select suspended_at is not null as s from users where id = ${me}`) as { s: boolean }[]
+    return !!u?.s
+  } catch (e) {
+    // before db/schema.sql added users.suspended_at (undefined_column): nobody is suspended yet
+    if ((e as { code?: string }).code === '42703') return false
+    throw e
+  }
+}
+
 export async function POST(request: Request): Promise<Response> {
   if (request.headers.has('upstash-signature')) return callback(request)
   const me = await readSession(request)
@@ -1027,6 +1120,9 @@ export async function POST(request: Request): Promise<Response> {
   }
   const handler = typeof args?.type === 'string' && Object.hasOwn(actions, args.type) ? actions[args.type] : null
   if (!handler) return json({ ok: false, error: '不支援的操作' }, { status: 400 })
+  if (!ALLOWED_WHILE_SUSPENDED.has(args.type as string) && (await suspended(me))) {
+    return json({ ok: false, error: '你的帳號已被停權，無法進行這個操作。如有疑問，請透過「聯繫開發者」與我們聯絡。' }, { status: 403 })
+  }
 
   try {
     const value = await handler(me, args)

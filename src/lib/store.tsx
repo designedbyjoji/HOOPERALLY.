@@ -5,9 +5,9 @@
  * Writes: POST /api/action, whose response carries the fresh state.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { rememberLastAccount } from './lastAccount'
+import { forgetLastAccount, rememberLastAccount } from './lastAccount'
 import type { ReactNode } from 'react'
-import type { CardReportReason, DB, Game, Gender, Intensity, Message, Position, Result, User } from '../types'
+import type { CardReportReason, DB, Game, Gender, Intensity, Message, Position, Result, User, UserReportReason } from '../types'
 import { forgetProvider, providerSignOut } from './auth'
 import { fetchAccounts, postSwitch } from './accounts'
 import { ALL_DISTRICTS } from './districts'
@@ -45,8 +45,9 @@ function loadLocation(): UserLocation {
 export interface ProfileInput {
   displayName: string
   gender: Gender
-  height: number
-  weight: number
+  /** 選填: null when not filled in */
+  height: number | null
+  weight: number | null
   positions: Position[]
   intensity: Intensity
   handle?: string
@@ -103,7 +104,7 @@ interface Store {
   searchUsers: (q: string) => Promise<User[]>
   /** Poll every few seconds instead of every 15 until the returned function is called (an open chat). */
   pollFast: () => () => void
-  updateMe: (patch: Partial<Omit<User, 'id' | 'provider' | 'providerId' | 'createdAt' | 'email' | 'profileComplete'>>) => Promise<Ok>
+  updateMe: (patch: Partial<Omit<User, 'id' | 'provider' | 'providerId' | 'createdAt' | 'email' | 'profileComplete' | 'height' | 'weight'> & { height: number | null; weight: number | null }>) => Promise<Ok>
   /** Resolves to the new game's id. */
   createGame: (input: GameInput) => Promise<Ok<string>>
   updateGame: (id: string, input: GameInput) => Promise<Ok>
@@ -144,6 +145,8 @@ interface Store {
   removeCard: (id: string) => Promise<Ok>
   /** 檢舉 another player's public card */
   reportCard: (id: string, reason: CardReportReason) => Promise<Ok>
+  /** 檢舉 a player, or one of their messages to me (messageId). */
+  reportUser: (userId: string, reason: UserReportReason, note: string, messageId?: string) => Promise<Ok>
   /** 聯繫開發者: send a suggestion or bug report (read in 管理後台) */
   sendFeedback: (kind: 'idea' | 'bug' | 'other', body: string) => Promise<Ok>
   /** 賽事刊登: ask for a card on Home (an admin reviews it). image is a JPEG data URL. Resolves to its id. */
@@ -477,6 +480,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
     if (!res.ok || !data.ok) return { ok: false, error: data.error || '刪除帳號失敗，請稍後再試' }
+    // the login page must not offer the deleted account again (its name and photo stay on the device otherwise)
+    forgetLastAccount()
     // The server already dropped this device's push subscription with the account; stop it here too.
     await unsubscribePush().catch(() => null)
     setPushOn(false)
@@ -536,6 +541,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setCardInfo: (id, info) => act('setCardInfo', { id, ...info }),
     removeCard: (id) => act('removeCard', { id }),
     reportCard: (id, reason) => act('reportCard', { id, reason }),
+    reportUser: (userId, reason, note, messageId) => act('reportUser', { userId, reason, note, ...(messageId ? { messageId } : {}) }),
     sendFeedback: (kind, body) => act('sendFeedback', { kind, body, device: navigator.userAgent }),
     submitEvent: (input) => act<string>('submitEvent', { ...input }),
     updateEvent: (id, input) => act('updateEvent', { id, ...input }),

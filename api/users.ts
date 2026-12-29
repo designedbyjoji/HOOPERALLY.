@@ -31,7 +31,7 @@ export async function GET(request: Request): Promise<Response> {
       const pattern = '%' + q.replace(/[\\%_]/g, (c) => '\\' + c) + '%'
       rows = (await db().query(
         `select ${USER_COLS} from users u
-         where u.id <> $1 and u.profile_complete and u.id not in (${BLOCKED})
+         where u.id <> $1 and u.profile_complete and u.id not in (${BLOCKED}) and u.suspended_at is null
            and (lower(u.display_name) like $2 or lower(u.handle) like $2)
          order by (lower(u.handle) = $3 or lower(u.display_name) = $3) desc, u.display_name
          limit ${SEARCH_LIMIT}`,

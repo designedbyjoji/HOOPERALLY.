@@ -10,6 +10,8 @@
  */
 import { db } from '../db.js'
 import { removePhoto } from '../photos.js'
+import { notifyPlayers } from '../push.js'
+import { countdownOf, endCountdowns, tokensOf } from '../liveActivity.js'
 import { deviceCookie, json, readDevice } from '../session.js'
 
 export async function POST(request: Request): Promise<Response> {
@@ -28,6 +30,21 @@ export async function POST(request: Request): Promise<Response> {
 
   const sql = db()
   let photos: unknown[]
+  // 球局已取消: the players of their games still to come hear of it (read before the cascade takes them).
+  // From yesterday in Taipei, so a game running past midnight counts.
+  const since = new Date(Date.now() + 8 * 3_600_000 - 86_400_000).toISOString().slice(0, 10)
+  let cancelled: { user_id: string; game_id: string; title: string; date: string; start_time: string }[] = []
+  try {
+    cancelled = (await sql`
+      select p.user_id, g.id as game_id, g.title, g.date, g.start_time
+      from games g join game_players p on p.game_id = g.id
+      where g.host_id = ${me} and p.user_id <> ${me} and g.date >= ${since}`) as typeof cancelled
+  } catch (e) {
+    console.error('deleteAccount: reading games to cancel failed', e)
+  }
+  // their 球局倒數 (Live Activities) come down as cancelled, as with 取消球局
+  const gameIds = [...new Set(cancelled.map((c) => c.game_id))]
+  const countdowns = await Promise.all(gameIds.map(async (id) => ({ tokens: await tokensOf(id), state: await countdownOf(id) }))).catch(() => [])
   try {
     // Collect the photo URLs first: the cascade takes the rows that hold them.
     const [users, shoes, cards, events] = await sql.transaction([
@@ -48,8 +65,19 @@ export async function POST(request: Request): Promise<Response> {
     return json({ ok: false, error: '刪除帳號時發生錯誤，請稍後再試' }, { status: 500 })
   }
 
-  // Awaited: a serverless function may be frozen as soon as it responds. removePhoto never throws.
-  await Promise.all(photos.map(removePhoto))
+  // Awaited: a serverless function may be frozen as soon as it responds. removePhoto and notifyPlayers never throw.
+  await Promise.all([
+    ...photos.map(removePhoto),
+    ...countdowns.map((c) => endCountdowns(c.tokens, c.state, true)),
+    ...cancelled.map((c) =>
+      notifyPlayers([c.user_id], {
+        title: '球局已取消',
+        body: `「${c.title}」（${Number(c.date.slice(5, 7))}/${Number(c.date.slice(8))} ${c.start_time}）因發起人刪除帳號而取消`,
+        url: '/#/',
+        tag: `game-${c.game_id}`,
+      }),
+    ),
+  ])
 
   const rest = device.accounts.filter((a) => a.userId !== me)
   return json({ ok: true }, { headers: { 'set-cookie': deviceCookie(request, null, rest) } })
