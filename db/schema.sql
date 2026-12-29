@@ -274,6 +274,16 @@ create table if not exists message_hidden (
   message_id text not null references messages (id) on delete cascade,
   primary key (user_id, message_id)
 );
+-- 聊天室設定, one row per player per conversation (other_id: the other player): 置頂 (pinned_at, the
+-- latest pinned first) and 靜音 (no push for that conversation). 刪除對話 hides its messages (message_hidden).
+create table if not exists thread_settings (
+  user_id   text not null references users (id) on delete cascade,
+  other_id  text not null references users (id) on delete cascade,
+  pinned_at timestamptz,
+  muted     boolean not null default false,
+  primary key (user_id, other_id)
+);
+create index if not exists thread_settings_other on thread_settings (other_id) where muted;
 
 -- 用戶回饋 (聯繫開發者, /me/feedback): what players tell the developer; read in 管理後台.
 -- kind: idea (功能建議) / bug (問題回報) / other. device: the browser's user agent, to reproduce bugs.

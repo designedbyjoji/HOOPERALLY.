@@ -4,7 +4,7 @@ import type { Court, Game } from '../types'
 import { useStore } from '../lib/store'
 import type { UserLocation } from '../lib/store'
 import { courtOf } from '../lib/selectors'
-import { gameChip, gameStart } from '../lib/utils'
+import { countdown, gameChip, gameStart, isPast } from '../lib/utils'
 import { IconLocate } from './Icons'
 import { Countdown, GameTicket } from './GameTicket'
 
@@ -90,6 +90,8 @@ function MapView({ here, games, selectedCourtId, onSelect, onLocate }: Props) {
         </AdvancedMarker>
         {pins.map(({ court, games: gs }) => {
           const on = court.id === selectedCourtId
+          // a game under way here: dark-grey ball with the spinning colour ring (like a 進行中 ticket)
+          const live = gs.some((g) => !isPast(g) && countdown(g).kind === 'live')
           return (
             <AdvancedMarker
               key={court.id}
@@ -98,7 +100,7 @@ function MapView({ here, games, selectedCourtId, onSelect, onLocate }: Props) {
               title={`${court.name}：${gs.length} 場球局`}
               onClick={() => onSelect(on ? null : court.id)}
             >
-              <span className={'ball-pin' + (on ? ' on' : '')}>
+              <span className={'ball-pin' + (live ? ' live' : '') + (on ? ' on' : '')}>
                 <BallMark />
                 {gs.length > 1 && <b>{gs.length}</b>}
               </span>

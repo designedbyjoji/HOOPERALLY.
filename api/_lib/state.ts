@@ -155,6 +155,8 @@ export interface State {
   myEvents: unknown[]
   /** Players the signed-in user blocked (not those who blocked them), latest first. */
   blocked: unknown[]
+  /** 聊天室設定 the signed-in user changed: 置頂 and 靜音, per other player. */
+  threadSettings: unknown[]
 }
 
 export async function loadState(me: string, opts: { shoeModels?: boolean } = {}): Promise<State | null> {
@@ -232,6 +234,11 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
        where b.blocker_id = $1 order by b.created_at desc`,
       [me],
     ),
+    sql.query(
+      `select other_id as "otherId", ${MS('pinned_at')} as "pinnedAt", muted
+       from thread_settings where user_id = $1 and (pinned_at is not null or muted)`,
+      [me],
+    ),
   ]
   if (opts.shoeModels) {
     queries.push(
@@ -241,11 +248,12 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
       ),
     )
   }
-  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, shoeModels] =
+  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, threadSettings, shoeModels] =
     await sql.transaction(queries, { readOnly: true })
 
   if (!users.some((u) => (u as { id: string }).id === me)) return null // account no longer exists
   tidyUsers(users)
+  for (const t of threadSettings as { pinnedAt: number | null }[]) if (t.pinnedAt === null) delete (t as { pinnedAt?: number }).pinnedAt
   for (const m of messages as { gameId: string | null; card: unknown; replyTo: Record<string, unknown> | null }[]) {
     if (m.gameId === null) delete (m as { gameId?: string }).gameId
     if (m.card === null) delete (m as { card?: unknown }).card
@@ -259,5 +267,5 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
   tidyPlaylists(playlists)
   tidyShoes(shoes)
   for (const b of blocked as { avatarUrl: string | null }[]) if (b.avatarUrl === null) delete (b as { avatarUrl?: string }).avatarUrl
-  return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, ...(shoeModels ? { shoeModels } : {}) }
+  return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, threadSettings, ...(shoeModels ? { shoeModels } : {}) }
 }

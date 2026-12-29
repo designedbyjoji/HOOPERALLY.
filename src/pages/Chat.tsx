@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMe, useStore, useUser } from '../lib/store'
 import { statsOf, userOf } from '../lib/selectors'
 import { formatTime, gameChip, threadKeyOf, timeAgo } from '../lib/utils'
-import { markThreadSeen, seenAt, useSeen } from '../lib/unread'
+import { markThreadSeen, seenAt, setThreadUnread, useSeen } from '../lib/unread'
 import type { DB, Game, Message, RepliedMessage, SharedCard, User } from '../types'
 import { Avatar, PageHead, useUI } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
@@ -51,6 +51,9 @@ interface Thread {
   last: Message
   /** newest message from the other person */
   lastIn: number
+  /** 置頂: when; 0 when not pinned */
+  pinnedAt: number
+  muted: boolean
 }
 
 function useThreads(): Thread[] {
@@ -62,12 +65,14 @@ function useThreads(): Thread[] {
     if (a !== me.id && b !== me.id) continue
     const other = userOf(db, a === me.id ? b : a)
     if (!other) continue
-    const t = map.get(m.threadKey) ?? { key: m.threadKey, other, last: m, lastIn: 0 }
+    const set = db.threadSettings?.find((x) => x.otherId === other.id)
+    const t = map.get(m.threadKey) ?? { key: m.threadKey, other, last: m, lastIn: 0, pinnedAt: set?.pinnedAt ?? 0, muted: !!set?.muted }
     if (m.at >= t.last.at) t.last = m
     if (m.fromId !== me.id) t.lastIn = Math.max(t.lastIn, m.at)
     map.set(m.threadKey, t)
   }
-  return [...map.values()].sort((x, y) => y.last.at - x.last.at)
+  // 置頂 first (the latest pinned at the top), then the newest conversation
+  return [...map.values()].sort((x, y) => y.pinnedAt - x.pinnedAt || y.last.at - x.last.at)
 }
 
 /** "SHAI 邀請你加入球局" and the like, for a game card in a conversation. */
@@ -90,6 +95,12 @@ export function preview(db: DB, me: User, other: User, m: Message): string {
 function ThreadPane({ activeId }: { activeId?: string }) {
   const { db } = useStore()
   const me = useMe()
+  const nav = useNavigate()
+  const actions = useThreadActions()
+  // long press on a conversation: its menu (置頂、靜音、標示為未讀、刪除)
+  const [menu, setMenu] = useState<{ t: Thread; el: HTMLElement; unread: boolean } | null>(null)
+  const press = useLongPress()
+  const justPressed = useRef(0)
   const seen = useSeen(db, me.id)
   const threads = useThreads()
   const [q, setQ] = useState('')
@@ -118,8 +129,16 @@ function ThreadPane({ activeId }: { activeId?: string }) {
               <Link
                 key={t.key}
                 to={`/chat/${t.other.id}`}
-                className={'thread-card' + (unread ? ' unread' : '') + (t.other.id === activeId ? ' active' : '')}
-                aria-label={`${t.other.displayName}${unread ? '，有未讀訊息' : ''}`}
+                className={'thread-card' + (unread ? ' unread' : '') + (t.muted ? ' muted' : '') + (t.other.id === activeId ? ' active' : '')}
+                aria-label={`${t.other.displayName}${t.pinnedAt ? '，已置頂' : ''}${t.muted ? '，已靜音' : ''}${unread ? '，有未讀訊息' : ''}`}
+                {...press((el) => {
+                  justPressed.current = Date.now()
+                  setMenu({ t, el, unread })
+                })}
+                onClick={(e) => {
+                  // the click that ends a long press: the menu, not the conversation
+                  if (Date.now() - justPressed.current < 700) e.preventDefault()
+                }}
               >
                 <Avatar user={t.other} size={56} />
                 <div className="thread-text">
@@ -129,14 +148,71 @@ function ThreadPane({ activeId }: { activeId?: string }) {
                   </b>
                   <span className="ellipsis">{preview(db, me, t.other, t.last)}</span>
                 </div>
-                <time dateTime={new Date(t.last.at).toISOString()}>{timeAgo(t.last.at)}</time>
+                <span className="thread-side">
+                  <time dateTime={new Date(t.last.at).toISOString()}>{timeAgo(t.last.at)}</time>
+                  {(t.pinnedAt > 0 || t.muted) && (
+                    <span className="thread-flags" aria-hidden>
+                      {t.muted && <IconMute size={16} />}
+                      {t.pinnedAt > 0 && <IconPin size={16} />}
+                    </span>
+                  )}
+                </span>
               </Link>
             )
           })}
         </div>
       )}
+      {menu && (
+        <MessageMenu
+          anchor={menu.el}
+          lift={menu.el}
+          onClose={() => setMenu(null)}
+          items={[
+            { label: menu.t.pinnedAt ? '取消置頂' : '置頂', icon: <IconPin />, run: () => actions.pin(menu.t.other, !menu.t.pinnedAt) },
+            { label: menu.t.muted ? '取消靜音' : '靜音', icon: <IconMute />, run: () => actions.mute(menu.t.other, !menu.t.muted) },
+            menu.unread
+              ? { label: '標示為已讀', icon: <IconRead />, run: () => setThreadUnread(me.id, menu.t.key, false, menu.t.last.at) }
+              : { label: '標示為未讀', icon: <IconUnread />, run: () => setThreadUnread(me.id, menu.t.key, true, menu.t.last.at) },
+            {
+              label: '刪除', icon: <IconTrash />, danger: true,
+              run: async () => {
+                if ((await actions.remove(menu.t.other)) && menu.t.other.id === activeId) nav('/chats')
+              },
+            },
+          ]}
+        />
+      )}
     </aside>
   )
+}
+
+/** 置頂、靜音、刪除對話: from the chat list's long press and the conversation's 更多. */
+function useThreadActions() {
+  const { setThreadPinned, setThreadMuted, deleteThread } = useStore()
+  const { toast, confirm } = useUI()
+  return {
+    pin: async (other: User, pinned: boolean) => {
+      const r = await setThreadPinned(other.id, pinned)
+      toast(r.ok ? (pinned ? `已置頂和 ${other.displayName} 的對話` : '已取消置頂') : r.error)
+    },
+    mute: async (other: User, muted: boolean) => {
+      const r = await setThreadMuted(other.id, muted)
+      toast(r.ok ? (muted ? `已將 ${other.displayName} 靜音，不會再收到這段對話的推播` : `已取消將 ${other.displayName} 靜音`) : r.error)
+    },
+    /** Resolves to true once deleted. */
+    remove: async (other: User): Promise<boolean> => {
+      const sure = await confirm({
+        title: `刪除與 ${other.displayName} 的對話？`,
+        message: '對話紀錄只會從你這邊刪除，對方仍看得到。對方再傳訊息來時，對話會重新出現。',
+        confirmText: '刪除',
+        danger: true,
+      })
+      if (!sure) return false
+      const r = await deleteThread(other.id)
+      toast(r.ok ? '已刪除對話' : r.error)
+      return r.ok
+    },
+  }
 }
 
 /* ---------- one conversation ---------- */
@@ -147,6 +223,7 @@ function Conversation({ userId }: { userId: string }) {
   const me = useMe()
   const nav = useNavigate()
   const { toast, confirm } = useUI()
+  const threadActions = useThreadActions()
   const [text, setText] = useState('')
   // 更多 (檢舉 / 封鎖), and what is being reported: the player, or one of their messages (long press)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -246,6 +323,7 @@ function Conversation({ userId }: { userId: string }) {
 
   const stats = statsOf(db, other.id)
   const blocked = (db.blocked ?? []).some((b) => b.id === other.id)
+  const setting = db.threadSettings?.find((t) => t.otherId === other.id)
 
   /** What a message says in one line: the report sheet's quote, and 回覆's. */
   const previewOf = (m: Pick<Message, 'kind' | 'text' | 'gameId'> & { cardName?: string }) =>
@@ -431,6 +509,22 @@ function Conversation({ userId }: { userId: string }) {
               <button className="sheet-option" onClick={onBlock}>
                 <b className={blocked ? '' : 'pl-danger'}>{blocked ? '解除封鎖' : `封鎖 ${other.displayName}`}</b>
               </button>
+              <div className="sheet-row-group">
+                <button className="sheet-option sheet-icon-option" onClick={() => { setMoreOpen(false); threadActions.pin(other, !setting?.pinnedAt) }}>
+                  <IconPin /><b>{setting?.pinnedAt ? '取消置頂' : '置頂'}</b>
+                </button>
+                <button className="sheet-option sheet-icon-option" onClick={() => { setMoreOpen(false); threadActions.mute(other, !setting?.muted) }}>
+                  <IconMute /><b>{setting?.muted ? '取消靜音' : '靜音'}</b>
+                </button>
+                {messages.length > 0 && (
+                  <button className="sheet-option sheet-icon-option pl-danger" onClick={async () => {
+                    setMoreOpen(false)
+                    if (await threadActions.remove(other)) nav('/chats')
+                  }}>
+                    <IconTrash /><b>刪除</b>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -439,6 +533,7 @@ function Conversation({ userId }: { userId: string }) {
       {menu && (
         <MessageMenu
           anchor={menu.el}
+          lift={menu.el.querySelector<HTMLElement>('.cv-msg') ?? menu.el}
           mine={menu.m.fromId === me.id}
           at={menu.m.at}
           onClose={() => setMenu(null)}
@@ -573,7 +668,7 @@ function useLongPress() {
       cancel()
       start.current = { x: e.clientX, y: e.clientY }
       const el = e.currentTarget
-      const msg = el.querySelector<HTMLElement>('.cv-msg')
+      const msg = el.querySelector<HTMLElement>('.cv-msg') ?? el
       held.current = msg
       // a short wait first, so a tap or the start of a scroll doesn't make it sink
       sink.current = window.setTimeout(() => {
@@ -627,10 +722,18 @@ type MenuItem = { label: string; icon: ReactNode; danger?: boolean; run: () => v
  * A message's long-press menu, as in Instagram: the chat dims and blurs, the message stays lifted
  * where it was (a copy of it, on top), and the menu opens under it (above, near the bottom of the screen).
  */
-function MessageMenu({ anchor, mine, at, items, onClose }: {
-  anchor: HTMLElement; mine: boolean; at: number; items: (MenuItem | false)[]; onClose: () => void
+function MessageMenu({ lift: target, mine = false, at, items, onClose }: {
+  /** what was pressed (a message's wrapper, a conversation card) */
+  anchor: HTMLElement
+  /** what is lifted above the dimmed page: a copy of it stands in for it */
+  lift: HTMLElement
+  /** my message: the menu lines up on the right */
+  mine?: boolean
+  /** the message's time, at the top of the menu */
+  at?: number
+  items: (MenuItem | false)[]
+  onClose: () => void
 }) {
-  const target = anchor.querySelector<HTMLElement>('.cv-msg') ?? anchor
   const [rect] = useState(() => target.getBoundingClientRect())
   const liftRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -642,7 +745,7 @@ function MessageMenu({ anchor, mine, at, items, onClose }: {
   useLayoutEffect(() => {
     // the lifted copy: the message's own markup, without its slide-in
     const copy = target.cloneNode(true) as HTMLElement
-    copy.classList.remove('fresh', 'flash', 'pressing', 'lifted')
+    copy.classList.remove('fresh', 'flash', 'pressing', 'lifted', 'active')
     copy.removeAttribute('title')
     liftRef.current?.replaceChildren(copy)
     // the copy takes the message's place: the one in the chat stays hidden until the menu closes
@@ -669,8 +772,8 @@ function MessageMenu({ anchor, mine, at, items, onClose }: {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const d = new Date(at)
-  const when = `${d.getMonth() + 1}月${d.getDate()}日 ${formatTime(at)}`
+  const d = at === undefined ? null : new Date(at)
+  const when = d ? `${d.getMonth() + 1}月${d.getDate()}日 ${formatTime(d.getTime())}` : ''
   const side = mine ? { right: window.innerWidth - rect.right } : { left: rect.left }
   const pick = (it: MenuItem) => {
     onClose()
@@ -689,11 +792,11 @@ function MessageMenu({ anchor, mine, at, items, onClose }: {
         ref={menuRef}
         className={'mm-menu' + (mine ? ' mine' : '')}
         role="menu"
-        aria-label={`訊息選項，${when}`}
+        aria-label={when ? `訊息選項，${when}` : '對話選項'}
         style={{ top: pos?.top ?? rect.bottom, ...side, visibility: pos ? 'visible' : 'hidden' }}
         onClick={(e) => e.stopPropagation()}
       >
-        <time className="mm-when" dateTime={d.toISOString()}>{when}</time>
+        {d && <time className="mm-when" dateTime={d.toISOString()}>{when}</time>}
         {items.filter((it): it is MenuItem => !!it).map((it) => (
           <button key={it.label} type="button" role="menuitem" className={'mm-item' + (it.danger ? ' danger' : '')} onClick={() => pick(it)}>
             {it.icon}
@@ -711,4 +814,8 @@ const IconReply = () => <svg {...menuIcon}><path d="M9 6 4 11l5 5" /><path d="M4
 const IconCopy = () => <svg {...menuIcon}><rect x="8" y="8" width="12" height="13" rx="2.5" /><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-7A2.5 2.5 0 0 0 4 5.5v9A2.5 2.5 0 0 0 6.5 17H8" /></svg>
 const IconUnsend = () => <svg {...menuIcon}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
 const IconTrash = () => <svg {...menuIcon}><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6 6.5l1 13.5h10l1-13.5" /></svg>
+const IconPin = ({ size = 24 }: { size?: number }) => <svg {...menuIcon} width={size} height={size}><path d="M9 3.5h6l-.8 6 3.3 3.5v1.5h-11V13l3.3-3.5z" /><path d="M12 14.5V21" /></svg>
+const IconMute = ({ size = 24 }: { size?: number }) => <svg {...menuIcon} width={size} height={size}><path d="M6 16.5h12l-1.5-2.5v-4a4.5 4.5 0 0 0-7.6-3.3M7.5 10v4L6 16.5" /><path d="M10 19.5a2.2 2.2 0 0 0 4 0M3.5 3.5l17 17" /></svg>
+const IconUnread = () => <svg {...menuIcon}><path d="M20 12.5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8.5" /><path d="m4.5 7 7.5 5 3-2" /><circle cx="19" cy="5.5" r="2.5" fill="currentColor" stroke="none" /></svg>
+const IconRead = () => <svg {...menuIcon}><rect x="4" y="5" width="16" height="14" rx="2" /><path d="m4.5 7 7.5 5 7.5-5" /></svg>
 const IconReport = () => <svg {...menuIcon}><path d="M5 4h14a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 19 17h-6l-4 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-10A1.5 1.5 0 0 1 5 4z" /><path d="M12 7.5v4.5M12 14.5v.01" /></svg>

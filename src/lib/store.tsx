@@ -124,6 +124,11 @@ interface Store {
   unsendMessage: (messageId: string) => Promise<Ok>
   /** 為自己刪除: hidden for me only */
   hideMessage: (messageId: string) => Promise<Ok>
+  /** 刪除對話: the whole conversation so far, for me only */
+  deleteThread: (otherId: string) => Promise<Ok>
+  setThreadPinned: (otherId: string, pinned: boolean) => Promise<Ok>
+  /** 靜音: no push for this conversation */
+  setThreadMuted: (otherId: string, muted: boolean) => Promise<Ok>
   shareGame: (gameId: string, toIds: string[]) => Promise<Ok>
   /** 分享球員卡: one of your own kept cards, to several players in chat */
   shareCard: (cardId: string, toIds: string[]) => Promise<Ok>
@@ -530,6 +535,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     forwardMessage: (messageId, toIds) => act('forwardMessage', { messageId, toIds }),
     unsendMessage: (messageId) => act('unsendMessage', { messageId }),
     hideMessage: (messageId) => act('hideMessage', { messageId }),
+    deleteThread: (otherId) => act('deleteThread', { otherId }),
+    setThreadPinned: (otherId, pinned) => act('setThreadPinned', { otherId, pinned }),
+    setThreadMuted: (otherId, muted) => act('setThreadMuted', { otherId, muted }),
     shareGame: (gameId, toIds) => act('shareGame', { gameId, toIds }),
     shareCard: (cardId, toIds) => act('shareCard', { cardId, toIds }),
     addPlaylist: (url, isPublic) => act<string>('addPlaylist', { url, isPublic }),

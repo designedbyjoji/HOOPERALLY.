@@ -51,13 +51,15 @@ export function MessageBanner() {
     const open = decodeURIComponent(location.hash.match(/^#\/chat\/([^?/]+)/)?.[1] ?? '')
     // 邀請加入球局 is pushed even while the app is open (api/action.ts): with notifications on here, that
     // push is the banner, so don't show a second one.
-    const newest = fresh.filter((m) => m.fromId !== open && !(pushOn && m.kind === 'game')).sort((a, b) => b.at - a.at)[0]
+    // 靜音: no banner either
+    const muted = new Set((db.threadSettings ?? []).filter((t) => t.muted).map((t) => t.otherId))
+    const newest = fresh.filter((m) => m.fromId !== open && !muted.has(m.fromId) && !(pushOn && m.kind === 'game')).sort((a, b) => b.at - a.at)[0]
     if (newest) {
       setMsg(newest)
       setLeaving(false)
       setDragY(0)
     }
-  }, [db.messages, me, pushOn])
+  }, [db.messages, db.threadSettings, me, pushOn])
 
   const dismiss = () => {
     clearTimeout(timer.current)

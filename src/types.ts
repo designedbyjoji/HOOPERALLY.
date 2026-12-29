@@ -261,6 +261,17 @@ export interface DB {
   myEvents: MyEventListing[]
   /** Players the signed-in user blocked, latest first (missing from servers older than 封鎖). */
   blocked?: BlockedUser[]
+  /** 聊天室設定 the signed-in user changed (missing from servers older than 置頂 / 靜音). */
+  threadSettings?: ThreadSetting[]
+}
+
+/** 置頂 / 靜音 of one conversation, for the signed-in user. */
+export interface ThreadSetting {
+  /** the other player */
+  otherId: string
+  /** when it was pinned; missing when it isn't */
+  pinnedAt?: number
+  muted: boolean
 }
 
 /** 已封鎖的用戶: someone you blocked. Neither of you sees the other, messages, friends or joins the other. */

@@ -1034,7 +1034,16 @@ html:has(:is(.sb-page, .cb-page, .ts-page, .hc-page, .st-page)) .toast { backgro
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   animation: live-spin 6s linear infinite;
 }
-@media (prefers-reduced-motion: reduce) { .ticket:has(.ticket-live)::before { animation: none; } }
+/* the list card on 周邊球局 (.mg-card) gets the same stroke */
+.mg-card:has(.ticket-live)::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: conic-gradient(from var(--live-angle), #d9413a, #f2ae3d, #168ae2, #d9413a);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: live-spin 6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .ticket:has(.ticket-live)::before, .mg-card:has(.ticket-live)::before, .ball-pin.live::before { animation: none; } }
 .ticket-link:focus-visible { outline: none; }
 .ticket:has(.ticket-link:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ticket-main { grid-area: main; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; }
@@ -1619,6 +1628,20 @@ img.svg-file { height: auto; }
 .ball-pin.on {
   transform: scale(1.12);
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .45), 0 0 0 2.5px #fff, 0 8px 18px rgb(0 0 0 / .6);
+}
+/* a game in progress at this court: dark-grey ball, the 進行中 colour ring spinning around it (selected too) */
+.ball-pin.live {
+  background: radial-gradient(circle at 32% 26%, #4a4a4a, #2e2e2e 58%, #1c1c1c);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .35), inset 0 -2px 3px rgb(0 0 0 / .4), 0 6px 14px rgb(0 0 0 / .55);
+}
+.ball-pin.live.on { box-shadow: inset 0 1px 1px rgb(255 255 255 / .35), 0 8px 18px rgb(0 0 0 / .6); }
+.ball-pin.live::before {
+  content: ''; position: absolute; inset: -2px; border-radius: inherit; padding: 2.5px; pointer-events: none;
+  background: conic-gradient(from var(--live-angle), #d9413a, #f2ae3d, #168ae2, #d9413a);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: live-spin 4s linear infinite;
 }
 
 /* the card above a tapped court */
@@ -2243,6 +2266,14 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .thread-card.unread .thread-text > span { color: #fff; }
 .unread-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .thread-card time { font-size: 14px; letter-spacing: .02em; white-space: nowrap; }
+/* 置頂 / 靜音 under the time; a long press opens the conversation's menu (pages/Chat.tsx) */
+.thread-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; align-self: stretch; justify-content: center; }
+.thread-flags { display: flex; gap: 6px; color: rgb(255 255 255 / .5); }
+.thread-card { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.thread-card.pressing { transform: scale(.96); transition: transform .41s cubic-bezier(.3, 0, .6, 1); }
+.thread-card.muted.unread .thread-text > span { color: rgb(255 255 255 / .75); }
+.thread-card.muted .unread-dot { background: rgb(255 255 255 / .45); }
+.mm-lift > .thread-card { animation: mm-lift .22s cubic-bezier(.2, .9, .3, 1.2) both; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* one conversation */
@@ -2329,7 +2360,7 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .cv-press .cv-msg.pressing { transform: scale(.93); transition-duration: .41s; transition-timing-function: cubic-bezier(.3, 0, .6, 1); }
 .cv-press .cv-msg.mine { transform-origin: right center; }
 .cv-press .cv-msg.theirs { transform-origin: left center; }
-.cv-msg.lifted { visibility: hidden; }
+.cv-msg.lifted, .thread-card.lifted { visibility: hidden; }
 .mm-menu {
   position: fixed; min-width: 230px; max-width: calc(100vw - 32px); padding: 8px 6px;
   border-radius: 24px; background-color: rgb(46 46 48 / .72);
@@ -5078,6 +5109,10 @@ html:has(.gc-page) .toast { top: calc(max(14px, env(safe-area-inset-top)) + 58px
 }
 :is(.sheet, .dialog) .sheet-option:hover { background: rgb(0 0 0 / .34); }
 :is(.sheet, .dialog) .sheet-option:active { background: rgb(0 0 0 / .4); }
+/* 聊天室 更多: 置頂 / 靜音 / 刪除, an icon beside each */
+.sheet-row-group { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.sheet-option.sheet-icon-option { flex-direction: row; align-items: center; gap: 14px; }
+.sheet-icon-option svg { flex: none; }
 :is(.sheet, .dialog) .muted { color: rgb(255 255 255 / .55); }
 :is(.sheet, .dialog) .pf-sheet-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: .06em; }
 /* 新增球鞋: photo well, brand chips */

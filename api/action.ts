@@ -170,7 +170,7 @@ const MAX_USER_REPORTS_PER_DAY = 20
 const ALLOWED_WHILE_SUSPENDED = new Set([
   'savePushSubscription', 'removePushSubscription', 'leaveGame', 'cancelGame', 'removeFriend', 'blockUser', 'unblockUser',
   'reportUser', 'reportCard', 'sendFeedback', 'setResult', 'removeCard', 'removeShoe', 'removePlaylist', 'withdrawEvent',
-  'removeFavoriteCourt', 'unsendMessage', 'hideMessage',
+  'removeFavoriteCourt', 'unsendMessage', 'hideMessage', 'deleteThread', 'setThreadPinned', 'setThreadMuted',
 ])
 
 /** 聯繫開發者: 功能建議 / 問題回報 / 其他. Keep in step with src/pages/Feedback.tsx. */
@@ -556,6 +556,8 @@ const actions: Record<string, Handler> = {
     // Awaited: a serverless function may be frozen as soon as it responds. Neither push throws.
     const [sender] = (await db()`select display_name from users where id = ${me}`) as { display_name: string }[]
     const title = sender?.display_name ?? 'HOOPERALLY.'
+    // 靜音: they turned this conversation's pushes off
+    if ((await mutedBy([to], me)).has(to)) return
     // 邀請加入球局 is a 通知: pushed even while in the app. A text message only when away (the app shows its own banner).
     if (kind === 'game') await pushTo(to, invitePush(title, gameTitle, me, gameId!))
     else
@@ -596,7 +598,8 @@ const actions: Record<string, Handler> = {
         values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, 'game', '', ${gameId})`),
     )
     // 邀請加入球局 is a 通知: pushed even while in the app. Awaited: a serverless function may be frozen as soon as it responds.
-    await Promise.all(toIds.map((to) => pushTo(to, invitePush(sender, title, me, gameId))))
+    const muted = await mutedBy(toIds, me)
+    await Promise.all(toIds.filter((to) => !muted.has(to)).map((to) => pushTo(to, invitePush(sender, title, me, gameId))))
   },
 
   /**
@@ -631,7 +634,8 @@ const actions: Record<string, Handler> = {
         values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, 'card', '', ${cardId})`),
     )
     // Awaited: a serverless function may be frozen as soon as it responds.
-    await Promise.all(toIds.map((to) => pushIfAway(to, { title: sender, body: '分享了一張球員卡', url: `/#/chat/${me}`, tag: `chat-${me}` })))
+    const muted = await mutedBy(toIds, me)
+    await Promise.all(toIds.filter((to) => !muted.has(to)).map((to) => pushIfAway(to, { title: sender, body: '分享了一張球員卡', url: `/#/chat/${me}`, tag: `chat-${me}` })))
   },
 
   /**
@@ -671,7 +675,39 @@ const actions: Record<string, Handler> = {
     )
     const body = m.kind === 'game' ? '轉傳了一場球局' : m.kind === 'card' ? '分享了一張球員卡' : [...m.text].length > 120 ? [...m.text].slice(0, 120).join('') + '…' : m.text
     // Awaited: a serverless function may be frozen as soon as it responds.
-    await Promise.all(toIds.map((to) => pushIfAway(to, { title: sender, body, url: `/#/chat/${me}`, tag: `chat-${me}` })))
+    const muted = await mutedBy(toIds, me)
+    await Promise.all(toIds.filter((to) => !muted.has(to)).map((to) => pushIfAway(to, { title: sender, body, url: `/#/chat/${me}`, tag: `chat-${me}` })))
+  },
+
+  /** 刪除對話: every message of the conversation so far is hidden for me (a new one shows it again); 置頂 goes too. */
+  async deleteThread(me, a) {
+    const other = str(a, 'otherId', { min: 1, max: 100 })
+    const sql = db()
+    await sql.transaction([
+      sql`
+        insert into message_hidden (user_id, message_id)
+        select ${me}, id from messages where thread_key = ${threadKeyOf(me, other)}
+        on conflict do nothing`,
+      sql`update thread_settings set pinned_at = null where user_id = ${me} and other_id = ${other}`,
+    ])
+  },
+
+  /** 置頂 / 取消置頂 a conversation. */
+  async setThreadPinned(me, a) {
+    const other = await otherUser(a.otherId, me)
+    const pinned = optBool(a, 'pinned')
+    await db()`
+      insert into thread_settings (user_id, other_id, pinned_at) values (${me}, ${other}, ${pinned ? new Date() : null})
+      on conflict (user_id, other_id) do update set pinned_at = excluded.pinned_at`
+  },
+
+  /** 靜音 / 取消靜音: no push for this conversation's messages and invites. */
+  async setThreadMuted(me, a) {
+    const other = await otherUser(a.otherId, me)
+    const muted = optBool(a, 'muted')
+    await db()`
+      insert into thread_settings (user_id, other_id, muted) values (${me}, ${other}, ${muted})
+      on conflict (user_id, other_id) do update set muted = excluded.muted`
   },
 
   /** 收回: a message I sent goes for both of us (a 檢舉 of it keeps what it said). */
@@ -1152,6 +1188,17 @@ async function callback(request: Request): Promise<Response> {
 }
 
 /** 停權 by an admin (user_reports in 管理後台). */
+/** 靜音: which of these players muted their conversation with `from` (no push from it). */
+async function mutedBy(toIds: string[], from: string): Promise<Set<string>> {
+  try {
+    const rows = (await db()`select user_id from thread_settings where other_id = ${from} and muted and user_id = any(${toIds})`) as { user_id: string }[]
+    return new Set(rows.map((r) => r.user_id))
+  } catch {
+    // never let 靜音 stop a message from being sent
+    return new Set()
+  }
+}
+
 async function suspended(me: string): Promise<boolean> {
   try {
     const [u] = (await db()`select suspended_at is not null as s from users where id = ${me}`) as { s: boolean }[]

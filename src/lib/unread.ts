@@ -7,6 +7,34 @@ import type { DB } from '../types'
 
 const EVENT = 'hooperally:seen'
 const keyFor = (meId: string) => `hooperally.seen.${meId}`
+/** 標示為未讀: threads marked unread by hand, until they're opened (per device, like the rest). */
+const markKey = (meId: string) => `hooperally.unreadMark.${meId}`
+
+function readMarks(meId: string): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(markKey(meId)) ?? '[]') as unknown
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function writeMarks(meId: string, keys: string[]) {
+  localStorage.setItem(markKey(meId), JSON.stringify(keys))
+  window.dispatchEvent(new Event(EVENT))
+}
+
+/** 標示為未讀 / 標示為已讀 from the chat list. Read also counts everything in it as seen. */
+export function setThreadUnread(meId: string, threadKey: string, unread: boolean, lastAt: number) {
+  const marks = readMarks(meId).filter((k) => k !== threadKey)
+  if (unread) marks.push(threadKey)
+  writeMarks(meId, marks)
+  if (!unread) markThreadSeen(meId, threadKey, lastAt)
+}
+
+/** Both of this device's records, as one snapshot: a change to either re-renders. */
+const snapshot = (meId: string) => `${localStorage.getItem(keyFor(meId))}|${localStorage.getItem(markKey(meId))}`
+const hasSeen = (meId: string) => localStorage.getItem(keyFor(meId)) !== null
 
 type Seen = Record<string, number>
 
@@ -64,26 +92,42 @@ function withReplies(db: DB, meId: string, seen: Seen): Seen {
   return out
 }
 
-/** Number of threads with a message the user has not opened yet. */
+/** Number of threads with a message the user has not opened yet (靜音 ones aside), or marked unread. */
 export function useUnreadCount(db: DB, meId: string): number {
-  const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(keyFor(meId)))
+  useSyncExternalStore(subscribe, () => snapshot(meId))
+  const started = hasSeen(meId)
   const latest = latestIncoming(db, meId)
 
   // First time on this device: count what is already there as read, so the badge starts at 0.
   useEffect(() => {
-    if (raw === null) write(meId, Object.fromEntries(latest))
+    if (!started) write(meId, Object.fromEntries(latest))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [raw, meId])
+  }, [started, meId])
 
-  if (raw === null) return 0
-  const seen = withReplies(db, meId, read(meId) ?? {})
+  if (!started) return 0
+  const seen = withMarks(db, meId, withReplies(db, meId, read(meId) ?? {}))
+  const muted = new Set((db.threadSettings ?? []).filter((t) => t.muted).map((t) => t.otherId))
+  const keys = new Set([...latest.keys(), ...readMarks(meId)])
   let n = 0
-  for (const [key, at] of latest) if (at > (seen[key] ?? 0)) n++
+  for (const key of keys) {
+    const other = key.split('|').find((id) => id !== meId)
+    if (other && muted.has(other)) continue
+    if ((latest.get(key) ?? 0) > (seen[key] ?? 0)) n++
+  }
   return n
+}
+
+/** Marked unread (and still in the list): its seen time below anything, so it shows as unread. */
+function withMarks(db: DB, meId: string, seen: Seen): Seen {
+  const out = { ...seen }
+  for (const key of readMarks(meId)) if (db.messages.some((m) => m.threadKey === key)) out[key] = -1
+  return out
 }
 
 /** Call while a thread is open. */
 export function markThreadSeen(meId: string, threadKey: string, at: number) {
+  const marks = readMarks(meId)
+  if (marks.includes(threadKey)) writeMarks(meId, marks.filter((k) => k !== threadKey))
   const seen = read(meId) ?? {}
   if ((seen[threadKey] ?? 0) >= at) return
   write(meId, { ...seen, [threadKey]: at })
@@ -94,15 +138,9 @@ export function markThreadSeen(meId: string, threadKey: string, at: number) {
  * tracked it yet (then everything counts as read).
  */
 export function useSeen(db: DB, meId: string): Seen | null {
-  const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(keyFor(meId)))
-  if (raw === null) return null
-  let seen: Seen = {}
-  try {
-    seen = JSON.parse(raw) as Seen
-  } catch {
-    // unreadable: start over
-  }
-  return withReplies(db, meId, seen)
+  useSyncExternalStore(subscribe, () => snapshot(meId))
+  if (!hasSeen(meId)) return null
+  return withMarks(db, meId, withReplies(db, meId, read(meId) ?? {}))
 }
 
 /** Read once, e.g. to remember where the unread messages started when a thread was opened. */
