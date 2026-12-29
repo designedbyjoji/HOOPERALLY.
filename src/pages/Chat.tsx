@@ -9,7 +9,7 @@ import { markThreadSeen, seenAt, setThreadUnread, useSeen } from '../lib/unread'
 import type { DB, Game, Message, RepliedMessage, SharedCard, User } from '../types'
 import { Avatar, PageHead, useUI } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
-import { IconBack, IconClose, IconMore, IconSearch, IconSend } from '../components/Icons'
+import { FigmaTrash, IconBack, IconClose, IconMore, IconSearch, IconSend } from '../components/Icons'
 import { ReportUserSheet } from '../components/ReportUser'
 import { ShareSheet } from '../components/ShareGame'
 import { haptic } from '../lib/haptics'
@@ -826,7 +826,8 @@ const menuIcon = { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', st
 const IconReply = () => <svg {...menuIcon}><path d="M9 6 4 11l5 5" /><path d="M4 11h10a6 6 0 0 1 6 6v2" /></svg>
 const IconCopy = () => <svg {...menuIcon}><rect x="8" y="8" width="12" height="13" rx="2.5" /><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-7A2.5 2.5 0 0 0 4 5.5v9A2.5 2.5 0 0 0 6.5 17H8" /></svg>
 const IconUnsend = () => <svg {...menuIcon}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
-const IconTrash = () => <svg {...menuIcon}><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6 6.5l1 13.5h10l1-13.5" /></svg>
+/** 刪除: the app's own trash can (as on 球員卡收藏), sized to the other menu icons */
+const IconTrash = () => <span className="mm-icon"><FigmaTrash width={20} height={24} /></span>
 const IconPin = ({ size = 24 }: { size?: number }) => <svg {...menuIcon} width={size} height={size}><path d="M9 3.5h6l-.8 6 3.3 3.5v1.5h-11V13l3.3-3.5z" /><path d="M12 14.5V21" /></svg>
 const IconMute = ({ size = 24 }: { size?: number }) => <svg {...menuIcon} width={size} height={size}><path d="M6 16.5h12l-1.5-2.5v-4a4.5 4.5 0 0 0-7.6-3.3M7.5 10v4L6 16.5" /><path d="M10 19.5a2.2 2.2 0 0 0 4 0M3.5 3.5l17 17" /></svg>
 const IconUnread = () => <svg {...menuIcon}><path d="M20 12.5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8.5" /><path d="m4.5 7 7.5 5 3-2" /><circle cx="19" cy="5.5" r="2.5" fill="currentColor" stroke="none" /></svg>

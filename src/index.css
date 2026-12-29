@@ -2391,6 +2391,7 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .mm-when { display: block; padding: 8px 16px 6px; font-size: 13px; font-weight: 700; letter-spacing: .06em; color: rgb(255 255 255 / .5); }
 .mm-item { display: flex; align-items: center; gap: 16px; width: 100%; padding: 13px 16px; border-radius: 16px; font-size: 17px; font-weight: 600; letter-spacing: .04em; color: #fff; text-align: left; }
 .mm-item svg { flex: none; }
+.mm-icon { flex: none; display: grid; place-items: center; width: 24px; height: 24px; }
 .mm-item:active { background: rgb(255 255 255 / .1); }
 @media (hover: hover) { .mm-item:hover { background: rgb(255 255 255 / .08); } }
 .mm-item.danger { color: #ff6b81; }
@@ -5133,6 +5134,7 @@ html:has(.gc-page) .toast { top: calc(max(14px, env(safe-area-inset-top)) + 58px
 .sheet-row-group { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .sheet-option.sheet-icon-option { flex-direction: row; align-items: center; gap: 14px; }
 .sheet-icon-option svg { flex: none; }
+.sheet-icon-option .mm-icon { flex: none; display: grid; place-items: center; width: 24px; height: 24px; }
 :is(.sheet, .dialog) .muted { color: rgb(255 255 255 / .55); }
 :is(.sheet, .dialog) .pf-sheet-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: .06em; }
 /* 新增球鞋: photo well, brand chips */
