@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -6,11 +6,12 @@ import { useMe, useStore, useUser } from '../lib/store'
 import { statsOf, userOf } from '../lib/selectors'
 import { formatTime, gameChip, threadKeyOf, timeAgo } from '../lib/utils'
 import { markThreadSeen, seenAt, useSeen } from '../lib/unread'
-import type { DB, Game, Message, SharedCard, User } from '../types'
+import type { DB, Game, Message, RepliedMessage, SharedCard, User } from '../types'
 import { Avatar, PageHead, useUI } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
-import { IconBack, IconMore, IconSearch, IconSend } from '../components/Icons'
+import { IconBack, IconClose, IconMore, IconSearch, IconSend } from '../components/Icons'
 import { ReportUserSheet } from '../components/ReportUser'
+import { ShareSheet } from '../components/ShareGame'
 import { ChatSkeleton } from '../components/Loader'
 import { CardViewer } from '../components/KeptCards'
 
@@ -141,7 +142,7 @@ function ThreadPane({ activeId }: { activeId?: string }) {
 
 function Conversation({ userId }: { userId: string }) {
   const [params] = useSearchParams()
-  const { db, sendMessage, pollFast, blockUser, unblockUser } = useStore()
+  const { db, sendMessage, forwardMessage, unsendMessage, hideMessage, pollFast, blockUser, unblockUser } = useStore()
   const me = useMe()
   const nav = useNavigate()
   const { toast, confirm } = useUI()
@@ -149,6 +150,14 @@ function Conversation({ userId }: { userId: string }) {
   // 更多 (檢舉 / 封鎖), and what is being reported: the player, or one of their messages (long press)
   const [moreOpen, setMoreOpen] = useState(false)
   const [reporting, setReporting] = useState<{ message?: { id: string; preview: string } } | null>(null)
+  // long press on a message: its menu (回覆、轉傳、拷貝…), the message lifted above the dimmed chat
+  const [menu, setMenu] = useState<{ m: Message; el: HTMLElement } | null>(null)
+  // 回覆: the message the next one answers, shown above the input
+  const [replying, setReplying] = useState<Message | null>(null)
+  // 轉傳: the message being sent on
+  const [forwarding, setForwarding] = useState<Message | null>(null)
+  // 收回 / 為自己刪除: gone from the conversation at once, back if the server refuses
+  const [gone, setGone] = useState<Set<string>>(new Set())
   const press = useLongPress()
   const logRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -158,12 +167,12 @@ function Conversation({ userId }: { userId: string }) {
   useEffect(() => pollFast(), [pollFast])
   const aboutGame = db.games.find((g) => g.id === params.get('game'))
   const key = other ? threadKeyOf(me.id, other.id) : ''
-  const messages = db.messages.filter((m) => m.threadKey === key)
+  const messages = db.messages.filter((m) => m.threadKey === key && !gone.has(m.id))
 
   // Messages already here when the conversation opened appear as they are; only new ones slide in.
   const [initialIds] = useState(() => new Set(messages.map((m) => m.id)))
   // What I just sent, shown (and animated) at once instead of after the server answers.
-  const [pending, setPending] = useState<{ id: number; text: string }[]>([])
+  const [pending, setPending] = useState<{ id: number; text: string; replyTo?: RepliedMessage }[]>([])
   const pendingSeq = useRef(0)
   // pending id -> the real message that replaced it; that one takes over silently, without animating again
   const claims = useRef(new Map<number, string>())
@@ -229,13 +238,53 @@ function Conversation({ userId }: { userId: string }) {
   const stats = statsOf(db, other.id)
   const blocked = (db.blocked ?? []).some((b) => b.id === other.id)
 
-  /** What a reported message says, as the report sheet quotes it. */
-  const previewOf = (m: Message) =>
+  /** What a message says in one line: the report sheet's quote, and 回覆's. */
+  const previewOf = (m: Pick<Message, 'kind' | 'text' | 'gameId'> & { cardName?: string }) =>
     m.kind === 'game' ? `［球局邀請］${db.games.find((g) => g.id === m.gameId)?.title ?? '球局'}`
-    : m.kind === 'card' ? `［球員卡］${m.card?.name || '球員卡'}`
+    : m.kind === 'card' ? `［球員卡］${m.cardName || '球員卡'}`
     : m.text
-  /** Long press (or right click) on one of their messages: 檢舉 it. */
-  const reportable = (m: Message) => press(() => setReporting({ message: { id: m.id, preview: previewOf(m) } }))
+  const quoteOf = (m: Message): RepliedMessage => ({ id: m.id, fromId: m.fromId, kind: m.kind, text: m.text, gameId: m.gameId, cardName: m.card?.name })
+  /** Long press (or right click) on a message: its menu. */
+  const pressable = (m: Message) => press((el) => setMenu({ m, el }))
+
+  const startReply = (m: Message) => {
+    setReplying(m)
+    inputRef.current?.focus()
+  }
+  const copy = async (m: Message) => {
+    try {
+      await navigator.clipboard.writeText(m.text)
+      toast('已拷貝')
+    } catch {
+      toast('無法拷貝，請稍後再試')
+    }
+  }
+  const drop = async (m: Message, how: 'unsend' | 'hide') => {
+    if (how === 'unsend') {
+      const sure = await confirm({ title: '收回這則訊息？', message: `${other.displayName} 也將看不到這則訊息。`, confirmText: '收回', danger: true })
+      if (!sure) return
+    }
+    setGone((g) => new Set(g).add(m.id))
+    if (replying?.id === m.id) setReplying(null)
+    const r = how === 'unsend' ? await unsendMessage(m.id) : await hideMessage(m.id)
+    if (!r.ok) {
+      setGone((g) => {
+        const n = new Set(g)
+        n.delete(m.id)
+        return n
+      })
+      toast(r.error)
+    }
+  }
+  /** Tap a reply's quote: glide to the message it answers, and flash it. */
+  const jumpTo = (id: string) => {
+    const el = logRef.current?.querySelector<HTMLElement>(`[data-mid="${id}"] .cv-msg`)
+    if (!el) return toast('原訊息已不在對話中')
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el.classList.remove('flash')
+    void el.offsetWidth
+    el.classList.add('flash')
+  }
 
   const onBlock = async () => {
     setMoreOpen(false)
@@ -259,7 +308,9 @@ function Conversation({ userId }: { userId: string }) {
     e.preventDefault()
     const t = text.trim()
     if (!t) return
+    const answering = replying
     setText('')
+    setReplying(null)
     // keep the keyboard up so the next message can be typed straight away
     inputRef.current?.focus()
     // First question about a game: attach the game card so the host knows which one.
@@ -271,11 +322,12 @@ function Conversation({ userId }: { userId: string }) {
       }
     }
     const id = ++pendingSeq.current
-    setPending((ps) => [...ps, { id, text: t }])
-    const r = await sendMessage(other.id, { kind: 'text', text: t })
+    setPending((ps) => [...ps, { id, text: t, replyTo: answering ? quoteOf(answering) : undefined }])
+    const r = await sendMessage(other.id, { kind: 'text', text: t, ...(answering ? { replyToId: answering.id } : {}) })
     if (!r.ok) {
       setPending((ps) => ps.filter((p) => p.id !== id))
       setText(t) // give the text back so it can be resent
+      if (answering) setReplying(answering)
       toast(r.error)
     }
   }
@@ -323,8 +375,8 @@ function Conversation({ userId }: { userId: string }) {
                   <span>以下是未讀取的訊息</span>
                 </div>
               )}
-              {/* their messages: long press (or right click) to 檢舉. display: contents, so the layout is untouched */}
-              <div className="cv-press" {...(mine ? {} : reportable(m))}>
+              {/* long press (or right click): the message's menu. display: contents, so the layout is untouched */}
+              <div className="cv-press" data-mid={m.id} {...pressable(m)}>
               {m.kind === 'game' ? (
                 <GameMessage mine={mine} me={me} other={other} game={db.games.find((g) => g.id === m.gameId)} fresh={isFresh(m)} />
               ) : m.kind === 'card' ? (
@@ -332,7 +384,10 @@ function Conversation({ userId }: { userId: string }) {
               ) : (
                 <>
                   {startsRun && <RunHead user={mine ? me : other} mine={mine} fresh={isFresh(m)} />}
-                  <div className={'cv-msg ' + (mine ? 'mine' : 'theirs') + (isFresh(m) ? ' fresh' : '')}>
+                  <div className={'cv-msg ' + (mine ? 'mine' : 'theirs') + (m.replyTo ? ' has-reply' : '') + (isFresh(m) ? ' fresh' : '')}>
+                    {m.replyTo && (
+                      <ReplyQuote mine={mine} me={me} other={other} quote={m.replyTo} text={previewOf(m.replyTo)} onJump={() => jumpTo(m.replyTo!.id)} />
+                    )}
                     <span className={'cv-bubble' + (light ? ' light' : '')} title={formatTime(m.at)}>{m.text}</span>
                   </div>
                 </>
@@ -347,7 +402,8 @@ function Conversation({ userId }: { userId: string }) {
           return (
             <Fragment key={'p' + p.id}>
               {startsRun && <RunHead user={me} mine fresh />}
-              <div className="cv-msg mine fresh">
+              <div className={'cv-msg mine fresh' + (p.replyTo ? ' has-reply' : '')}>
+                {p.replyTo && <ReplyQuote mine me={me} other={other} quote={p.replyTo} text={previewOf(p.replyTo)} />}
                 <span className="cv-bubble light">{p.text}</span>
               </div>
             </Fragment>
@@ -371,10 +427,52 @@ function Conversation({ userId }: { userId: string }) {
         </div>
       )}
       {reporting && <ReportUserSheet user={other} message={reporting.message} onClose={() => setReporting(null)} />}
+      {menu && (
+        <MessageMenu
+          anchor={menu.el}
+          mine={menu.m.fromId === me.id}
+          at={menu.m.at}
+          onClose={() => setMenu(null)}
+          items={[
+            !blocked && { label: '回覆', icon: <IconReply />, run: () => startReply(menu.m) },
+            forwardable(menu.m, db) && { label: '轉傳', icon: <IconSend width={22} height={22} />, run: () => setForwarding(menu.m) },
+            menu.m.kind === 'text' && { label: '拷貝', icon: <IconCopy />, run: () => copy(menu.m) },
+            menu.m.fromId === me.id && { label: '收回', icon: <IconUnsend />, run: () => drop(menu.m, 'unsend') },
+            { label: '為自己刪除', icon: <IconTrash />, run: () => drop(menu.m, 'hide') },
+            menu.m.fromId !== me.id && {
+              label: '檢舉', icon: <IconReport />, danger: true,
+              run: () => setReporting({ message: { id: menu.m.id, preview: previewOf({ ...menu.m, cardName: menu.m.card?.name }) } }),
+            },
+          ]}
+        />
+      )}
+      {forwarding && (
+        <ShareSheet
+          heading="轉傳"
+          sendLabel="轉傳"
+          sentText={(n) => `已轉傳給 ${n} 位球友`}
+          emptyHint="搜尋球友的名字，把這則訊息轉傳給他們"
+          onSend={(ids) => forwardMessage(forwarding.id, ids)}
+          onClose={() => setForwarding(null)}
+        />
+      )}
 
       {blocked ? (
         <p className="cv-blocked">你已封鎖 {other.displayName}，無法傳送訊息。<Link to={`/user/${other.id}`}>到對方檔案解除封鎖</Link></p>
       ) : (
+      <>
+      {replying && (
+        <div className="cv-replying">
+          <div className="cv-replying-text">
+            <b>{replying.fromId === me.id ? '回覆自己' : `回覆 ${other.displayName}`}</b>
+            <span className="ellipsis">{previewOf({ ...replying, cardName: replying.card?.name })}</span>
+          </div>
+          <button type="button" className="cv-replying-x" onClick={() => setReplying(null)} aria-label="取消回覆"
+            onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.preventDefault()}>
+            <IconClose width={20} height={20} />
+          </button>
+        </div>
+      )}
       <form className="cv-input glass-search" onSubmit={send}>
         <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={aboutGame && !askedAlready ? '想問發起人什麼？' : '請輸入訊息'} aria-label="訊息" enterKeyHint="send" />
         <button className="cv-send glass-circle" type="submit" aria-label="送出" disabled={!text.trim()}
@@ -383,6 +481,7 @@ function Conversation({ userId }: { userId: string }) {
           <IconSend width={22} height={22} />
         </button>
       </form>
+      </>
       )}
     </section>
   )
@@ -440,7 +539,7 @@ function GameMessage({ mine, me, other, game, fresh }: { mine: boolean; me: User
 }
 
 /**
- * Long press (~0.5 s, holding still) or right click: for 檢舉 on a chat message. Returns the handlers for one element.
+ * Long press (~0.5 s, holding still) or right click: a chat message's menu. Returns the handlers for one element.
  * A scroll or a moved finger cancels it, so scrolling the conversation never opens it.
  */
 function useLongPress() {
@@ -452,15 +551,16 @@ function useLongPress() {
     start.current = null
   }
   useEffect(() => cancel, [])
-  return (onPress: () => void) => ({
-    onPointerDown: (e: React.PointerEvent) => {
+  return (onPress: (el: HTMLElement) => void) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return
       cancel()
       start.current = { x: e.clientX, y: e.clientY }
+      const el = e.currentTarget
       timer.current = window.setTimeout(() => {
         timer.current = null
         navigator.vibrate?.(10)
-        onPress()
+        onPress(el)
       }, 500)
     },
     onPointerMove: (e: React.PointerEvent) => {
@@ -469,10 +569,117 @@ function useLongPress() {
     },
     onPointerUp: cancel,
     onPointerCancel: cancel,
-    onContextMenu: (e: React.MouseEvent) => {
+    onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
       e.preventDefault()
       cancel()
-      onPress()
+      onPress(e.currentTarget)
     },
   })
 }
+
+/** 轉傳 needs something to send on: not a cancelled game, nor a deleted card. */
+const forwardable = (m: Message, db: DB) =>
+  m.kind === 'card' ? !!m.card : m.kind === 'game' ? db.games.some((g) => g.id === m.gameId) : true
+
+/** "你回覆了 SHAI" + what they said, faded, above the reply; tap to go to it. */
+function ReplyQuote({ mine, me, other, quote, text, onJump }: {
+  mine: boolean; me: User; other: User; quote: RepliedMessage; text: string; onJump?: () => void
+}) {
+  const toSelf = quote.fromId === (mine ? me.id : other.id)
+  const caption = mine ? (toSelf ? '你回覆了自己' : `你回覆了 ${other.displayName}`) : toSelf ? `${other.displayName} 回覆了自己` : `${other.displayName} 回覆了你`
+  return (
+    <button type="button" className="cv-quote" onClick={onJump} disabled={!onJump} aria-label={`${caption}：${text}`}>
+      <span className="cv-quote-cap">{caption}</span>
+      <span className="cv-quote-text">{text}</span>
+    </button>
+  )
+}
+
+type MenuItem = { label: string; icon: ReactNode; danger?: boolean; run: () => void }
+
+/**
+ * A message's long-press menu, as in Instagram: the chat dims and blurs, the message stays lifted
+ * where it was (a copy of it, on top), and the menu opens under it (above, near the bottom of the screen).
+ */
+function MessageMenu({ anchor, mine, at, items, onClose }: {
+  anchor: HTMLElement; mine: boolean; at: number; items: (MenuItem | false)[]; onClose: () => void
+}) {
+  const target = anchor.querySelector<HTMLElement>('.cv-msg') ?? anchor
+  const [rect] = useState(() => target.getBoundingClientRect())
+  const liftRef = useRef<HTMLDivElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ top: number; shift: number } | null>(null)
+  // lifting the finger that long-pressed lands a click on the backdrop: not a tap to close
+  const [openedAt] = useState(() => Date.now())
+  const tapOut = () => Date.now() - openedAt > 400 && onClose()
+
+  useLayoutEffect(() => {
+    // the lifted copy: the message's own markup, without its slide-in
+    const copy = target.cloneNode(true) as HTMLElement
+    copy.classList.remove('fresh', 'flash')
+    copy.removeAttribute('title')
+    liftRef.current?.replaceChildren(copy)
+    // menu under the message if it fits, else above; a message taller than the screen is moved up to make room
+    const h = menuRef.current?.offsetHeight ?? 0
+    const vh = window.visualViewport?.height ?? window.innerHeight
+    const gap = 10
+    const topSafe = 60
+    const bottomSafe = vh - 24
+    if (rect.bottom + gap + h <= bottomSafe) setPos({ top: rect.bottom + gap, shift: 0 })
+    else if (rect.top - gap - h >= topSafe) setPos({ top: rect.top - gap - h, shift: 0 })
+    else {
+      // lift the message so its bottom and the menu fit above the bottom of the screen
+      const shift = Math.min(0, bottomSafe - h - gap - rect.bottom)
+      setPos({ top: rect.bottom + shift + gap, shift })
+    }
+  }, [target, rect])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const d = new Date(at)
+  const when = `${d.getMonth() + 1}月${d.getDate()}日 ${formatTime(at)}`
+  const side = mine ? { right: window.innerWidth - rect.right } : { left: rect.left }
+  const pick = (it: MenuItem) => {
+    onClose()
+    it.run()
+  }
+
+  return createPortal(
+    <div className="mm-backdrop" onClick={tapOut} onContextMenu={(e) => e.preventDefault()}>
+      <div
+        ref={liftRef}
+        className="mm-lift"
+        aria-hidden
+        style={{ top: rect.top, left: rect.left, width: rect.width, transform: `translateY(${pos?.shift ?? 0}px)` }}
+      />
+      <div
+        ref={menuRef}
+        className={'mm-menu' + (mine ? ' mine' : '')}
+        role="menu"
+        aria-label={`訊息選項，${when}`}
+        style={{ top: pos?.top ?? rect.bottom, ...side, visibility: pos ? 'visible' : 'hidden' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <time className="mm-when" dateTime={d.toISOString()}>{when}</time>
+        {items.filter((it): it is MenuItem => !!it).map((it) => (
+          <button key={it.label} type="button" role="menuitem" className={'mm-item' + (it.danger ? ' danger' : '')} onClick={() => pick(it)}>
+            {it.icon}
+            <span>{it.label}</span>
+          </button>
+        ))}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+const menuIcon = { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
+const IconReply = () => <svg {...menuIcon}><path d="M9 6 4 11l5 5" /><path d="M4 11h10a6 6 0 0 1 6 6v2" /></svg>
+const IconCopy = () => <svg {...menuIcon}><rect x="8" y="8" width="12" height="13" rx="2.5" /><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-7A2.5 2.5 0 0 0 4 5.5v9A2.5 2.5 0 0 0 6.5 17H8" /></svg>
+const IconUnsend = () => <svg {...menuIcon}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
+const IconTrash = () => <svg {...menuIcon}><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6 6.5l1 13.5h10l1-13.5" /></svg>
+const IconReport = () => <svg {...menuIcon}><path d="M5 4h14a1.5 1.5 0 0 1 1.5 1.5v10A1.5 1.5 0 0 1 19 17h-6l-4 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-10A1.5 1.5 0 0 1 5 4z" /><path d="M12 7.5v4.5M12 14.5v.01" /></svg>

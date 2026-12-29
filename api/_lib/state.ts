@@ -184,14 +184,20 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
     ),
     sql.query(
       // a shared card comes with its pictures (URLs), unless it was deleted or taken down since
+      // 回覆: what the answered message said, kept with the reply (still shown after 為自己刪除 the original)
       `select m.id, m.thread_key as "threadKey", m.from_id as "fromId", m.kind, m.text, m.game_id as "gameId",
               case when c.id is not null and not c.hidden then
                 json_build_object('id', c.id, 'name', c.name, 'team', c.team, 'number', c.number, 'front', c.front, 'back', c.back)
               end as card,
+              case when r.id is not null then
+                json_build_object('id', r.id, 'fromId', r.from_id, 'kind', r.kind, 'text', r.text, 'gameId', r.game_id, 'cardName', rc.name)
+              end as "replyTo",
               ${MS('m.created_at')} as at
        from messages m left join player_cards c on c.id = m.card_id
+       left join messages r on r.id = m.reply_to_id left join player_cards rc on rc.id = r.card_id
        where (m.from_id = $1 or m.to_id = $1)
          and (case when m.from_id = $1 then m.to_id else m.from_id end) not in (${BLOCKED})
+         and not exists (select 1 from message_hidden h where h.user_id = $1 and h.message_id = m.id)
        order by m.created_at`,
       [me],
     ),
@@ -240,9 +246,14 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
 
   if (!users.some((u) => (u as { id: string }).id === me)) return null // account no longer exists
   tidyUsers(users)
-  for (const m of messages as { gameId: string | null; card: unknown }[]) {
+  for (const m of messages as { gameId: string | null; card: unknown; replyTo: Record<string, unknown> | null }[]) {
     if (m.gameId === null) delete (m as { gameId?: string }).gameId
     if (m.card === null) delete (m as { card?: unknown }).card
+    if (m.replyTo === null) delete (m as { replyTo?: unknown }).replyTo
+    else {
+      if (m.replyTo.gameId === null) delete m.replyTo.gameId
+      if (m.replyTo.cardName === null) delete m.replyTo.cardName
+    }
   }
   for (const c of courts as { placeId: string | null }[]) if (c.placeId === null) delete (c as { placeId?: string }).placeId
   tidyPlaylists(playlists)

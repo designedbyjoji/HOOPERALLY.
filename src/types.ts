@@ -104,7 +104,19 @@ export interface Message {
   gameId?: string
   /** kind 'card': the shared card; missing once it's deleted or taken down */
   card?: SharedCard
+  /** 回覆: the message this one answers, as it was (missing when not a reply, or once that one is 收回) */
+  replyTo?: RepliedMessage
   at: number
+}
+
+/** 回覆: what a reply quotes of the message it answers. */
+export interface RepliedMessage {
+  id: string
+  fromId: string
+  kind: MessageKind
+  text: string
+  gameId?: string
+  cardName?: string
 }
 
 /** 分享球員卡: what a chat message shows of a 球員卡收藏 card. */

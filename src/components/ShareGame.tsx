@@ -62,12 +62,17 @@ function GameShareSheet({ game, onClose }: { game: Game; onClose: () => void }) 
  * SHARE / 分享: pick friends and send them something in chat (`onSend`), or 分享到… another app (`out`,
  * given the function that closes it). Used for games and 球員卡.
  */
-export function ShareSheet({ onSend, sentText = (n) => `已分享給 ${n} 位球友`, emptyHint, out, onClose }: {
+export function ShareSheet({ onSend, sentText = (n) => `已分享給 ${n} 位球友`, emptyHint, out, heading = '分享', sendLabel = '分享', onClose }: {
   onSend: (toIds: string[]) => Promise<Ok>
   /** the toast once sent to `n` players */
   sentText?: (n: number) => string
   emptyHint: string
-  out: (close: () => void) => ReactNode
+  /** 分享到… another app; left out (轉傳 in chat), there is no such button */
+  out?: (close: () => void) => ReactNode
+  /** under SHARE: 分享, or 轉傳 */
+  heading?: string
+  /** the send button: 分享, or 轉傳 */
+  sendLabel?: string
   onClose: () => void
 }) {
   const { db } = useStore()
@@ -125,7 +130,7 @@ export function ShareSheet({ onSend, sentText = (n) => `已分享給 ${n} 位球
     if (!picked.size) return
     const n = picked.size
     onClose()
-    toast('分享中…')
+    toast(`${sendLabel}中…`)
     const r = await onSend([...picked])
     toast(r.ok ? sentText(n) : r.error)
   }
@@ -141,7 +146,7 @@ export function ShareSheet({ onSend, sentText = (n) => `已分享給 ${n} 位球
           </button>
           <h2 id="share-title" className="gmap-title">
             <span className="wordmark">SHARE</span>
-            <span className="gmap-sub">分享</span>
+            <span className="gmap-sub">{heading}</span>
           </h2>
         </header>
 
@@ -172,16 +177,18 @@ export function ShareSheet({ onSend, sentText = (n) => `已分享給 ${n} 位球
         )}
 
         <footer className="share-foot">
-          <button type="button" className="share-out" onClick={() => setMenu(true)}>
-            <IconShareOut /> 分享到…
-          </button>
+          {out && (
+            <button type="button" className="share-out" onClick={() => setMenu(true)}>
+              <IconShareOut /> 分享到…
+            </button>
+          )}
           <button type="button" className="share-send" onClick={send} disabled={!picked.size}>
-            <IconSend width={24} height={24} /> {picked.size > 1 ? `分享 (${picked.size})` : '分享'}
+            <IconSend width={24} height={24} /> {picked.size > 1 ? `${sendLabel} (${picked.size})` : sendLabel}
           </button>
         </footer>
       </div>
 
-      {menu && out(() => setMenu(false))}
+      {menu && out?.(() => setMenu(false))}
     </div>
   )
 }

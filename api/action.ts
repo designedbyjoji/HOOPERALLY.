@@ -170,7 +170,7 @@ const MAX_USER_REPORTS_PER_DAY = 20
 const ALLOWED_WHILE_SUSPENDED = new Set([
   'savePushSubscription', 'removePushSubscription', 'leaveGame', 'cancelGame', 'removeFriend', 'blockUser', 'unblockUser',
   'reportUser', 'reportCard', 'sendFeedback', 'setResult', 'removeCard', 'removeShoe', 'removePlaylist', 'withdrawEvent',
-  'removeFavoriteCourt',
+  'removeFavoriteCourt', 'unsendMessage', 'hideMessage',
 ])
 
 /** 聯繫開發者: 功能建議 / 問題回報 / 其他. Keep in step with src/pages/Feedback.tsx. */
@@ -536,6 +536,13 @@ const actions: Record<string, Handler> = {
     const kind = oneOf(a, 'kind', ['text', 'game'])
     const text = kind === 'text' ? str(a, 'text', { min: 1, max: 1000 }) : ''
     const gameId = kind === 'game' ? str(a, 'gameId', { min: 1 }) : null
+    // 回覆: only to a message of this same conversation
+    let replyTo: string | null = null
+    if (kind === 'text' && a.replyToId !== undefined && a.replyToId !== null) {
+      replyTo = str(a, 'replyToId', { min: 1, max: 100 })
+      const found = await db()`select 1 from messages where id = ${replyTo} and thread_key = ${threadKeyOf(me, to)}`
+      if (!found.length) throw new Fail('要回覆的訊息已不存在', 404)
+    }
     let gameTitle = ''
     if (gameId) {
       const rows = await db()`select title from games where id = ${gameId}`
@@ -543,8 +550,8 @@ const actions: Record<string, Handler> = {
       gameTitle = (rows[0] as { title: string }).title
     }
     await db()`
-      insert into messages (id, thread_key, from_id, to_id, kind, text, game_id)
-      values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, ${kind}, ${text}, ${gameId})`
+      insert into messages (id, thread_key, from_id, to_id, kind, text, game_id, reply_to_id)
+      values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, ${kind}, ${text}, ${gameId}, ${replyTo})`
 
     // Awaited: a serverless function may be frozen as soon as it responds. Neither push throws.
     const [sender] = (await db()`select display_name from users where id = ${me}`) as { display_name: string }[]
@@ -625,6 +632,66 @@ const actions: Record<string, Handler> = {
     )
     // Awaited: a serverless function may be frozen as soon as it responds.
     await Promise.all(toIds.map((to) => pushIfAway(to, { title: sender, body: '分享了一張球員卡', url: `/#/chat/${me}`, tag: `chat-${me}` })))
+  },
+
+  /**
+   * 轉傳: a copy of one message of my conversations (mine or theirs: text, game or card) to several players.
+   * A chat message, so pushed only to those away from the app.
+   */
+  async forwardMessage(me, a) {
+    const messageId = str(a, 'messageId', { min: 1, max: 100 })
+    const raw = a.toIds
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_SHARE_TO || raw.some((x) => typeof x !== 'string' || x === me)) {
+      throw new Fail('請選擇要轉傳的球友')
+    }
+    const toIds = [...new Set(raw as string[])]
+    const sql = db()
+    const [found, users, senders] = await sql.transaction([
+      sql`
+        select m.kind, m.text, m.game_id, m.card_id, c.hidden from messages m left join player_cards c on c.id = m.card_id
+        where m.id = ${messageId} and (m.from_id = ${me} or m.to_id = ${me})`,
+      sql`select id from users where id = any(${toIds})`,
+      sql`select display_name from users where id = ${me}`,
+    ])
+    const m = found[0] as { kind: string; text: string; game_id: string | null; card_id: string | null; hidden: boolean | null } | undefined
+    if (!m) throw new Fail('找不到這則訊息', 404)
+    if (m.kind === 'game' && !m.game_id) throw new Fail('這場球局已取消，無法轉傳', 404)
+    if (m.kind === 'card' && (!m.card_id || m.hidden)) throw new Fail('這張球員卡已刪除，無法轉傳', 404)
+    if (users.length !== toIds.length) throw new Fail('找不到這位球友', 404)
+    const blocked = await sql`
+      select 1 from blocks
+      where (blocker_id = ${me} and blocked_id = any(${toIds})) or (blocked_id = ${me} and blocker_id = any(${toIds})) limit 1`
+    if (blocked.length) throw new Fail('無法轉傳給其中幾位球友', 403)
+    const sender = (senders[0] as { display_name: string } | undefined)?.display_name ?? 'HOOPERALLY.'
+
+    await sql.transaction(
+      toIds.map((to) => sql`
+        insert into messages (id, thread_key, from_id, to_id, kind, text, game_id, card_id)
+        values (${newId('m')}, ${threadKeyOf(me, to)}, ${me}, ${to}, ${m.kind}, ${m.text}, ${m.game_id}, ${m.card_id})`),
+    )
+    const body = m.kind === 'game' ? '轉傳了一場球局' : m.kind === 'card' ? '分享了一張球員卡' : [...m.text].length > 120 ? [...m.text].slice(0, 120).join('') + '…' : m.text
+    // Awaited: a serverless function may be frozen as soon as it responds.
+    await Promise.all(toIds.map((to) => pushIfAway(to, { title: sender, body, url: `/#/chat/${me}`, tag: `chat-${me}` })))
+  },
+
+  /** 收回: a message I sent goes for both of us (a 檢舉 of it keeps what it said). */
+  async unsendMessage(me, a) {
+    const messageId = str(a, 'messageId', { min: 1, max: 100 })
+    const rows = await db()`delete from messages where id = ${messageId} and from_id = ${me} returning id`
+    if (!rows.length) throw new Fail('找不到這則訊息', 404)
+  },
+
+  /** 為自己刪除: I no longer see this message of one of my conversations; the other player still does. */
+  async hideMessage(me, a) {
+    const messageId = str(a, 'messageId', { min: 1, max: 100 })
+    const rows = await db()`
+      insert into message_hidden (user_id, message_id)
+      select ${me}, id from messages where id = ${messageId} and (from_id = ${me} or to_id = ${me})
+      on conflict do nothing returning message_id`
+    if (!rows.length) {
+      const seen = await db()`select 1 from message_hidden where user_id = ${me} and message_id = ${messageId}`
+      if (!seen.length) throw new Fail('找不到這則訊息', 404)
+    }
   },
 
   /**

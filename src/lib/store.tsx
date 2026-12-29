@@ -117,7 +117,13 @@ interface Store {
   removeFriend: (otherId: string) => Promise<Ok>
   blockUser: (userId: string) => Promise<Ok>
   unblockUser: (userId: string) => Promise<Ok>
-  sendMessage: (toId: string, msg: Pick<Message, 'kind' | 'text' | 'gameId'>) => Promise<Ok>
+  sendMessage: (toId: string, msg: Pick<Message, 'kind' | 'text' | 'gameId'> & { replyToId?: string }) => Promise<Ok>
+  /** 轉傳: a copy of one message of my conversations to several players */
+  forwardMessage: (messageId: string, toIds: string[]) => Promise<Ok>
+  /** 收回: one of my messages, gone for both */
+  unsendMessage: (messageId: string) => Promise<Ok>
+  /** 為自己刪除: hidden for me only */
+  hideMessage: (messageId: string) => Promise<Ok>
   shareGame: (gameId: string, toIds: string[]) => Promise<Ok>
   /** 分享球員卡: one of your own kept cards, to several players in chat */
   shareCard: (cardId: string, toIds: string[]) => Promise<Ok>
@@ -521,6 +527,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     blockUser: (userId) => act('blockUser', { userId }),
     unblockUser: (userId) => act('unblockUser', { userId }),
     sendMessage: (toId, msg) => act('sendMessage', { toId, ...msg }),
+    forwardMessage: (messageId, toIds) => act('forwardMessage', { messageId, toIds }),
+    unsendMessage: (messageId) => act('unsendMessage', { messageId }),
+    hideMessage: (messageId) => act('hideMessage', { messageId }),
     shareGame: (gameId, toIds) => act('shareGame', { gameId, toIds }),
     shareCard: (cardId, toIds) => act('shareCard', { cardId, toIds }),
     addPlaylist: (url, isPublic) => act<string>('addPlaylist', { url, isPublic }),

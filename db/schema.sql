@@ -266,6 +266,15 @@ alter table messages add column if not exists card_id text references player_car
 alter table messages drop constraint if exists messages_kind_check;
 alter table messages add constraint messages_kind_check check (kind in ('text', 'game', 'card'));
 
+-- 回覆: a chat message answering an earlier one of the same conversation. Becomes null when that one is 收回.
+alter table messages add column if not exists reply_to_id text references messages (id) on delete set null;
+-- 為自己刪除: a message one of the two no longer sees; the other still does.
+create table if not exists message_hidden (
+  user_id    text not null references users (id) on delete cascade,
+  message_id text not null references messages (id) on delete cascade,
+  primary key (user_id, message_id)
+);
+
 -- 用戶回饋 (聯繫開發者, /me/feedback): what players tell the developer; read in 管理後台.
 -- kind: idea (功能建議) / bug (問題回報) / other. device: the browser's user agent, to reproduce bugs.
 create table if not exists feedback (
