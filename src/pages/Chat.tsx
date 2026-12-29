@@ -504,7 +504,6 @@ function Conversation({ userId }: { userId: string }) {
             <div className="stack-8">
               <button className="sheet-option" onClick={() => { setMoreOpen(false); setReporting({}) }}>
                 <b className="pl-danger">檢舉 {other.displayName}</b>
-                <span className="muted small">要檢舉某則訊息，長按那則訊息</span>
               </button>
               <button className="sheet-option" onClick={onBlock}>
                 <b className={blocked ? '' : 'pl-danger'}>{blocked ? '解除封鎖' : `封鎖 ${other.displayName}`}</b>
@@ -518,7 +517,7 @@ function Conversation({ userId }: { userId: string }) {
                     setMoreOpen(false)
                     if (await threadActions.remove(other)) nav('/chats')
                   }}>
-                    <IconTrash /><b>刪除</b>
+                    <IconTrash /><b>刪除聊天記錄</b>
                   </button>
                 )}
               </div>
