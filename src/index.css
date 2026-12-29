@@ -2292,6 +2292,8 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .cv-press .cv-msg, .cv-press .cv-msg * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .cv-name { display: flex; align-items: center; gap: 18px; min-width: 0; max-width: 100%; }
 .cv-name b { font-size: 24px; font-weight: 700; letter-spacing: .02em; }
+/* names cut short with … clip at their box: room above and below so tall glyphs and descenders (g, j, y) show */
+.cv-name b.ellipsis, .thread-text b .ellipsis { line-height: 1.4; padding-block: 2px; }
 .cv-stats { font-size: 14px; font-weight: 700; letter-spacing: .04em; }
 
 .cv-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 26px 18px 18px; }
