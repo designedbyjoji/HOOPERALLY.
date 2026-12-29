@@ -12,6 +12,7 @@ import { Countdown, GameTicket } from '../components/GameTicket'
 import { IconBack, IconClose, IconMore, IconSearch, IconSend } from '../components/Icons'
 import { ReportUserSheet } from '../components/ReportUser'
 import { ShareSheet } from '../components/ShareGame'
+import { haptic } from '../lib/haptics'
 import { ChatSkeleton } from '../components/Loader'
 import { CardViewer } from '../components/KeptCards'
 
@@ -544,11 +545,18 @@ function GameMessage({ mine, me, other, game, fresh }: { mine: boolean; me: User
  */
 function useLongPress() {
   const timer = useRef<number | null>(null)
+  const sink = useRef<number | null>(null)
   const start = useRef<{ x: number; y: number } | null>(null)
+  // the message being held: it sinks a little while the finger stays (.pressing), as in Instagram
+  const held = useRef<HTMLElement | null>(null)
   const cancel = () => {
     if (timer.current !== null) clearTimeout(timer.current)
+    if (sink.current !== null) clearTimeout(sink.current)
     timer.current = null
+    sink.current = null
     start.current = null
+    held.current?.classList.remove('pressing')
+    held.current = null
   }
   useEffect(() => cancel, [])
   return (onPress: (el: HTMLElement) => void) => ({
@@ -557,10 +565,19 @@ function useLongPress() {
       cancel()
       start.current = { x: e.clientX, y: e.clientY }
       const el = e.currentTarget
+      const msg = el.querySelector<HTMLElement>('.cv-msg')
+      held.current = msg
+      // a short wait first, so a tap or the start of a scroll doesn't make it sink
+      sink.current = window.setTimeout(() => {
+        sink.current = null
+        msg?.classList.add('pressing')
+      }, 90)
       timer.current = window.setTimeout(() => {
         timer.current = null
-        navigator.vibrate?.(10)
+        haptic()
         onPress(el)
+        msg?.classList.remove('pressing')
+        held.current = null
       }, 500)
     },
     onPointerMove: (e: React.PointerEvent) => {
@@ -571,8 +588,9 @@ function useLongPress() {
     onPointerCancel: cancel,
     onContextMenu: (e: React.MouseEvent<HTMLElement>) => {
       e.preventDefault()
+      const wasHeld = timer.current === null && start.current !== null
       cancel()
-      onPress(e.currentTarget)
+      if (!wasHeld) onPress(e.currentTarget)
     },
   })
 }
@@ -616,9 +634,11 @@ function MessageMenu({ anchor, mine, at, items, onClose }: {
   useLayoutEffect(() => {
     // the lifted copy: the message's own markup, without its slide-in
     const copy = target.cloneNode(true) as HTMLElement
-    copy.classList.remove('fresh', 'flash')
+    copy.classList.remove('fresh', 'flash', 'pressing', 'lifted')
     copy.removeAttribute('title')
     liftRef.current?.replaceChildren(copy)
+    // the copy takes the message's place: the one in the chat stays hidden until the menu closes
+    target.classList.add('lifted')
     // menu under the message if it fits, else above; a message taller than the screen is moved up to make room
     const h = menuRef.current?.offsetHeight ?? 0
     const vh = window.visualViewport?.height ?? window.innerHeight
@@ -633,6 +653,7 @@ function MessageMenu({ anchor, mine, at, items, onClose }: {
       setPos({ top: rect.bottom + shift + gap, shift })
     }
   }, [target, rect])
+  useEffect(() => () => target.classList.remove('lifted'), [target])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()

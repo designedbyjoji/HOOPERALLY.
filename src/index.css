@@ -2309,7 +2309,13 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .mm-lift { position: fixed; display: flex; flex-direction: column; pointer-events: none; transition: transform .22s cubic-bezier(.2, .9, .3, 1); }
 .mm-lift > .cv-msg { animation: mm-lift .22s cubic-bezier(.2, .9, .3, 1.2) both; transform-origin: left center; }
 .mm-lift > .cv-msg.mine { transform-origin: right center; }
-@keyframes mm-lift { from { transform: scale(.96); } 50% { transform: scale(1.03); } to { transform: none; } }
+@keyframes mm-lift { from { transform: scale(.93); } 55% { transform: scale(1.05); } to { transform: none; } }
+/* held: the message sinks while the finger stays; once the menu opens, its lifted copy stands in for it */
+.cv-press .cv-msg { transition: transform .25s cubic-bezier(.2, .9, .3, 1); }
+.cv-press .cv-msg.pressing { transform: scale(.93); transition-duration: .41s; transition-timing-function: cubic-bezier(.3, 0, .6, 1); }
+.cv-press .cv-msg.mine { transform-origin: right center; }
+.cv-press .cv-msg.theirs { transform-origin: left center; }
+.cv-msg.lifted { visibility: hidden; }
 .mm-menu {
   position: fixed; min-width: 230px; max-width: calc(100vw - 32px); padding: 8px 6px;
   border-radius: 24px; background-color: rgb(46 46 48 / .72);
