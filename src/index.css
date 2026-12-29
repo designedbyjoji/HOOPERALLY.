@@ -1631,7 +1631,7 @@ img.svg-file { height: auto; }
 }
 /* a game in progress at this court: dark-grey ball, the 進行中 colour ring spinning around it (selected too) */
 .ball-pin.live {
-  background: radial-gradient(circle at 32% 26%, #4a4a4a, #2e2e2e 58%, #1c1c1c);
+  background: radial-gradient(circle at 32% 26%, #2e2e2e, var(--surface) 58%, #0d0d0d); /* same build as the red ball, around --surface */
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .35), inset 0 -2px 3px rgb(0 0 0 / .4), 0 6px 14px rgb(0 0 0 / .55);
 }
 .ball-pin.live.on { box-shadow: inset 0 1px 1px rgb(255 255 255 / .35), 0 8px 18px rgb(0 0 0 / .6); }
@@ -1668,6 +1668,8 @@ img.svg-file { height: auto; }
   background: var(--bg);
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .22), 0 0 0 1px rgb(255 255 255 / .12), 0 12px 26px rgb(0 0 0 / .55);
 }
+/* a game in progress: the card (and its pager) in --surface instead of red, under the spinning stroke */
+.ticket-mini:has(.ticket-live), .map-pop:has(.ticket-live) .map-pager { background: var(--surface); }
 .ticket-mini .ticket-main { gap: 8px; }
 .ticket-mini .ticket-title { font-size: 16px; }
 .ticket-mini .glass-chip { font-size: 11px; padding: 3px 10px; }
