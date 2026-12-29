@@ -2359,6 +2359,10 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
   .chat-main { height: var(--vvh, 100dvh); }
   html.kb-open:has(.chat-main), html.kb-open:has(.chat-main) body { overflow: hidden; }
   html.kb-open .cv-input { margin-bottom: 8px; } /* no home-indicator gap above the keyboard */
+  /* the app sets --vvh as the keyboard starts to move (lib/keyboard): follow it */
+  html.native-kb .chat-main { transition: height .32s cubic-bezier(.25, .9, .3, 1); }
+  /* room to scroll a field near the end of a page above the keyboard */
+  html.native-kb.kb-open body { padding-bottom: var(--kbh, 0px); }
 }
 /* phones, keyboard up (lib/keyboard): a sheet's backdrop covers only what is visible above the
    keyboard, so the sheet sits right on top of it, and scrolls if it's taller than that */

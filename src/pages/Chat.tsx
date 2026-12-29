@@ -212,14 +212,19 @@ function Conversation({ userId }: { userId: string }) {
       const kb = window.innerHeight - vv.height > 120 || document.documentElement.classList.contains('kb-open')
       if (window.scrollY || vv.offsetTop) window.scrollTo(0, 0)
       const log = logRef.current
-      if (kb && log) log.scrollTop = log.scrollHeight
+      if (kb && log) {
+        log.scrollTop = log.scrollHeight
+        // in the app the conversation shrinks over the keyboard's rise (index.css): keep the end in view after it
+        setTimeout(() => { log.scrollTop = log.scrollHeight }, 360)
+      }
     }
     update()
     vv.addEventListener('resize', update)
     vv.addEventListener('scroll', update)
-    window.addEventListener('resize', update)
+    // the app (lib/keyboard): the keyboard's height changes the conversation's, with no viewport event
+    window.addEventListener('kbchange', update)
     return () => {
-      window.removeEventListener('resize', update)
+      window.removeEventListener('kbchange', update)
       vv.removeEventListener('resize', update)
       vv.removeEventListener('scroll', update)
     }

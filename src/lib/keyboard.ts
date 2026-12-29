@@ -44,19 +44,38 @@ export function watchKeyboard() {
 }
 
 /**
- * In the app: the keyboard plugin shrinks the web view to what is above the keyboard (resize "native",
- * capacitor.config.ts), so nothing is panned and 100% is what is visible. No ⌃ ⌄ ✓ bar above it either,
- * as in Instagram. .kb-open comes from the keyboard's own events: the page height alone can't tell.
+ * In the app: the keyboard plugin leaves the web view alone (resize "none", capacitor.config.ts) and stops
+ * iOS panning the page; the keyboard's height, as it starts to rise, sets --vvh at once, so the chat and
+ * sheets shrink to what is above it along with it (html.native-kb animates that, index.css). No ⌃ ⌄ ✓
+ * bar above the keyboard either, as in Instagram. Each change fires "kbchange" on window.
  */
 function watchNativeKeyboard() {
   const root = document.documentElement
+  root.classList.add('native-kb')
+  let kb = 0
   const update = () => {
-    root.style.setProperty('--vvh', `${window.innerHeight}px`)
+    root.style.setProperty('--vvh', `${window.innerHeight - kb}px`)
     root.style.setProperty('--vvt', '0px')
+    root.style.setProperty('--kbh', `${kb}px`)
+    root.classList.toggle('kb-open', kb > 0)
+    window.dispatchEvent(new Event('kbchange'))
   }
   update()
   window.addEventListener('resize', update)
   Keyboard.setAccessoryBarVisible({ isVisible: false }).catch(() => {})
-  Keyboard.addListener('keyboardWillShow', () => root.classList.add('kb-open'))
-  Keyboard.addListener('keyboardWillHide', () => root.classList.remove('kb-open'))
+  Keyboard.addListener('keyboardWillShow', (info) => {
+    kb = info.keyboardHeight
+    update()
+    // iOS no longer scrolls the field being typed in into view: do it, if the keyboard covers it
+    setTimeout(() => {
+      const el = document.activeElement as HTMLElement | null
+      if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !el.isContentEditable) return
+      const r = el.getBoundingClientRect()
+      if (r.bottom > window.innerHeight - kb - 12) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    }, 60)
+  })
+  Keyboard.addListener('keyboardWillHide', () => {
+    kb = 0
+    update()
+  })
 }
