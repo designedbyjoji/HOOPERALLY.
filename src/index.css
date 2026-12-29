@@ -139,6 +139,20 @@ body { background: var(--bg); }
 .noti-advice { display: block; margin-top: 4px; padding: 8px 10px; border-radius: 8px; background: rgb(255 255 255 / .08); font-size: 13.5px; line-height: 1.6; color: rgb(255 255 255 / .85); }
 .noti-accept { flex: none; padding: 7px 14px; font-size: 14px; cursor: pointer; }
 .noti-accept:disabled { opacity: .5; }
+/* 刪除通知: swipe a card left, the trash can behind it (pages/Notifications.tsx) */
+.noti-swipe { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .28s cubic-bezier(.2, .8, .2, 1), opacity .2s, margin .28s; }
+.noti-swipe-inner { position: relative; min-height: 0; }
+.noti-swipe.leaving { grid-template-rows: 0fr; opacity: 0; margin-bottom: -12px; }
+.noti-swipe.leaving .noti-swipe-inner { overflow: hidden; }
+.noti-slide { position: relative; z-index: 1; touch-action: pan-y; }
+.noti-slide.settle { transition: transform .3s cubic-bezier(.2, .9, .3, 1.1); }
+.noti-trash {
+  position: absolute; top: 50%; right: 14px; translate: 0 -50%; display: grid; place-items: center;
+  width: 56px; height: 56px; border-radius: 50%; background: var(--surface);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), 0 6px 14px rgb(0 0 0 / .35);
+}
+.noti-swipe:not(.revealing) .noti-trash { visibility: hidden; }
+.noti-trash:active { transform: scale(.92); }
 .stack { display: flex; flex-direction: column; gap: 16px; }
 .stack-8 { display: flex; flex-direction: column; gap: 8px; }
 .stack-12 { display: flex; flex-direction: column; gap: 12px; }

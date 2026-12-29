@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
-import { markNotificationsSeen, notiSeenAt, notificationsOf, type Notification } from '../lib/notifications'
+import { deleteNotification, markNotificationsSeen, notiSeenAt, notificationsOf, useNotificationsChanged, type Notification } from '../lib/notifications'
+import { haptic } from '../lib/haptics'
+import { FigmaTrash } from '../components/Icons'
 import { timeAgo } from '../lib/utils'
 import { Avatar, PageHead, useUI } from '../components/ui'
 
@@ -10,7 +13,24 @@ export function Notifications() {
   const { db, acceptFriend } = useStore()
   const me = useMe()
   const { toast } = useUI()
+  useNotificationsChanged(me.id)
   const list = notificationsOf(db, me.id)
+  // the one swiped open (its trash can showing); only one at a time
+  const [swiped, setSwiped] = useState<string | null>(null)
+  // deleted: folding away before it leaves the list
+  const [leaving, setLeaving] = useState<Set<string>>(() => new Set())
+  const remove = (n: Notification) => {
+    setSwiped(null)
+    setLeaving((s) => new Set(s).add(n.id))
+    window.setTimeout(() => {
+      deleteNotification(me.id, n)
+      setLeaving((s) => {
+        const next = new Set(s)
+        next.delete(n.id)
+        return next
+      })
+    }, 280)
+  }
   // What was new when the page opened stays marked while it is open, even though it now counts as seen.
   const [seenBefore] = useState(() => notiSeenAt(me.id) ?? Infinity)
   const newest = list[0]?.at ?? 0
@@ -72,7 +92,8 @@ export function Notifications() {
                     {g.items.map((n) => {
                       const fresh = n.at > seenBefore
                       return (
-                        <div key={n.id} className={'noti-card' + (fresh ? ' unread' : '')}>
+                        <SwipeRow key={n.id} open={swiped === n.id} leaving={leaving.has(n.id)} onOpen={(o) => setSwiped(o ? n.id : null)} onDelete={() => remove(n)}>
+                        <div className={'noti-card' + (fresh ? ' unread' : '')}>
                           <Link to={linkOf(n)} className="noti-main">
                             {n.kind === 'event' ? (
                               <img className="noti-event-pic" src={n.event.image} alt="" />
@@ -91,6 +112,7 @@ export function Notifications() {
                             </button>
                           )}
                         </div>
+                        </SwipeRow>
                       )
                     })}
                   </div>
@@ -100,6 +122,85 @@ export function Notifications() {
           )
         })
       )}
+    </div>
+  )
+}
+
+/** How far the card slides to show the trash can. */
+const REVEAL = 84
+
+/**
+ * 刪除通知: swipe a card left to show a trash can behind it; tap it to delete. A swipe opens past half
+ * the way, a tap elsewhere on an open card closes it. Up and down still scroll the page.
+ */
+function SwipeRow({ open, leaving, onOpen, onDelete, children }: {
+  open: boolean; leaving: boolean; onOpen: (open: boolean) => void; onDelete: () => void; children: ReactNode
+}) {
+  const [dx, setDx] = useState<number | null>(null)
+  const drag = useRef<{ x: number; y: number; base: number; axis: 'x' | 'y' | null; moved: boolean } | null>(null)
+  const swallowClick = useRef(false)
+  const offset = dx ?? (open ? -REVEAL : 0)
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    drag.current = { x: e.clientX, y: e.clientY, base: open ? -REVEAL : 0, axis: null, moved: false }
+  }
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current
+    if (!d) return
+    const mx = e.clientX - d.x
+    const my = e.clientY - d.y
+    if (!d.axis) {
+      if (Math.hypot(mx, my) < 8) return
+      d.axis = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'
+      if (d.axis === 'x') e.currentTarget.setPointerCapture(e.pointerId)
+    }
+    if (d.axis !== 'x') return
+    d.moved = true
+    // past the trash can (or right of closed) it gives, like iOS
+    let next = d.base + mx
+    if (next > 0) next = next / 4
+    if (next < -REVEAL) next = -REVEAL + (next + REVEAL) / 3
+    setDx(next)
+  }
+  const end = () => {
+    const d = drag.current
+    drag.current = null
+    if (!d?.moved) return
+    swallowClick.current = true
+    const opened = (dx ?? 0) < -REVEAL / 2
+    if (opened && !open) haptic()
+    onOpen(opened)
+    setDx(null)
+  }
+
+  return (
+    <div className={'noti-swipe' + (leaving ? ' leaving' : '') + (offset < 0 ? ' revealing' : '')}>
+      <div className="noti-swipe-inner">
+        <button type="button" className="noti-trash" onClick={onDelete} aria-label="刪除通知" tabIndex={open ? 0 : -1}
+          style={{ opacity: Math.min(1, -offset / REVEAL) }}>
+          <FigmaTrash width={20} height={24} />
+        </button>
+        <div
+          className={'noti-slide' + (dx === null ? ' settle' : '')}
+          style={{ transform: offset ? `translateX(${offset}px)` : undefined }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={end}
+          onPointerCancel={end}
+          onClickCapture={(e) => {
+            // the click that ends a swipe, or a tap on an open card: close it, don't follow the link
+            if (swallowClick.current || open) {
+              e.preventDefault()
+              e.stopPropagation()
+              swallowClick.current = false
+              if (open) onOpen(false)
+            }
+          }}
+        >
+          {children}
+        </div>
+      </div>
     </div>
   )
 }

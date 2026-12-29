@@ -6,7 +6,8 @@
  * - someone joined a game the user hosts
  * - an admin reviewed one of the user's 賽事刊登: 刊登成功, 退回修改 (with the 修改建議), or 下架
  * Whether they were seen is remembered per device, as the newest time the user has looked at the list
- * (the server keeps no read receipts, like chats: src/lib/unread.ts).
+ * (the server keeps no read receipts, like chats: src/lib/unread.ts). 刪除 (swipe left) hides one, on this
+ * device too: nothing is stored for a notification, so there is nothing to delete on the server.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 import type { DB, Game, MyEventListing, User } from '../types'
@@ -55,8 +56,9 @@ export function notificationsOf(db: DB, meId: string, now = Date.now()): Notific
     if (event.status === 'pending' || !event.reviewedAt) continue
     out.push({ kind: 'event', id: `e:${event.id}:${event.status}`, at: event.reviewedAt, event })
   }
+  const gone = deletedOf(meId)
   return out
-    .filter((n) => n.kind === 'friend' || now - n.at < KEEP_MS)
+    .filter((n) => (n.kind === 'friend' || now - n.at < KEEP_MS) && !gone.has(n.id))
     .sort((a, b) => b.at - a.at)
     .slice(0, MAX)
 }
@@ -92,9 +94,42 @@ export function markNotificationsSeen(meId: string, at: number) {
   write(meId, at)
 }
 
+/* ---------- deleted, per device ---------- */
+
+const deletedKey = (meId: string) => `hooperally.notiDeleted.${meId}`
+
+/** Ids of the notifications deleted on this device, with when they happened (to forget them once they'd have dropped off anyway). */
+function readDeleted(meId: string): Record<string, number> {
+  try {
+    const v = JSON.parse(localStorage.getItem(deletedKey(meId)) ?? '{}') as unknown
+    return v && typeof v === 'object' ? (v as Record<string, number>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function deletedOf(meId: string): Set<string> {
+  return new Set(Object.keys(readDeleted(meId)))
+}
+
+/** 刪除通知: hide it from 通知 (and its count) on this device. */
+export function deleteNotification(meId: string, n: Pick<Notification, 'id' | 'at'>) {
+  const now = Date.now()
+  const kept = Object.fromEntries(Object.entries(readDeleted(meId)).filter(([id, at]) => id.startsWith('f:') || now - at < KEEP_MS))
+  kept[n.id] = n.at
+  localStorage.setItem(deletedKey(meId), JSON.stringify(kept))
+  window.dispatchEvent(new Event(EVENT))
+}
+
+/** Re-render when notifications are seen or deleted (here or in another tab). */
+export function useNotificationsChanged(meId: string): string {
+  return useSyncExternalStore(subscribe, () => `${localStorage.getItem(keyFor(meId))}|${localStorage.getItem(deletedKey(meId))}`)
+}
+
 /** How many notifications came in since the user last opened 通知. */
 export function useNotificationCount(db: DB, meId: string): number {
   const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(keyFor(meId)))
+  useNotificationsChanged(meId)
   // First time on this device: what is already there counts as seen, so the dot starts off.
   useEffect(() => {
     if (raw === null && meId) write(meId, Date.now())
