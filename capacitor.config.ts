@@ -25,6 +25,9 @@ const config: CapacitorConfig = {
     // Chat pushes are skipped while the app is on screen (it shows its own banner); the few that still
     // arrive then (e.g. feedback for admins) show as a banner too.
     PushNotifications: { presentationOptions: ['alert', 'sound'] },
+    // The web view shrinks to what is above the keyboard, instead of the page being panned under it
+    // (src/lib/keyboard.ts hides the ⌃ ⌄ ✓ bar and keeps .kb-open).
+    Keyboard: { resize: 'native', resizeOnFullScreen: true },
     SocialLogin: {
       providers: { apple: true, google: false, facebook: false, twitter: false },
     },

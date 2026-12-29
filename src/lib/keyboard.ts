@@ -6,7 +6,11 @@
  *   .kb-open       while the keyboard is up
  * so sheets fit above the keyboard (index.css), and puts the page back once the keyboard is down.
  */
+import { Keyboard } from '@capacitor/keyboard'
+import { isNative } from './native'
+
 export function watchKeyboard() {
+  if (isNative) return watchNativeKeyboard()
   const vv = window.visualViewport
   if (!vv) return
   const root = document.documentElement
@@ -37,4 +41,22 @@ export function watchKeyboard() {
   vv.addEventListener('scroll', update)
   // the keyboard can go without a resize event reaching here (e.g. the app sent to the background)
   document.addEventListener('focusout', () => setTimeout(update, 400))
+}
+
+/**
+ * In the app: the keyboard plugin shrinks the web view to what is above the keyboard (resize "native",
+ * capacitor.config.ts), so nothing is panned and 100% is what is visible. No ⌃ ⌄ ✓ bar above it either,
+ * as in Instagram. .kb-open comes from the keyboard's own events: the page height alone can't tell.
+ */
+function watchNativeKeyboard() {
+  const root = document.documentElement
+  const update = () => {
+    root.style.setProperty('--vvh', `${window.innerHeight}px`)
+    root.style.setProperty('--vvt', '0px')
+  }
+  update()
+  window.addEventListener('resize', update)
+  Keyboard.setAccessoryBarVisible({ isVisible: false }).catch(() => {})
+  Keyboard.addListener('keyboardWillShow', () => root.classList.add('kb-open'))
+  Keyboard.addListener('keyboardWillHide', () => root.classList.remove('kb-open'))
 }

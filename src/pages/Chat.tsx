@@ -208,7 +208,8 @@ function Conversation({ userId }: { userId: string }) {
     const vv = window.visualViewport
     if (!vv) return
     const update = () => {
-      const kb = window.innerHeight - vv.height > 120
+      // the app shrinks its web view for the keyboard (lib/keyboard), so only .kb-open tells
+      const kb = window.innerHeight - vv.height > 120 || document.documentElement.classList.contains('kb-open')
       if (window.scrollY || vv.offsetTop) window.scrollTo(0, 0)
       const log = logRef.current
       if (kb && log) log.scrollTop = log.scrollHeight
@@ -216,7 +217,9 @@ function Conversation({ userId }: { userId: string }) {
     update()
     vv.addEventListener('resize', update)
     vv.addEventListener('scroll', update)
+    window.addEventListener('resize', update)
     return () => {
+      window.removeEventListener('resize', update)
       vv.removeEventListener('resize', update)
       vv.removeEventListener('scroll', update)
     }
