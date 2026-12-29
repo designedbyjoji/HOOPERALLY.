@@ -186,7 +186,7 @@ function ThreadPane({ activeId }: { activeId?: string }) {
   )
 }
 
-/** 置頂、靜音、刪除對話: from the chat list's long press and the conversation's 更多. */
+/** 置頂、靜音、刪除對話: from the chat list's long press (and 靜音、刪除 from the conversation's 更多). */
 function useThreadActions() {
   const { setThreadPinned, setThreadMuted, deleteThread } = useStore()
   const { toast, confirm } = useUI()
@@ -510,9 +510,6 @@ function Conversation({ userId }: { userId: string }) {
                 <b className={blocked ? '' : 'pl-danger'}>{blocked ? '解除封鎖' : `封鎖 ${other.displayName}`}</b>
               </button>
               <div className="sheet-row-group">
-                <button className="sheet-option sheet-icon-option" onClick={() => { setMoreOpen(false); threadActions.pin(other, !setting?.pinnedAt) }}>
-                  <IconPin /><b>{setting?.pinnedAt ? '取消置頂' : '置頂'}</b>
-                </button>
                 <button className="sheet-option sheet-icon-option" onClick={() => { setMoreOpen(false); threadActions.mute(other, !setting?.muted) }}>
                   <IconMute /><b>{setting?.muted ? '取消靜音' : '靜音'}</b>
                 </button>
