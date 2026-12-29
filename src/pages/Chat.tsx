@@ -737,10 +737,24 @@ function MessageMenu({ lift: target, mine = false, at, items, onClose }: {
   const [rect] = useState(() => target.getBoundingClientRect())
   const liftRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState<{ top: number; shift: number } | null>(null)
+  const [pos, setPos] = useState<{ top: number; shift: number; above?: boolean } | null>(null)
   // lifting the finger that long-pressed lands a click on the backdrop: not a tap to close
   const [openedAt] = useState(() => Date.now())
-  const tapOut = () => Date.now() - openedAt > 400 && onClose()
+  // 'in': just mounted (the copy as small as the held message); 'up': lifted; 'out': settling back, then gone
+  const [phase, setPhase] = useState<'in' | 'up' | 'out'>('in')
+  const closing = useRef(false)
+  const close = () => {
+    if (closing.current) return
+    closing.current = true
+    setPhase('out')
+    window.setTimeout(onClose, 260)
+  }
+  const tapOut = () => Date.now() - openedAt > 400 && close()
+  useEffect(() => {
+    // next frame: lift, so the change from the held size animates
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => !closing.current && setPhase('up')))
+    return () => cancelAnimationFrame(id)
+  }, [])
 
   useLayoutEffect(() => {
     // the lifted copy: the message's own markup, without its slide-in
@@ -757,7 +771,7 @@ function MessageMenu({ lift: target, mine = false, at, items, onClose }: {
     const topSafe = 60
     const bottomSafe = vh - 24
     if (rect.bottom + gap + h <= bottomSafe) setPos({ top: rect.bottom + gap, shift: 0 })
-    else if (rect.top - gap - h >= topSafe) setPos({ top: rect.top - gap - h, shift: 0 })
+    else if (rect.top - gap - h >= topSafe) setPos({ top: rect.top - gap - h, shift: 0, above: true })
     else {
       // lift the message so its bottom and the menu fit above the bottom of the screen
       const shift = Math.min(0, bottomSafe - h - gap - rect.bottom)
@@ -767,30 +781,32 @@ function MessageMenu({ lift: target, mine = false, at, items, onClose }: {
   useEffect(() => () => target.classList.remove('lifted'), [target])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const d = at === undefined ? null : new Date(at)
   const when = d ? `${d.getMonth() + 1}月${d.getDate()}日 ${formatTime(d.getTime())}` : ''
   const side = mine ? { right: window.innerWidth - rect.right } : { left: rect.left }
+  // the action at once (回覆 must focus the input within the tap, or the keyboard stays down), the menu settling meanwhile
   const pick = (it: MenuItem) => {
-    onClose()
     it.run()
+    close()
   }
 
   return createPortal(
-    <div className="mm-backdrop" onClick={tapOut} onContextMenu={(e) => e.preventDefault()}>
+    <div className={'mm-backdrop ' + phase} onClick={tapOut} onContextMenu={(e) => e.preventDefault()}>
       <div
         ref={liftRef}
-        className="mm-lift"
+        className={'mm-lift ' + phase + (mine ? ' mine' : '')}
         aria-hidden
-        style={{ top: rect.top, left: rect.left, width: rect.width, transform: `translateY(${pos?.shift ?? 0}px)` }}
+        style={{ top: rect.top, left: rect.left, width: rect.width, transform: `translateY(${phase === 'out' ? 0 : pos?.shift ?? 0}px)` }}
       />
       <div
         ref={menuRef}
-        className={'mm-menu' + (mine ? ' mine' : '')}
+        className={'mm-menu ' + phase + (mine ? ' mine' : '') + (pos?.above ? ' above' : '')}
         role="menu"
         aria-label={when ? `訊息選項，${when}` : '對話選項'}
         style={{ top: pos?.top ?? rect.bottom, ...side, visibility: pos ? 'visible' : 'hidden' }}

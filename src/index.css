@@ -2273,7 +2273,6 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .thread-card.pressing { transform: scale(.96); transition: transform .41s cubic-bezier(.3, 0, .6, 1); }
 .thread-card.muted.unread .thread-text > span { color: rgb(255 255 255 / .75); }
 .thread-card.muted .unread-dot { background: rgb(255 255 255 / .45); }
-.mm-lift > .thread-card { animation: mm-lift .22s cubic-bezier(.2, .9, .3, 1.2) both; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* one conversation */
@@ -2345,39 +2344,56 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .cv-replying-x { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: rgb(255 255 255 / .6); }
 .cv-replying + .cv-input { margin-top: 8px; }
 
-/* a message's long-press menu (回覆、轉傳、拷貝、收回、為自己刪除、檢舉), as in Instagram */
+/* a message's (or conversation's) long-press menu, as in Instagram. Phases (pages/Chat.tsx MessageMenu):
+   in = just opened, the copy as small as the held message; up = lifted; out = settling back before it goes */
 .mm-backdrop {
   position: fixed; inset: 0; z-index: 65; background: rgb(0 0 0 / .45);
-  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: mm-fade .18s ease-out;
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   -webkit-user-select: none; user-select: none;
+  transition: opacity .26s ease, -webkit-backdrop-filter .26s, backdrop-filter .26s;
 }
-.mm-lift { position: fixed; display: flex; flex-direction: column; pointer-events: none; transition: transform .22s cubic-bezier(.2, .9, .3, 1); }
-.mm-lift > .cv-msg { animation: mm-lift .22s cubic-bezier(.2, .9, .3, 1.2) both; transform-origin: left center; }
-.mm-lift > .cv-msg.mine { transform-origin: right center; }
-@keyframes mm-lift { from { transform: scale(.93); } 55% { transform: scale(1.05); } to { transform: none; } }
-/* held: the message sinks while the finger stays; once the menu opens, its lifted copy stands in for it */
-.cv-press .cv-msg { transition: transform .25s cubic-bezier(.2, .9, .3, 1); }
-.cv-press .cv-msg.pressing { transform: scale(.93); transition-duration: .41s; transition-timing-function: cubic-bezier(.3, 0, .6, 1); }
-.cv-press .cv-msg.mine { transform-origin: right center; }
-.cv-press .cv-msg.theirs { transform-origin: left center; }
-.cv-msg.lifted, .thread-card.lifted { visibility: hidden; }
+.mm-backdrop.in { opacity: 0; }
+.mm-backdrop.out { opacity: 0; transition-duration: .24s; }
+.mm-lift { position: fixed; display: flex; flex-direction: column; pointer-events: none; transition: transform .34s cubic-bezier(.2, .9, .25, 1.15); }
+.mm-lift > * { transition: transform .42s cubic-bezier(.18, 1.25, .4, 1), filter .3s; transform-origin: left center; }
+.mm-lift.mine > * { transform-origin: right center; }
+.mm-lift.in > * { transform: scale(.93); transition: none; }
+.mm-lift.up > * { transform: scale(1.03); filter: drop-shadow(0 14px 22px rgb(0 0 0 / .45)); }
+.mm-lift.out > * { transform: none; filter: none; transition: transform .26s cubic-bezier(.3, .7, .3, 1), filter .2s; }
 .mm-menu {
   position: fixed; min-width: 230px; max-width: calc(100vw - 32px); padding: 8px 6px;
   border-radius: 24px; background-color: rgb(46 46 48 / .72);
   -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%);
   box-shadow: inset 0 1px 1px rgb(255 255 255 / .22), 0 16px 40px rgb(0 0 0 / .45);
-  transform-origin: top left; animation: mm-in .2s cubic-bezier(.2, .9, .3, 1.15) both;
+  transform-origin: top left;
+  transition: transform .44s cubic-bezier(.18, 1.3, .4, 1), opacity .2s ease;
 }
 .mm-menu.mine { transform-origin: top right; }
-@keyframes mm-fade { from { opacity: 0; } }
-@keyframes mm-in { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
+.mm-menu.above { transform-origin: bottom left; }
+.mm-menu.mine.above { transform-origin: bottom right; }
+.mm-menu.in { opacity: 0; transform: scale(.4); transition: none; }
+.mm-menu.out { opacity: 0; transform: scale(.55); transition: transform .24s cubic-bezier(.4, 0, .7, .4), opacity .2s ease .04s; }
+/* the items fall in one after another */
+.mm-menu > * { transition: opacity .3s ease, transform .4s cubic-bezier(.2, .9, .3, 1.2); }
+.mm-menu.in > * { opacity: 0; transform: translateY(-6px); transition: none; }
+.mm-menu.above.in > * { transform: translateY(6px); }
+.mm-menu > :nth-child(2) { transition-delay: .03s; }
+.mm-menu > :nth-child(3) { transition-delay: .06s; }
+.mm-menu > :nth-child(4) { transition-delay: .09s; }
+.mm-menu > :nth-child(5) { transition-delay: .12s; }
+.mm-menu > :nth-child(6) { transition-delay: .15s; }
+.mm-menu > :nth-child(7) { transition-delay: .18s; }
+.mm-menu.out > * { transition-delay: 0s; }
 .mm-when { display: block; padding: 8px 16px 6px; font-size: 13px; font-weight: 700; letter-spacing: .06em; color: rgb(255 255 255 / .5); }
 .mm-item { display: flex; align-items: center; gap: 16px; width: 100%; padding: 13px 16px; border-radius: 16px; font-size: 17px; font-weight: 600; letter-spacing: .04em; color: #fff; text-align: left; }
 .mm-item svg { flex: none; }
 .mm-item:active { background: rgb(255 255 255 / .1); }
 @media (hover: hover) { .mm-item:hover { background: rgb(255 255 255 / .08); } }
 .mm-item.danger { color: #ff6b81; }
-@media (prefers-reduced-motion: reduce) { .mm-menu, .mm-lift > .cv-msg, .cv-msg.flash { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .mm-menu, .mm-menu > *, .mm-lift, .mm-lift > * { transition: opacity .15s !important; transform: none !important; }
+  .cv-msg.flash { animation: none; }
+}
 .cv-unread { margin: 22px 0 6px; border-top: 2px dashed rgb(255 255 255 / .3); text-align: center; }
 .cv-unread span { display: block; padding-top: 14px; font-size: 14px; font-weight: 700; letter-spacing: .08em; color: rgb(255 255 255 / .45); }
 .cv-game { margin-top: 4px; }
