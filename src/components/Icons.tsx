@@ -312,7 +312,11 @@ export const FigmaNotifications = ({ width = 22, height = 22 }: { width?: number
 export const FigmaShoe = ({ width = 34, height = 34 }: { width?: number; height?: number }) => <SvgFile svg={SHOE} width={width} height={height} />
 /** Court illustration (a picture, not a vector, in the Figma file). */
 /** 刪除: the Figma trash can, drawn in its own red (#EA4335). */
-export const FigmaTrash = ({ width = 22, height = 26 }: { width?: number; height?: number }) => <SvgFile svg={trashSvg} width={width} height={height} />
+/** `tint`: drawn in the text's color (currentColor) instead of the file's red, to match the words beside it. */
+export const FigmaTrash = ({ width = 22, height = 26, tint }: { width?: number; height?: number; tint?: boolean }) => (
+  <SvgFile svg={tint ? TRASH_TINT : trashSvg} width={width} height={height} />
+)
+const TRASH_TINT = trashSvg.replace(/fill="#EA4335"/gi, 'fill="currentColor"')
 /* 設定與動態 (src/assets/icons): 刊登賽事, 已封鎖的用戶, 服務條款, 隱私權政策, 聯繫開發者, 管理後台 */
 export const FigmaBillboard = ({ width = 22, height = 21 }: { width?: number; height?: number }) => <SvgFile svg={BILLBOARD} width={width} height={height} />
 export const FigmaBlock = ({ width = 24, height = 23 }: { width?: number; height?: number }) => <SvgFile svg={BLOCK} width={width} height={height} />
