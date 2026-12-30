@@ -986,7 +986,7 @@ html:has(:is(.sb-page, .cb-page, .ts-page, .hc-page, .st-page)) .toast { backgro
 }
 @media (prefers-reduced-motion: reduce) { .noti-btn.has-new::after { animation: none; } }
 
-.home-hello { font-size: 19px; font-weight: 700; letter-spacing: .03em; margin: 28px 0 18px; }
+.home-hello { font-size: 17px; font-weight: 700; letter-spacing: .03em; margin: 28px 0 18px; }
 /* 加入主畫面 hint at the top of Home (iPhone browser only; × hides it for good) */
 .install-hint {
   position: relative; margin-top: 22px; padding: 18px 16px 16px;
@@ -1008,7 +1008,7 @@ html:has(:is(.sb-page, .cb-page, .ts-page, .hc-page, .st-page)) .toast { backgro
 .ih-icon { flex: none; color: var(--accent); }
 .ih-icon-v { transform: rotate(90deg); } /* Android's ⋮ menu */
 .ih-install { width: 100%; }
-.home-title { font-size: 19px; font-weight: 700; letter-spacing: .03em; margin: 44px 0 26px; }
+.home-title { font-size: 17px; font-weight: 700; letter-spacing: .03em; margin: 44px 0 26px; }
 
 .ticket {
   position: relative;
