@@ -9,6 +9,7 @@ import { CourtIntro, lessMotion, RallyOverlay } from './components/Loader'
 import { playRally, useRally } from './lib/rally'
 import { fontsReady } from './lib/fonts'
 import { MessageBanner } from './components/MessageBanner'
+import { RatingPrompts } from './components/RatingPrompts'
 import { Login, Splash, Welcome } from './pages/Auth'
 import { hideLaunchScreen } from './lib/native'
 import { Home } from './pages/Home'
@@ -76,6 +77,8 @@ function Shell() {
     <div className="shell">
       <AppNav hideOnPhone={!isTab} />
       <MessageBanner />
+      {/* 球局評分 / 評價我們: cards the app puts up by itself */}
+      {me && me.profileComplete && <RatingPrompts />}
       <main className={'shell-main' + (isTab ? ' has-tabbar' : '')}>
         {/* 停權 after a report (管理後台): said once, on every page, with the way to appeal */}
         {me?.suspended && (

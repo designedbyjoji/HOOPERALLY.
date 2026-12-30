@@ -83,7 +83,10 @@ export const USER_COLS = `
     'friends', (select count(*)::int from friendships f where f.status = 'accepted' and (f.from_id = u.id or f.to_id = u.id)),
     'games', (select count(*)::int from game_players p where p.user_id = u.id),
     'wins', (select count(*)::int from results r where r.user_id = u.id and r.result = 'win'),
-    'losses', (select count(*)::int from results r where r.user_id = u.id and r.result = 'loss')
+    'losses', (select count(*)::int from results r where r.user_id = u.id and r.result = 'loss'),
+    -- 球局評分 of the games they hosted, by their players (not their own): the average, and how many
+    'rating', (select round(avg(gr.score), 1)::float8 from game_ratings gr where gr.host_id = u.id and gr.user_id <> u.id and gr.score is not null),
+    'ratings', (select count(*)::int from game_ratings gr where gr.host_id = u.id and gr.user_id <> u.id and gr.score is not null)
   ) as stats`
 
 /** Drop empty fields from USER_COLS rows, to match the client's User type. */
@@ -157,6 +160,10 @@ export interface State {
   blocked: unknown[]
   /** 聊天室設定 the signed-in user changed: 置頂 and 靜音, per other player. */
   threadSettings: unknown[]
+  /** 球局評分: the games the signed-in user rated or closed without rating (the last 30 days), not to be asked again. */
+  ratedGames: string[]
+  /** 評價我們: whether to ask the signed-in user now (after their 3rd 球局評分; then every 90 days until they say they like it). */
+  appReviewDue: boolean
 }
 
 export async function loadState(me: string, opts: { shoeModels?: boolean } = {}): Promise<State | null> {
@@ -239,6 +246,16 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
        from thread_settings where user_id = $1 and (pinned_at is not null or muted)`,
       [me],
     ),
+    sql.query(
+      `select game_id as id from game_ratings where user_id = $1 and created_at > now() - interval '30 days'`,
+      [me],
+    ),
+    sql.query(
+      `select (select count(*) from game_ratings where user_id = $1 and score is not null) >= 3
+              and (app_review_at is null or (app_review_answer is distinct from 'up' and app_review_at < now() - interval '90 days')) as due
+       from users where id = $1`,
+      [me],
+    ),
   ]
   if (opts.shoeModels) {
     queries.push(
@@ -248,7 +265,7 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
       ),
     )
   }
-  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, threadSettings, shoeModels] =
+  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, threadSettings, rated, review, shoeModels] =
     await sql.transaction(queries, { readOnly: true })
 
   if (!users.some((u) => (u as { id: string }).id === me)) return null // account no longer exists
@@ -267,5 +284,10 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
   tidyPlaylists(playlists)
   tidyShoes(shoes)
   for (const b of blocked as { avatarUrl: string | null }[]) if (b.avatarUrl === null) delete (b as { avatarUrl?: string }).avatarUrl
-  return { me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, threadSettings, ...(shoeModels ? { shoeModels } : {}) }
+  const ratedGames = (rated as { id: string }[]).map((r) => r.id)
+  const appReviewDue = !!(review as { due: boolean }[])[0]?.due
+  return {
+    me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, threadSettings,
+    ratedGames, appReviewDue, ...(shoeModels ? { shoeModels } : {}),
+  }
 }

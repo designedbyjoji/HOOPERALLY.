@@ -3,8 +3,9 @@ import type { Court, Game, User } from '../types'
 import { formatDotDate, INTENSITY_EN, INTENSITY_LABEL, MAX_PLAYERS } from '../lib/utils'
 import { Avatar, Money, PrivateTag, Seats } from './ui'
 import { IconMapsPin, IconPinSolid } from './Icons'
+import { Ball, hostRating } from './RatingPrompts'
 
-export type CardHost = Pick<User, 'id' | 'displayName' | 'avatarHue'> & { avatarUrl?: string }
+export type CardHost = Pick<User, 'id' | 'displayName' | 'avatarHue'> & { avatarUrl?: string; stats?: User['stats'] }
 
 /**
  * The 球局資訊 card: seats, fee, intensity, title, when / where, host. Shared by the signed-in page and
@@ -34,10 +35,18 @@ export function GameInfoCard({
       <span className="gd-people-count">{joined}人已加入{onPeople ? ' ›' : ''}</span>
     </>
   )
+  // 球局評分: the host's average from their players, once there are 3
+  const rating = hostRating(host)
   const hostChip = host && (
     <>
       <Avatar user={host as User} size={40} />
       <span>{host.displayName}</span>
+      {rating && (
+        <em className="host-rating" aria-label={`球局評分 ${rating}`}>
+          <i aria-hidden><Ball on /></i>
+          {rating}
+        </em>
+      )}
     </>
   )
 

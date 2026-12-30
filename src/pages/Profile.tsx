@@ -22,6 +22,7 @@ import { hasLiveActivities, setLiveAll, useLivePrefs } from '../lib/livePrefs'
 import { isNative, SITE_ORIGIN } from '../lib/native'
 import { currentPosition } from '../lib/geo'
 import { ProfileSkeleton } from '../components/Loader'
+import { hostRating } from '../components/RatingPrompts'
 
 /* ---------- shared pieces ---------- */
 
@@ -55,6 +56,7 @@ export function PlayerCard({ user, location, linkable = false, own = linkable, d
 }) {
   const { db } = useStore()
   const stats = statsOf(db, user.id)
+  const rating = hostRating(user)
 
   return (
     <section className="me-card" aria-label={own ? '我的資料' : `${user.displayName} 的資料`}>
@@ -70,10 +72,12 @@ export function PlayerCard({ user, location, linkable = false, own = linkable, d
         </div>
         {qr && <ProfileQr user={user} />}
       </div>
-      <div className="me-stats">
+      <div className={'me-stats' + (rating ? ' has-rating' : '')}>
         <Stat label="好友" value={stats.friends} to={linkable ? '/me/friends' : undefined} />
         <Stat label="總約局數" value={stats.games} to={linkable ? '/me/records' : undefined} />
         <Stat label="勝場/敗場" value={`${stats.wins}/${stats.losses}`} to={linkable ? '/me/records' : undefined} />
+        {/* 球局評分: what players gave the games they hosted, once there are 3 */}
+        {rating && <Stat label="球局評分" value={rating} />}
       </div>
       {(user.showBasicInfo || draft) && (
         <div className="me-strip">

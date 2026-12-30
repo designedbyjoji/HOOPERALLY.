@@ -5944,3 +5944,117 @@ html:has(.gc-page) .toast { top: calc(max(14px, env(safe-area-inset-top)) + 58px
   background: #2a0d0d; border: 1.5px solid #e0524a; color: #fff; font-size: 14px; line-height: 1.6;
 }
 .suspended-note a { text-decoration: underline; }
+
+/* ---------- 球局評分・認識新球友・評價我們 (components/RatingPrompts.tsx) ----------
+   A dark card in the middle of the screen, also on phones: ✕ top-left, the title in the middle, a green glass ✓
+   top-right, HOOPERALLY. at the foot. */
+.rp-backdrop { align-items: center; padding: 18px; z-index: 65; }
+.rp-backdrop.closing > * { animation: pop-out .2s ease-in forwards !important; }
+.rp-card {
+  --rp-card: #262626;
+  width: min(100%, 420px); min-width: 0; min-height: min(430px, 82dvh); max-height: calc(100dvh - 36px - var(--safe-t) - var(--safe-b));
+  display: flex; flex-direction: column;
+  padding: 22px 22px 20px; border-radius: 34px;
+  background: var(--rp-card); color: #fff;
+  border: 1.5px solid rgb(255 255 255 / .5);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .12), 0 24px 60px rgb(0 0 0 / .55);
+  animation: pop-in .3s cubic-bezier(.2, .8, .2, 1);
+}
+.rp-head { flex: none; display: grid; grid-template-columns: 54px minmax(0, 1fr) 54px; align-items: center; min-height: 54px; }
+.rp-head h2 { grid-column: 2; margin: 0; text-align: center; font-size: 19px !important; font-weight: 700; letter-spacing: .14em; }
+.rp-close { grid-column: 1; justify-self: start; display: grid; place-items: center; width: 46px; height: 46px; margin-left: -6px; color: rgb(255 255 255 / .62); }
+.rp-close svg { stroke-width: 1.5; }
+.rp-close:active { color: #fff; }
+.rp-ok.glass-circle {
+  grid-column: 3; justify-self: end; width: 54px; color: #fff;
+  background-color: rgb(40 70 47);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), inset -2px -3px 6px rgb(0 0 0 / .25), 3px 6px 12px rgb(0 0 0 / .5);
+}
+.rp-ok.glass-circle > svg { max-width: none; }
+.rp-ok:active:not(:disabled) { transform: scale(.93); }
+.rp-ok:disabled { opacity: .45; }
+.rp-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 18px 4px; text-align: center; }
+.rp-foot { flex: none; display: grid; place-items: center; padding-top: 12px; }
+.rp-foot .mini-mark { font-size: 13px; }
+
+/* 為這場球局評分 */
+.rp-game {
+  margin: 0; font-family: var(--font-serif); font-weight: 700; font-size: clamp(26px, 8vw, 34px); line-height: 1.35; letter-spacing: .06em;
+  overflow-wrap: anywhere; text-wrap: balance;
+}
+.rp-host { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; margin: 0; font-size: 13.5px; letter-spacing: .08em; }
+.rp-host span { color: #9b9b9b; font-weight: 700; white-space: nowrap; }
+.rp-host b { min-width: 0; font-weight: 700; }
+.rp-host .avatar { flex: none; margin-left: 4px; }
+.rp-balls { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 6px 0 4px; }
+.rp-ball { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; -webkit-tap-highlight-color: transparent; }
+.rp-ball svg { width: min(56px, 100%); height: auto; aspect-ratio: 1; transition: transform .14s; }
+.rp-ball:active svg { transform: scale(.9); }
+.rp-ball.on svg { animation: rp-ball-pop .22s ease-out; }
+@keyframes rp-ball-pop { 50% { transform: scale(1.1); } }
+.rp-ball small { min-height: 16px; font-size: 12px; font-weight: 700; letter-spacing: .1em; }
+
+/* 認識新球友: the game's players in two columns, each with a friend mark */
+.rp-note { flex: none; margin: 10px 0 0; text-align: center; font-size: 12.5px; letter-spacing: .06em; color: rgb(255 255 255 / .5); }
+.rp-players {
+  flex: 1; list-style: none; margin: 0; padding: 22px 0 10px; overflow-y: auto; overscroll-behavior: contain;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 22px 18px;
+}
+.rp-players li { display: grid; grid-template-columns: minmax(0, 1fr) 44px 36px; align-items: center; gap: 10px; }
+.rp-name { font-size: 18px; font-weight: 700; letter-spacing: .06em; }
+.rp-mark { display: grid; place-items: center; width: 36px; height: 36px; color: #fff; }
+.rp-mark.waiting { color: rgb(255 255 255 / .38); }
+.rp-add { border-radius: 50%; -webkit-tap-highlight-color: transparent; transition: transform .1s; }
+.rp-add:active { transform: scale(.88); }
+.rp-add.on { color: #4fbf72; } /* marked to send: green, apart from 已是好友's white */
+.rp-add.on svg { animation: share-pop .16s ease-out; }
+@media (max-width: 440px) {
+  .rp-backdrop { padding: 14px; }
+  .rp-card { padding-left: 18px; padding-right: 18px; }
+  .rp-players { gap: 20px 12px; }
+  .rp-players li { grid-template-columns: minmax(0, 1fr) 38px 32px; gap: 8px; }
+  .rp-players .avatar { width: 38px !important; height: 38px !important; }
+  .rp-name { font-size: 16px; }
+}
+
+/* 評價我們 */
+.rp-marks { justify-content: center; margin-bottom: 18px; }
+.rp-marks .hf-wordmark { width: 170px; }
+.rp-marks .hf-divider { min-height: 40px; width: 3px; }
+.rp-marks .hf-credit { width: 92px; }
+.rp-lead { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: .08em; }
+.rp-sub { margin: 0; max-width: 300px; font-size: 13.5px; line-height: 1.8; letter-spacing: .04em; color: rgb(255 255 255 / .6); }
+.rp-thumbs { display: flex; justify-content: center; gap: 44px; margin-top: 26px; }
+.rp-thumb { display: inline-flex; align-items: center; gap: 16px; color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .1em; -webkit-tap-highlight-color: transparent; }
+.rp-thumb .glass-circle { width: 74px; background-color: #2f2f2f; transition: transform .12s; }
+.rp-thumb .glass-circle > svg { max-width: none; }
+.rp-thumb:active .glass-circle { transform: scale(.92); }
+.rp-text {
+  width: 100%; margin-top: 6px; padding: 14px 16px; border-radius: 18px; resize: none;
+  background: rgb(0 0 0 / .28); border: 1px solid rgb(255 255 255 / .18); color: #fff;
+  font: inherit; font-size: 16px; line-height: 1.6; letter-spacing: .04em; text-align: left; outline: none;
+}
+.rp-text::placeholder { color: rgb(255 255 255 / .38); }
+.rp-text:focus { border-color: rgb(255 255 255 / .5); }
+.rp-actions { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
+.rp-actions .btn { min-width: 120px; letter-spacing: .12em; text-decoration: none; }
+
+/* 球局評分 beside a host: the average from their players (from 3 on) */
+.host-rating {
+  --rp-card: #2a2a2a;
+  flex: none; display: inline-flex; align-items: center; gap: 5px; margin-left: 2px;
+  font-family: var(--font-num); font-style: normal; font-size: 13px; font-weight: 700; color: rgb(255 255 255 / .88);
+}
+.host-rating i { display: grid; width: 14px; height: 14px; }
+.me-stats.has-rating { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.me-stats.has-rating .me-stat { padding: 0 10px; }
+.me-stats.has-rating .me-stat b { font-size: 30px; }
+
+/* 管理後台: 彈出視窗預覽 */
+.admin-preview { display: flex; flex-wrap: wrap; gap: 10px; }
+.admin-preview .glass-chip { padding: 9px 16px; font-size: 14px; font-weight: 700; letter-spacing: .06em; color: #fff; }
+/* 評價我們's 意見 with the keyboard up: the card fits what's left above it */
+html.kb-open .rp-backdrop { padding: 12px 18px; }
+html.kb-open .rp-card { min-height: 0; max-height: calc(var(--vvh, 100dvh) - 24px); overflow-y: auto; }
+html.kb-open .rp-card .rp-body { justify-content: flex-start; padding-top: 8px; }
+html.kb-open .rp-card .rp-foot { display: none; }

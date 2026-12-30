@@ -9,6 +9,7 @@ import type { CardReportReason, EventStatus, UserReportReason } from '../types'
 import { EventCard } from '../components/EventCard'
 import { shortDate } from '../lib/events'
 import { apiUrl } from '../lib/native'
+import { previewPrompt } from '../components/RatingPrompts'
 
 interface Totals {
   users: number
@@ -75,7 +76,7 @@ interface ReportedCard {
 /** 用戶回饋 from 聯繫開發者 (api/admin.ts) */
 interface FeedbackItem {
   id: string
-  kind: 'idea' | 'bug' | 'other'
+  kind: 'idea' | 'bug' | 'other' | 'app'
   body: string
   device: string
   done: boolean
@@ -119,7 +120,7 @@ interface Stats {
   userReports?: UserReport[]
 }
 
-const FEEDBACK_KIND: Record<FeedbackItem['kind'], string> = { idea: '功能建議', bug: '問題回報', other: '其他' }
+const FEEDBACK_KIND: Record<FeedbackItem['kind'], string> = { idea: '功能建議', bug: '問題回報', other: '其他', app: 'App 評價' }
 
 const DAYS = 30
 
@@ -166,6 +167,15 @@ export function Admin() {
 
       {error && <p className="form-error" role="alert">{error}</p>}
       {!stats && !error && <p className="admin-muted">讀取中…</p>}
+
+      {/* the cards the app puts up by itself (components/RatingPrompts.tsx), to look at without waiting for them */}
+      <section>
+        <h2 className="admin-title">彈出視窗預覽 <small>不會送出任何資料</small></h2>
+        <div className="admin-preview">
+          <button type="button" className="glass-chip" onClick={() => previewPrompt('game')}>球局評分・認識新球友</button>
+          <button type="button" className="glass-chip" onClick={() => previewPrompt('app')}>評價我們</button>
+        </div>
+      </section>
 
       {stats && (
         <>

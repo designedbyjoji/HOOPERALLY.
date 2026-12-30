@@ -39,6 +39,10 @@ export interface UserStats {
   games: number
   wins: number
   losses: number
+  /** 球局評分: the average score (1–5, one decimal) other players gave the games this player hosted; null when none */
+  rating?: number | null
+  /** how many scores that average is of (shown from 3 on) */
+  ratings?: number
 }
 
 export interface Court {
@@ -263,6 +267,10 @@ export interface DB {
   blocked?: BlockedUser[]
   /** 聊天室設定 the signed-in user changed (missing from servers older than 置頂 / 靜音). */
   threadSettings?: ThreadSetting[]
+  /** 球局評分: games the signed-in user rated or closed without rating (missing from servers older than 球局評分). */
+  ratedGames?: string[]
+  /** 評價我們: whether to ask the signed-in user now. */
+  appReviewDue?: boolean
 }
 
 /** 置頂 / 靜音 of one conversation, for the signed-in user. */

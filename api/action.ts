@@ -11,8 +11,8 @@ import { json, readDevice, readSession } from './_lib/session.js'
 import { loadState } from './_lib/state.js'
 import { MusicLinkError, resolveMusicLink } from './_lib/music.js'
 import { markAway, notifyPlayers, pushIfAway, pushTo } from './_lib/push.js'
-import { countdownOf, endCountdowns, scheduleTicks, tokensOf, updateCountdowns } from './_lib/liveActivity.js'
-import { fromQStash } from './_lib/qstash.js'
+import { countdownOf, endCountdowns, gameTimes, scheduleTicks, tokensOf, updateCountdowns } from './_lib/liveActivity.js'
+import { fromQStash, scheduleCallbacks } from './_lib/qstash.js'
 import { admins } from './_lib/admins.js'
 import { removePhoto, storePhoto } from './_lib/photos.js'
 
@@ -169,13 +169,16 @@ const MAX_USER_REPORTS_PER_DAY = 20
  */
 const ALLOWED_WHILE_SUSPENDED = new Set([
   'savePushSubscription', 'removePushSubscription', 'leaveGame', 'cancelGame', 'removeFriend', 'blockUser', 'unblockUser',
-  'reportUser', 'reportCard', 'sendFeedback', 'setResult', 'removeCard', 'removeShoe', 'removePlaylist', 'withdrawEvent',
+  'reportUser', 'reportCard', 'sendFeedback', 'setResult', 'rateGame', 'answerAppReview', 'removeCard', 'removeShoe', 'removePlaylist', 'withdrawEvent',
   'removeFavoriteCourt', 'unsendMessage', 'hideMessage', 'deleteThread', 'setThreadPinned', 'setThreadMuted',
 ])
 
-/** 聯繫開發者: 功能建議 / 問題回報 / 其他. Keep in step with src/pages/Feedback.tsx. */
-const FEEDBACK_KINDS = ['idea', 'bug', 'other'] as const
-const FEEDBACK_LABEL: Record<(typeof FEEDBACK_KINDS)[number], string> = { idea: '功能建議', bug: '問題回報', other: '其他' }
+/**
+ * 聯繫開發者: 功能建議 / 問題回報 / 其他 (src/pages/Feedback.tsx); app: what a player who doesn't like the app wrote
+ * in 評價我們 (src/components/RatingPrompts.tsx). Keep in step with src/pages/Admin.tsx.
+ */
+const FEEDBACK_KINDS = ['idea', 'bug', 'other', 'app'] as const
+const FEEDBACK_LABEL: Record<(typeof FEEDBACK_KINDS)[number], string> = { idea: '功能建議', bug: '問題回報', other: '其他', app: 'App 評價' }
 /** 用戶回饋 a player may send in 24 hours. */
 const MAX_FEEDBACK_PER_DAY = 10
 
@@ -302,6 +305,46 @@ async function updateProfile(me: string, patch: Args, complete: boolean) {
   if (newPhoto) await removePhoto(oldPhoto)
 }
 
+/** 球局評分: asked from when a game ends until this long after (src/components/RatingPrompts.tsx). */
+const RATE_WITHIN_S = 7 * 86_400
+/** 球局評分: the push goes out this long after the game ends. */
+const RATE_PUSH_AFTER_S = 30 * 60
+
+/** Have QStash call back (ratePrompt) 30 minutes after a game ends, for the 球局評分 push. Never throws. */
+async function scheduleRatePrompt(gameId: string, g: { date: string; startTime: string; endTime: string }) {
+  try {
+    const { end } = gameTimes(g.date, g.startTime, g.endTime)
+    await scheduleCallbacks(`rate-${gameId}`, { type: 'ratePrompt', gameId }, [end + RATE_PUSH_AFTER_S])
+  } catch (e) {
+    console.error('scheduleRatePrompt failed', e)
+  }
+}
+
+/**
+ * QStash, 30 minutes after a game ended: ask its players to rate it (球局評分), unless they already did or are in
+ * the app (it asks them itself). A callback left from before the game's time was changed does nothing.
+ */
+async function ratePrompt(gameId: string) {
+  const sql = db()
+  const [g] = (await sql`select title, date, start_time, end_time from games where id = ${gameId}`) as {
+    title: string; date: string; start_time: string; end_time: string
+  }[]
+  if (!g) return
+  const { end } = gameTimes(g.date, g.start_time, g.end_time)
+  if (Math.abs(Date.now() / 1000 - (end + RATE_PUSH_AFTER_S)) > 10 * 60) return
+  const [{ n }] = (await sql`select count(*)::int as n from game_players where game_id = ${gameId}`) as { n: number }[]
+  if (n < 2) return // a game nobody else joined isn't rated
+  const players = (await sql`
+    select p.user_id from game_players p
+    where p.game_id = ${gameId}
+      and not exists (select 1 from game_ratings r where r.game_id = ${gameId} and r.user_id = p.user_id)`) as { user_id: string }[]
+  await Promise.all(
+    players.map((p) =>
+      pushIfAway(p.user_id, { title: '為剛剛的球局評分', body: `「${g.title}」已結束，花幾秒為這場球局評分，並認識一起打球的球友。`, url: '/#/', tag: `rate-${gameId}` }),
+    ),
+  )
+}
+
 const actions: Record<string, Handler> = {
   async completeProfile(me, a) {
     // height and weight are 選填 (null, or left out)
@@ -330,6 +373,8 @@ const actions: Record<string, Handler> = {
       if ((e as { code?: string }).code === '23503') throw new Fail('找不到這個球場')
       throw e
     }
+    // 球局評分's push, 30 minutes after it ends. Awaited: a serverless function may be frozen once it responds.
+    await scheduleRatePrompt(id, g)
     return id
   },
 
@@ -350,7 +395,7 @@ const actions: Record<string, Handler> = {
         is_private = ${g.isPrivate}
       where id = ${id} and host_id = ${me}`
     // 球局倒數 on players' phones. Awaited: a serverless function may be frozen as soon as it responds; never throws.
-    await Promise.all([updateCountdowns(id), scheduleTicks(id)])
+    await Promise.all([updateCountdowns(id), scheduleTicks(id), scheduleRatePrompt(id, g)])
     // 球局異動: the players hear of a new day, time or place (not of a new title or notes)
     const moved = game.date !== g.date || game.start_time !== g.startTime || game.end_time !== g.endTime || game.court_id !== g.courtId
     if (moved) {
@@ -513,6 +558,73 @@ const actions: Record<string, Handler> = {
   async removeFriend(me, a) {
     const other = str(a, 'otherId')
     await db()`delete from friendships where pair_key = ${threadKeyOf(me, other)}`
+  },
+
+  /**
+   * 認識新球友 (after 球局評分): friend several players of a game at once. A request from them is accepted; anyone
+   * already a friend, already asked, blocked either way or 停權 is skipped. Resolves to how many were sent or accepted.
+   */
+  async addGameFriends(me, a) {
+    const gameId = str(a, 'gameId')
+    const ids = a.toIds
+    if (!Array.isArray(ids) || !ids.length || ids.length > 30 || ids.some((x) => typeof x !== 'string')) throw new Fail('請選擇球友')
+    const sql = db()
+    // only players of a game the sender played in
+    const rows = (await sql`
+      select p.user_id from game_players p join users u on u.id = p.user_id
+      where p.game_id = ${gameId} and p.user_id = any(${ids}) and p.user_id <> ${me} and u.suspended_at is null
+        and exists (select 1 from game_players mine where mine.game_id = ${gameId} and mine.user_id = ${me})
+        and not exists (select 1 from blocks b where (b.blocker_id = ${me} and b.blocked_id = p.user_id) or (b.blocker_id = p.user_id and b.blocked_id = ${me}))`) as { user_id: string }[]
+    const [sender] = (await sql`select display_name from users where id = ${me}`) as { display_name: string }[]
+    let done = 0
+    for (const { user_id: to } of rows) {
+      const key = threadKeyOf(me, to)
+      const accepted = await sql`
+        update friendships set status = 'accepted', accepted_at = now()
+        where pair_key = ${key} and to_id = ${me} and status = 'pending' returning pair_key`
+      if (accepted.length) {
+        done++
+        await pushTo(to, { title: sender?.display_name ?? 'HOOPERALLY.', body: '接受了你的好友邀請', url: '/#/notifications', tag: `friend-${me}` })
+        continue
+      }
+      const sent = await sql`
+        insert into friendships (pair_key, from_id, to_id, status) values (${key}, ${me}, ${to}, 'pending')
+        on conflict (pair_key) do nothing returning pair_key`
+      if (!sent.length) continue
+      done++
+      // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
+      await pushTo(to, { title: sender?.display_name ?? 'HOOPERALLY.', body: '想加你為好友', url: '/#/notifications', tag: `friend-${me}` })
+    }
+    return done
+  },
+
+  /**
+   * 球局評分: 1–5 for a game one played in, once it ended (up to 7 days after). score null: closed without rating,
+   * so it isn't asked again. Can't be changed once sent.
+   */
+  async rateGame(me, a) {
+    const gameId = str(a, 'gameId')
+    const score = a.score === null ? null : int(a, 'score', 1, 5, '請選擇 1–5 分')
+    const sql = db()
+    const [g] = (await sql`
+      select g.host_id, g.date, g.start_time, g.end_time from games g
+      where g.id = ${gameId} and exists (select 1 from game_players p where p.game_id = g.id and p.user_id = ${me})`) as {
+      host_id: string; date: string; start_time: string; end_time: string
+    }[]
+    if (!g) throw new Fail('只能評分你有參加的球局', 404)
+    const { end } = gameTimes(g.date, g.start_time, g.end_time)
+    const now = Date.now() / 1000
+    if (now < end - 60) throw new Fail('球局結束後才能評分')
+    if (now > end + RATE_WITHIN_S + 86_400) throw new Fail('這場球局已超過評分期限')
+    await sql`
+      insert into game_ratings (game_id, user_id, host_id, score) values (${gameId}, ${me}, ${g.host_id}, ${score})
+      on conflict (game_id, user_id) do nothing`
+  },
+
+  /** 評價我們: the player's answer (up: likes the app, down: doesn't, dismiss: closed it). Asked again in 90 days unless up. */
+  async answerAppReview(me, a) {
+    const answer = oneOf(a, 'answer', ['up', 'down', 'dismiss'])
+    await db()`update users set app_review_at = now(), app_review_answer = ${answer} where id = ${me}`
   },
 
   /** 封鎖: also ends any friendship or friend request between the two. */
@@ -1173,7 +1285,7 @@ const actions: Record<string, Handler> = {
   },
 }
 
-/** QStash calling back (api/_lib/qstash.ts): 球局倒數 pushed again as its game starts or ends. */
+/** QStash calling back (api/_lib/qstash.ts): 球局倒數 pushed again as its game starts or ends; 球局評分's push. */
 async function callback(request: Request): Promise<Response> {
   const body = await request.text()
   if (!(await fromQStash(request, body))) return json({ ok: false, error: '簽章不正確' }, { status: 401 })
@@ -1184,6 +1296,7 @@ async function callback(request: Request): Promise<Response> {
     return json({ ok: false, error: '格式錯誤' }, { status: 400 })
   }
   if (args?.type === 'liveTick' && typeof args.gameId === 'string') await updateCountdowns(args.gameId)
+  if (args?.type === 'ratePrompt' && typeof args.gameId === 'string') await ratePrompt(args.gameId)
   return json({ ok: true })
 }
 

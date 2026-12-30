@@ -337,6 +337,25 @@ create table if not exists live_activities (
 );
 create index if not exists live_activities_game on live_activities (game_id);
 
+-- 球局評分: after a game ends, each of its players (the host too) rates it 1–5 (a basketball each). score null:
+-- they closed it (✕) without rating, and aren't asked again. No edit once sent. host_id is kept with the row so
+-- the host's average (users[].stats.rating, counting only others' scores, shown from 3 on) survives the game
+-- being deleted. game_id has no foreign key for the same reason.
+create table if not exists game_ratings (
+  game_id    text not null,
+  user_id    text not null references users (id) on delete cascade,
+  host_id    text not null references users (id) on delete cascade,
+  score      integer check (score between 1 and 5),
+  created_at timestamptz not null default now(),
+  primary key (game_id, user_id)
+);
+create index if not exists game_ratings_host on game_ratings (host_id) where score is not null;
+create index if not exists game_ratings_user on game_ratings (user_id, created_at);
+-- 評價我們 (Rate App): when the player was last asked and what they answered (up / down / dismiss). Asked after
+-- their 3rd 球局評分, then again at most every 90 days, never again once they answered up.
+alter table users add column if not exists app_review_at timestamptz;
+alter table users add column if not exists app_review_answer text;
+
 -- Courts (Taipei). Update with: insert … on conflict (id) do update.
 insert into courts (id, name, address, lat, lng, indoor, hue) values
   ('c-daan', '大安運動中心', '台北市大安區辛亥路三段55號', 25.0207, 121.5456, true, 18),

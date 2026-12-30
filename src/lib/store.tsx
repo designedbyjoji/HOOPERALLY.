@@ -159,7 +159,13 @@ interface Store {
   /** 檢舉 a player, or one of their messages to me (messageId). */
   reportUser: (userId: string, reason: UserReportReason, note: string, messageId?: string) => Promise<Ok>
   /** 聯繫開發者: send a suggestion or bug report (read in 管理後台) */
-  sendFeedback: (kind: 'idea' | 'bug' | 'other', body: string) => Promise<Ok>
+  sendFeedback: (kind: 'idea' | 'bug' | 'other' | 'app', body: string) => Promise<Ok>
+  /** 球局評分: 1–5 for a game that ended, or null for closing it without rating (not asked again). */
+  rateGame: (gameId: string, score: number | null) => Promise<Ok>
+  /** 認識新球友: friend these players of a game at once (accepts their requests). Resolves to how many were sent or accepted. */
+  addGameFriends: (gameId: string, toIds: string[]) => Promise<Ok<number>>
+  /** 評價我們: up (likes the app), down, or dismiss (closed). */
+  answerAppReview: (answer: 'up' | 'down' | 'dismiss') => Promise<Ok>
   /** 賽事刊登: ask for a card on Home (an admin reviews it). image is a JPEG data URL. Resolves to its id. */
   submitEvent: (input: EventSubmission) => Promise<Ok<string>>
   /** Change one of your own 賽事刊登 (waiting for review, or 退回修改) and send it for review again. image: only a new one. */
@@ -560,6 +566,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     reportCard: (id, reason) => act('reportCard', { id, reason }),
     reportUser: (userId, reason, note, messageId) => act('reportUser', { userId, reason, note, ...(messageId ? { messageId } : {}) }),
     sendFeedback: (kind, body) => act('sendFeedback', { kind, body, device: navigator.userAgent }),
+    rateGame: (gameId, score) => act('rateGame', { gameId, score }),
+    addGameFriends: (gameId, toIds) => act<number>('addGameFriends', { gameId, toIds }),
+    answerAppReview: (answer) => act('answerAppReview', { answer }),
     submitEvent: (input) => act<string>('submitEvent', { ...input }),
     updateEvent: (id, input) => act('updateEvent', { id, ...input }),
     withdrawEvent: (id) => act('withdrawEvent', { id }),
