@@ -15,7 +15,7 @@ import { DistrictMenu } from '../components/DistrictMenu'
 import { ShareProfileButton } from '../components/ShareProfile'
 import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
-import { MyShelves, PlayerShelves } from '../components/ProfileShelves'
+import { MyShelves, PlayerShelves, usePlayerShown } from '../components/ProfileShelves'
 import { AppleLogo, FigmaBackEnd, FigmaBillboard, FigmaBlock, FigmaCamera, FigmaAboutDev, FigmaContactDev, FigmaCourt, FigmaGear, FigmaInvite, FigmaNotifications, FigmaPrivacy, FigmaTerms, FigmaVersion, IconAccount, IconBack, IconClose, IconMenu, IconMore, IconPinSolid, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 import { AboutDevSheet, BlockedSheet, LiveActivitiesSheet } from '../components/SettingsSheets'
 import { hasLiveActivities, setLiveAll, useLivePrefs } from '../lib/livePrefs'
@@ -750,9 +750,28 @@ export function UserProfile() {
   const [reporting, setReporting] = useState(false)
   // someone the app has not loaded yet (e.g. a profile opened from a link) is fetched
   const { user, loading } = useUser(id)
+  // their public cards, pairs and playlists: the skeleton stays until these are in too
+  const shown = usePlayerShown(user && user.id !== me.id ? user.id : undefined)
+
+  /** HOOPER PROFILE: the same while loading, so only what's under it changes (更多 once there's someone) */
+  const head = (more: boolean) => (
+    <header className="gmap-head set-head">
+      <button type="button" className="gmap-back" onClick={() => nav(-1)} aria-label="返回"><IconBack width={26} height={26} /></button>
+      <h1 className="gmap-title">
+        <span className="wordmark">HOOPER PROFILE</span>
+        <span className="gmap-sub">球友檔案</span>
+      </h1>
+      {more ? (
+        <button type="button" className="gmap-back up-more" onClick={() => setMoreOpen(true)} aria-label="更多">
+          <IconMore width={22} height={22} />
+        </button>
+      ) : <span className="gmap-back" aria-hidden />}
+    </header>
+  )
 
   if (!user) return <div className="screen"><TopBar />{loading ? <ProfileSkeleton /> : <Empty>找不到這位球友。</Empty>}</div>
   if (user.id === me.id) return <Navigate to="/me" replace />
+  if (!shown) return <div className="set-page">{head(false)}<ProfileSkeleton /></div>
 
   const status = friendStatus(db, me.id, user.id)
   const blocked = (db.blocked ?? []).some((b) => b.id === user.id)
@@ -816,17 +835,8 @@ export function UserProfile() {
   }[status]
 
   return (
-    <div className="set-page">
-      <header className="gmap-head set-head">
-        <button type="button" className="gmap-back" onClick={() => nav(-1)} aria-label="返回"><IconBack width={26} height={26} /></button>
-        <h1 className="gmap-title">
-          <span className="wordmark">HOOPER PROFILE</span>
-          <span className="gmap-sub">球友檔案</span>
-        </h1>
-        <button type="button" className="gmap-back up-more" onClick={() => setMoreOpen(true)} aria-label="更多">
-          <IconMore width={22} height={22} />
-        </button>
-      </header>
+    <div className="set-page up-loaded">
+      {head(true)}
 
       <div className="page pf-page me-layout up-layout">
         <div className="me-side">
@@ -851,7 +861,7 @@ export function UserProfile() {
           </div>
           )}
         </div>
-        {!blocked && <PlayerShelves userId={user.id} name={user.displayName} />}
+        {!blocked && <PlayerShelves shown={shown} name={user.displayName} />}
       </div>
 
       {moreOpen && (

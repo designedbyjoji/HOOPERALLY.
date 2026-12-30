@@ -166,25 +166,21 @@ export function MyShelves() {
   )
 }
 
-interface Shown {
+export interface Shown {
   cards: KeptCard[]
   shoes: Shoe[]
   playlists: Playlist[]
 }
 
 /**
- * Another player's HOOPER 檔案: only the cards, pairs and playlists they made public, fetched when the
- * profile opens (api/profile.ts).
+ * Another player's public cards, pairs and playlists (api/profile.ts), fetched when the profile opens.
+ * null until they arrive: the profile shows its skeleton till then.
  */
-export function PlayerShelves({ userId, name }: { userId: string; name: string }) {
+export function usePlayerShown(userId: string | undefined): Shown | null {
   // tagged with whose they are, so moving to another profile never shows the previous player's
   const [loaded, setLoaded] = useState<{ userId: string; shown: Shown } | null>(null)
-  const shown = loaded?.userId === userId ? loaded.shown : null
-  const [card, setCard] = useState<KeptCard | null>(null)
-  const [shoe, setShoe] = useState<Shoe | null>(null)
-  const [playlist, setPlaylist] = useState<Playlist | null>(null)
-
   useEffect(() => {
+    if (!userId) return
     let live = true
     const none: Shown = { cards: [], shoes: [], playlists: [] }
     fetch(apiUrl(`/api/profile?user=${encodeURIComponent(userId)}`), { credentials: 'same-origin' })
@@ -193,6 +189,14 @@ export function PlayerShelves({ userId, name }: { userId: string; name: string }
       .catch(() => live && setLoaded({ userId, shown: none }))
     return () => { live = false }
   }, [userId])
+  return loaded && loaded.userId === userId ? loaded.shown : null
+}
+
+/** Another player's HOOPER 檔案: only the cards, pairs and playlists they made public. */
+export function PlayerShelves({ shown, name }: { shown: Shown | null; name: string }) {
+  const [card, setCard] = useState<KeptCard | null>(null)
+  const [shoe, setShoe] = useState<Shoe | null>(null)
+  const [playlist, setPlaylist] = useState<Playlist | null>(null)
 
   const empty = (what: string) => (shown ? <p className="pf-empty">{name} 還沒有公開{what}</p> : <p className="pf-empty">載入中…</p>)
 

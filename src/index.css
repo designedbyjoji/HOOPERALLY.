@@ -5542,10 +5542,12 @@ html:has(.gc-page) .toast { top: calc(max(14px, env(safe-area-inset-top)) + 58px
 .skel-chat-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .skel-bubble { border-radius: 18px; }
 .skel-bubble.mine { align-self: flex-end; }
+/* 球友檔案: once the skeleton is done, what's under the header fades in */
+.up-loaded > .page { animation: fade-in .35s ease-out both; }
 
 /* less motion: no dribbling or drawing; everything is just there */
 @media (prefers-reduced-motion: reduce) {
-  .wm-dot, .bounce i, .skel, .court-line, .hd-ball, .hd-net, .just-joined .seats > .seat { animation: none; }
+  .wm-dot, .bounce i, .skel, .up-loaded > .page, .court-line, .hd-ball, .hd-net, .just-joined .seats > .seat { animation: none; }
   .court-line { stroke-dashoffset: 0; }
   .rally-working .court-ball, .rally-working .court-shadow { animation: none; opacity: 1; }
   .rally-done .court-ball, .rally-done .court-ripple { animation: none; }
