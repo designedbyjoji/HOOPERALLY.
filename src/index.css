@@ -2720,6 +2720,7 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
 .sg-item:not(.static):active { opacity: .6; }
 .sg-item:disabled { cursor: progress; }
 .sg-icon { flex: none; display: grid; place-items: center; width: 44px; height: 32px; color: #fff; }
+.sg-icon-thumb svg { width: 24px; height: 24px; stroke-width: 1.7; }
 .sg-value { margin-left: auto; font-size: 15px; font-weight: 700; letter-spacing: .08em; color: rgb(255 255 255 / .6); }
 .sg-item .toggle { margin-left: auto; }
 /* 動態島: the row opens its sheet, the switch beside it turns it all on or off */

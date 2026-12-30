@@ -22,7 +22,7 @@ import { hasLiveActivities, setLiveAll, useLivePrefs } from '../lib/livePrefs'
 import { isNative, SITE_ORIGIN } from '../lib/native'
 import { currentPosition } from '../lib/geo'
 import { ProfileSkeleton } from '../components/Loader'
-import { hostRating } from '../components/RatingPrompts'
+import { hostRating, IconThumbUp, openAppReview } from '../components/RatingPrompts'
 
 /* ---------- shared pieces ---------- */
 
@@ -243,6 +243,17 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
             <span className="sg-icon"><FigmaVersion /></span>版本資訊
             <span className="sg-value">{APP_VERSION}</span>
           </div>
+          {/* 評價我們: the same card the app puts up by itself (components/RatingPrompts.tsx), once 設定與動態 is closed */}
+          <button
+            type="button"
+            className="sg-item"
+            onClick={() => {
+              onClose()
+              setTimeout(openAppReview, 320)
+            }}
+          >
+            <span className="sg-icon sg-icon-thumb"><IconThumbUp /></span>評價我們
+          </button>
           <button type="button" className="sg-item" onClick={() => setSub('about')}>
             <span className="sg-icon"><FigmaAboutDev /></span>關於開發者
           </button>

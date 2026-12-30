@@ -97,6 +97,11 @@ export function previewPrompt(kind: 'game' | 'app') {
   window.dispatchEvent(new CustomEvent(PREVIEW_EVENT, { detail: kind }))
 }
 
+/** 設定與動態 → 評價我們: the real 評價我們 card, asked for by the player (the answer is kept, as when it comes up by itself). */
+export function openAppReview() {
+  window.dispatchEvent(new CustomEvent(PREVIEW_EVENT, { detail: 'review' }))
+}
+
 /** The admin's latest game with someone else in it (else any of theirs), for the preview. */
 function latestGame(db: DB, meId: string): Game | null {
   const mine = db.games.filter((g) => g.playerIds.includes(meId)).sort((a, b) => gameEnd(b).getTime() - gameEnd(a).getTime())
@@ -119,7 +124,8 @@ export function RatingPrompts() {
 
   useEffect(() => {
     const onPreview = (e: Event) => {
-      const kind = (e as CustomEvent<'game' | 'app'>).detail
+      const kind = (e as CustomEvent<'game' | 'app' | 'review'>).detail
+      if (kind === 'review') return setOpen({ kind: 'app' })
       if (kind === 'app') return setOpen({ kind: 'app', preview: true })
       const game = latestGame(db, me.id)
       if (game) setOpen({ kind: 'game', game, preview: true })
@@ -394,7 +400,7 @@ function MeetPlayersCard({ game, players, preview, onClose }: { game: Game; play
 
 /* ---------- 評價我們 ---------- */
 
-const IconThumbUp = () => (
+export const IconThumbUp = () => (
   <svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     <path d="M7 10v11.5" />
     <path d="M15 5.9 14 10h5.8a2 2 0 0 1 1.9 2.6l-2.3 8a2 2 0 0 1-1.9 1.4H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.8a2 2 0 0 0 1.8-1.1L12 2a3.1 3.1 0 0 1 3 3.9Z" />
