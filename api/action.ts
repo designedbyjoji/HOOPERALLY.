@@ -16,6 +16,7 @@ import { countdownOf, endCountdowns, gameTimes, scheduleTicks, tokensOf, updateC
 import { fromQStash, scheduleCallbacks } from './_lib/qstash.js'
 import { admins } from './_lib/admins.js'
 import { removePhoto, storePhoto } from './_lib/photos.js'
+import { hasBadWords } from './_lib/wordFilter.js'
 
 class Fail extends Error {
   status: number
@@ -38,6 +39,13 @@ function str(a: Args, k: string, { min = 0, max = 200, trim = true } = {}): stri
   if (typeof v !== 'string') throw new Fail(`缺少 ${k}`)
   const s = trim ? v.trim() : v
   if ([...s].length < min || [...s].length > max) throw new Fail(`${k} 長度不符`)
+  return s
+}
+
+/** str, for what other players will see: refused with 不當字詞 (api/_lib/wordFilter.ts). */
+function publicStr(a: Args, k: string, options?: Parameters<typeof str>[2]): string {
+  const s = str(a, k, options)
+  if (hasBadWords(s)) throw new Fail('內容含有不當字詞，請修改後再試')
   return s
 }
 
@@ -77,7 +85,7 @@ function positions(a: Args): string[] {
 
 function gameInput(a: Args) {
   const input = {
-    title: str(a, 'title', { min: 1, max: 30 }),
+    title: publicStr(a, 'title', { min: 1, max: 30 }),
     courtId: str(a, 'courtId', { min: 1 }),
     date: str(a, 'date'),
     startTime: str(a, 'startTime'),
@@ -85,7 +93,7 @@ function gameInput(a: Args) {
     intensity: oneOf(a, 'intensity', INTENSITIES),
     capacity: int(a, 'capacity', 2, 30, '人數限制需在 2–30 人之間'),
     fee: int(a, 'fee', 0, 5000, '費用需在 0–5000 之間'),
-    notes: str(a, 'notes', { max: 500 }),
+    notes: publicStr(a, 'notes', { max: 500 }),
     isPrivate: a.isPrivate === true,
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Fail('日期格式不正確')
@@ -98,9 +106,9 @@ function gameInput(a: Args) {
 
 /** Profile fields a user may change, mapped to their column. */
 const PROFILE_FIELDS: Record<string, (a: Args) => [string, unknown]> = {
-  displayName: (a) => ['display_name', str(a, 'displayName', { min: 1, max: 20 })],
+  displayName: (a) => ['display_name', publicStr(a, 'displayName', { min: 1, max: 20 })],
   handle: (a) => {
-    const h = str(a, 'handle')
+    const h = publicStr(a, 'handle')
     if (!/^[a-zA-Z0-9_.]{3,20}$/.test(h)) throw new Fail('用戶帳號需為 3–20 個英數字、底線或點')
     return ['handle', h]
   },
@@ -211,10 +219,10 @@ function eventInput(a: Args) {
   const endsOn = eventDate(a, 'endsOn')
   if (startsOn && endsOn && endsOn < startsOn) throw new Fail('結束日期不能早於開始日期')
   return {
-    title: str(a, 'title', { min: 1, max: 30 }),
-    subtitle: str(a, 'subtitle', { max: 30 }),
-    tagline1: str(a, 'tagline1', { max: 24 }),
-    tagline2: str(a, 'tagline2', { max: 24 }),
+    title: publicStr(a, 'title', { min: 1, max: 30 }),
+    subtitle: publicStr(a, 'subtitle', { max: 30 }),
+    tagline1: publicStr(a, 'tagline1', { max: 24 }),
+    tagline2: publicStr(a, 'tagline2', { max: 24 }),
     organizer: str(a, 'organizer', { min: 1, max: 40 }),
     contact: str(a, 'contact', { min: 1, max: 100 }),
     note: str(a, 'note', { max: 500 }),
@@ -654,7 +662,7 @@ const actions: Record<string, Handler> = {
     const to = await otherUser(a.toId, me)
     await assertNotBlocked(me, to, '無法傳訊息給這位球友')
     const kind = oneOf(a, 'kind', ['text', 'game'])
-    const text = kind === 'text' ? str(a, 'text', { min: 1, max: 1000 }) : ''
+    const text = kind === 'text' ? publicStr(a, 'text', { min: 1, max: 1000 }) : ''
     const gameId = kind === 'game' ? str(a, 'gameId', { min: 1 }) : null
     // 回覆: only to a message of this same conversation
     let replyTo: string | null = null
@@ -944,7 +952,7 @@ const actions: Record<string, Handler> = {
    */
   async addPlace(me, a) {
     const placeId = str(a, 'placeId', { min: 1, max: 300 })
-    const name = str(a, 'name', { min: 1, max: 60 })
+    const name = publicStr(a, 'name', { min: 1, max: 60 })
     const address = str(a, 'address', { max: 200 })
     const lat = num(a, 'lat', -90, 90)
     const lng = num(a, 'lng', -180, 180)
@@ -1006,8 +1014,8 @@ const actions: Record<string, Handler> = {
 
   /** 實戰球鞋櫃: add a pair. The first one becomes the 主戰球鞋. */
   async addShoe(me, a) {
-    const brand = tidy(str(a, 'brand', { min: 1, max: 24 }))
-    const model = tidy(str(a, 'model', { min: 1, max: 40 }))
+    const brand = tidy(publicStr(a, 'brand', { min: 1, max: 24 }))
+    const model = tidy(publicStr(a, 'model', { min: 1, max: 40 }))
     const photo = a.photo == null ? null : shoePhoto(a)
     const isPublic = optBool(a, 'isPublic')
     const sql = db()
@@ -1031,8 +1039,8 @@ const actions: Record<string, Handler> = {
   /** Change brand / model, and the photo: a new one, null to remove it, or left out to keep it. */
   async updateShoe(me, a) {
     const id = str(a, 'id')
-    const brand = tidy(str(a, 'brand', { min: 1, max: 24 }))
-    const model = tidy(str(a, 'model', { min: 1, max: 40 }))
+    const brand = tidy(publicStr(a, 'brand', { min: 1, max: 24 }))
+    const model = tidy(publicStr(a, 'model', { min: 1, max: 40 }))
     const sql = db()
     if (a.photo === undefined) {
       const rows = await sql`update shoes set brand = ${brand}, model = ${model} where id = ${id} and user_id = ${me} returning id`
@@ -1092,11 +1100,11 @@ const actions: Record<string, Handler> = {
    * they go to Blob storage, the database keeps their URLs. Resolves to the card's id.
    */
   async addCard(me, a) {
-    const name = str(a, 'name', { max: 40 })
+    const name = publicStr(a, 'name', { max: 40 })
     const front = cardPicture(a, 'front')
     const back = cardPicture(a, 'back')
     // older app versions send neither
-    const team = a.team === undefined ? '' : str(a, 'team', { max: 40 })
+    const team = a.team === undefined ? '' : publicStr(a, 'team', { max: 40 })
     const number = a.number === undefined ? '' : str(a, 'number', { max: 6 })
     if (typeof a.isPublic !== 'boolean') throw new Fail('isPublic 不正確')
     const [{ count }] = await db()`select count(*)::int as count from player_cards where user_id = ${me}`
@@ -1118,8 +1126,8 @@ const actions: Record<string, Handler> = {
   async setCardInfo(me, a) {
     const id = str(a, 'id')
     // the first app versions with this send no name: keep it then
-    const name = a.name === undefined ? null : str(a, 'name', { max: 40 })
-    const team = str(a, 'team', { max: 40 })
+    const name = a.name === undefined ? null : publicStr(a, 'name', { max: 40 })
+    const team = publicStr(a, 'team', { max: 40 })
     const number = str(a, 'number', { max: 6 })
     const [card] = await db()`
       update player_cards set name = coalesce(${name}, name), team = ${team}, number = ${number}

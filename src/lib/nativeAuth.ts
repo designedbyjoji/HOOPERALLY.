@@ -115,18 +115,21 @@ function joinName(given?: string | null, family?: string | null): string {
 async function appleLogin(): Promise<void> {
   const login = await socialLogin()
   let idToken: string | null
+  let code: string | undefined
   let name: string
   try {
     await login.initialize({ apple: { clientId: APPLE_BUNDLE_ID } })
     const res = await login.login({ provider: 'apple', options: { scopes: ['name', 'email'] } })
     idToken = res.result.idToken
+    // without a token exchange of its own, the plugin hands over Apple's one-time code here
+    code = res.result.accessToken?.token
     name = joinName(res.result.profile.givenName, res.result.profile.familyName)
   } catch (e) {
     if (isCancel(e) || /1001/.test((e as Error)?.message ?? '')) throw new LoginCancelled()
     throw new Error('Apple 登入失敗，請稍後再試')
   }
   if (!idToken) throw new Error('Apple 登入失敗，請稍後再試')
-  await verifyWithServer('apple', { idToken, name: name || undefined })
+  await verifyWithServer('apple', { idToken, name: name || undefined, code })
 }
 
 /* ---------------- entry point ---------------- */

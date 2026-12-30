@@ -29,6 +29,8 @@ alter table users alter column weight drop default;
 -- Sign in with Apple (iOS app).
 alter table users drop constraint if exists users_provider_check;
 alter table users add constraint users_provider_check check (provider in ('google', 'line', 'apple'));
+-- For 刪除帳號 to revoke the app's access to their Apple ID (api/_lib/appleTokens.ts). Never sent to the app.
+alter table users add column if not exists apple_refresh_token text;
 
 create table if not exists courts (
   id      text primary key,

@@ -9,7 +9,7 @@ import { markThreadSeen, seenAt, setThreadUnread, useSeen } from '../lib/unread'
 import type { DB, Game, Message, RepliedMessage, SharedCard, User } from '../types'
 import { Avatar, PageHead, useUI } from '../components/ui'
 import { Countdown, GameTicket } from '../components/GameTicket'
-import { FigmaTrash, IconBack, IconClose, IconMore, IconSearch, IconSend } from '../components/Icons'
+import { FigmaBlock, FigmaTrash, IconBack, IconClose, IconMore, IconSearch, IconSend } from '../components/Icons'
 import { ReportUserSheet } from '../components/ReportUser'
 import { ShareSheet } from '../components/ShareGame'
 import { haptic } from '../lib/haptics'
@@ -513,31 +513,19 @@ function ConversationView({ userId }: { userId: string }) {
       </div>
 
       {moreOpen && (
-        <div className="sheet-backdrop" onClick={() => setMoreOpen(false)}>
-          <div className="sheet glass-sheet" role="dialog" aria-modal="true" aria-label={`${other.displayName} 的選項`} onClick={(e) => e.stopPropagation()}>
-            <div className="stack-8">
-              <button className="sheet-option" onClick={() => { setMoreOpen(false); setReporting({}) }}>
-                <b className="pl-danger">檢舉 {other.displayName}</b>
-              </button>
-              <button className="sheet-option" onClick={onBlock}>
-                <b className={blocked ? '' : 'pl-danger'}>{blocked ? '解除封鎖' : `封鎖 ${other.displayName}`}</b>
-              </button>
-              <div className="sheet-row-group">
-                <button className="sheet-option sheet-icon-option" onClick={() => { setMoreOpen(false); threadActions.mute(other, !setting?.muted) }}>
-                  <IconMute /><b>{setting?.muted ? '取消靜音' : '靜音'}</b>
-                </button>
-                {messages.length > 0 && (
-                  <button className="sheet-option sheet-icon-option pl-danger" onClick={async () => {
-                    setMoreOpen(false)
-                    if (await threadActions.remove(other)) nav('/chats')
-                  }}>
-                    <IconTrash /><b>刪除聊天記錄</b>
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <ChatOptions
+          other={other}
+          blocked={blocked}
+          muted={!!setting?.muted}
+          onReport={() => { setMoreOpen(false); setReporting({}) }}
+          onBlock={onBlock}
+          onDelete={messages.length > 0 && (async () => {
+            setMoreOpen(false)
+            if (await threadActions.remove(other)) nav('/chats')
+          })}
+          onMute={() => { setMoreOpen(false); void threadActions.mute(other, !setting?.muted) }}
+          onClose={() => setMoreOpen(false)}
+        />
       )}
       {reporting && <ReportUserSheet user={other} message={reporting.message} onClose={() => setReporting(null)} />}
       {menu && (
@@ -832,6 +820,46 @@ function MessageMenu({ lift: target, mine = false, at, items, onClose }: {
       </div>
     </div>,
     document.body,
+  )
+}
+
+/** 更多: a glass card with who it is about, and what can be done with the player and the conversation. */
+function ChatOptions({ other, blocked, muted, onReport, onBlock, onDelete, onMute, onClose }: {
+  other: User
+  blocked: boolean
+  muted: boolean
+  onReport: () => void
+  onBlock: () => void
+  /** false: nothing to delete yet */
+  onDelete: (() => void) | false
+  onMute: () => void
+  onClose: () => void
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  const action = (label: string, icon: ReactNode, run: () => void, danger = true) => (
+    <button type="button" className={'co-action' + (danger ? ' danger' : '')} onClick={run}>
+      <span className="glass-circle">{icon}</span>{label}
+    </button>
+  )
+  return (
+    <div className="sheet-backdrop rp-backdrop" onClick={onClose}>
+      <section className="rp-card co-card" role="dialog" aria-modal="true" aria-labelledby="co-name" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="rp-close co-close" onClick={onClose} aria-label="關閉"><IconClose width={30} height={30} /></button>
+        <Avatar user={other} size={84} />
+        <h2 id="co-name" className="ellipsis">{other.displayName}</h2>
+        <p>在 HOOPERALLY. 上的球友</p>
+        <div className="co-actions">
+          {action('檢舉帳號', <IconReport />, onReport)}
+          {action(blocked ? '解除封鎖' : '封鎖帳號', <FigmaBlock width={25} height={24} />, onBlock, !blocked)}
+          {onDelete && action('刪除聊天記錄', <IconTrash />, onDelete)}
+          {action(muted ? '取消靜音' : '靜音', <IconMute />, onMute, false)}
+        </div>
+      </section>
+    </div>
   )
 }
 

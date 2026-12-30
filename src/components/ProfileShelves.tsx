@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { MAX_CARDS } from '../lib/playerCard'
 import { apiUrl } from '../lib/native'
@@ -17,6 +17,12 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: 'shoes', label: '球鞋', icon: <FigmaShoe width={34} height={34} /> },
   { id: 'playlists', label: '歌單', icon: <FigmaPlaylist width={30} height={30} /> },
 ]
+
+/** Router state for a link to /me: the tab to open, and whether to start adding a playlist. */
+export interface ShelfLink {
+  shelf: Tab
+  add?: boolean
+}
 
 /** The tab chosen last, so coming back to a profile (from a card, a pair…) opens the same one. */
 let lastTab: Tab = 'cards'
@@ -109,50 +115,50 @@ function AddTile({ label, to, onClick, kind }: { label: string; to?: string; onC
   return to ? <Link to={to} className={cls} aria-label={label}>{inner}</Link> : <button type="button" className={cls} onClick={onClick} aria-label={label}>{inner}</button>
 }
 
-/** A short line under your own grid, until there is something in it. */
-const Hint = ({ children }: { children: ReactNode }) => <p className="pf-hint">{children}</p>
-
 /**
  * Your own HOOPER 檔案: every card, pair and playlist, those not shown to others dimmed with a lock.
  * Tapping one opens it with 公開在我的 HOOPER 檔案 and the rest of what you can do with it; the last tile adds one.
+ * A link here may ask for the 歌單 tab, and for 新增歌單 to be open (Home's 新增歌單): see ShelfLink.
  */
 export function MyShelves() {
   const { db } = useStore()
+  const nav = useNavigate()
+  const { state } = useLocation() as { state: ShelfLink | null }
+  // before the tabs below are first drawn, so they open on it
+  const [asked] = useState(() => {
+    if (state?.shelf) lastTab = state.shelf
+    return state
+  })
+  // once only: coming back here later must not open it again
+  useEffect(() => {
+    if (asked?.shelf) nav('/me', { replace: true, state: null })
+  }, [asked, nav])
   const cards = db.cards ?? []
   const [card, setCard] = useState<string | null>(null)
   const [shoe, setShoe] = useState<string | null>(null)
   const [editingShoe, setEditingShoe] = useState<Shoe | 'new' | null>(null)
   const [playlist, setPlaylist] = useState<string | null>(null)
-  const [addingPlaylist, setAddingPlaylist] = useState(false)
+  const [addingPlaylist, setAddingPlaylist] = useState(!!asked?.add)
 
   return (
     <>
       <Shelves>
         {(tab) =>
           tab === 'cards' ? (
-            <>
-              <div className="pf-grid pf-grid-cards">
-                {cards.map((c) => <CardTile key={c.id} c={c} own onOpen={() => setCard(c.id)} />)}
-                {cards.length < MAX_CARDS && <AddTile kind="cards" label="製作新球員卡" to="/card" />}
-              </div>
-              {cards.length === 0 && <Hint>用球員卡生成器做一張屬於你的卡</Hint>}
-            </>
+            <div className="pf-grid pf-grid-cards">
+              {cards.map((c) => <CardTile key={c.id} c={c} own onOpen={() => setCard(c.id)} />)}
+              {cards.length < MAX_CARDS && <AddTile kind="cards" label="製作新球員卡" to="/card" />}
+            </div>
           ) : tab === 'shoes' ? (
-            <>
-              <div className="pf-grid pf-grid-shoes">
-                {db.shoes.map((s) => <ShoeTile key={s.id} s={s} own onOpen={() => setShoe(s.id)} />)}
-                <AddTile kind="shoes" label="新增球鞋" onClick={() => setEditingShoe('new')} />
-              </div>
-              {db.shoes.length === 0 && <Hint>紀錄你上場穿的球鞋吧！</Hint>}
-            </>
+            <div className="pf-grid pf-grid-shoes">
+              {db.shoes.map((s) => <ShoeTile key={s.id} s={s} own onOpen={() => setShoe(s.id)} />)}
+              <AddTile kind="shoes" label="新增球鞋" onClick={() => setEditingShoe('new')} />
+            </div>
           ) : (
-            <>
-              <div className="pf-grid pf-grid-playlists">
-                {db.playlists.map((p) => <PlaylistTile key={p.id} p={p} own onOpen={() => setPlaylist(p.id)} />)}
-                <AddTile kind="playlists" label="新增歌單" onClick={() => setAddingPlaylist(true)} />
-              </div>
-              {db.playlists.length === 0 && <Hint>貼上 Spotify、Apple Music 或 YouTube Music 的歌單連結。</Hint>}
-            </>
+            <div className="pf-grid pf-grid-playlists">
+              {db.playlists.map((p) => <PlaylistTile key={p.id} p={p} own onOpen={() => setPlaylist(p.id)} />)}
+              <AddTile kind="playlists" label="新增歌單" onClick={() => setAddingPlaylist(true)} />
+            </div>
           )
         }
       </Shelves>

@@ -20,7 +20,7 @@ export function Home() {
   const me = useMe()
   const next = upcomingOf(db, me.id)[0]
   // The user's own 球局歌單 (default first, from the server's order); the built-in examples until they add one.
-  // Home shows only the default 球局歌單; the rest live on /me/playlists.
+  // Home shows only the default 球局歌單; the rest live on the HOOPER 檔案's 歌單 tab.
   const playlist = db.playlists.find((p) => p.isDefault)
 
   return (
@@ -80,7 +80,7 @@ export function Home() {
               <>
                 <b className="mc-title">還沒有歌單</b>
                 <span className="mc-sub">貼上 Spotify、Apple Music 或 YouTube Music 的歌單連結</span>
-                <Link className="spotify-btn mc-btn" to="/me/playlists">
+                <Link className="spotify-btn mc-btn" to="/me" state={{ shelf: 'playlists', add: true }}>
                   新增歌單 <IconArrowUpRight width={14} height={14} />
                 </Link>
               </>
@@ -89,7 +89,7 @@ export function Home() {
         </div>
         <div className="mc-foot">
           <p className="mc-tagline" aria-label="Your game, your beat.">YOUR GAME,<br />YOUR BEAT.</p>
-          {playlist && <Link className="more-btn" to="/me/playlists">更多</Link>}
+          {playlist && <Link className="more-btn" to="/me" state={{ shelf: 'playlists' }}>更多</Link>}
         </div>
       </section>
 

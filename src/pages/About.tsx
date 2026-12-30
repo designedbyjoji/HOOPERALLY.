@@ -146,8 +146,8 @@ function Features() {
       <article className="bento bento-wide" data-reveal style={{ '--i': 0 } as CSSProperties}>
         <FeatureHead no="05" kicker="BEAT & SHOES" />
         <div className="art-kit art-gear">
-          <Link to="/me/playlists" className="bento-art art-pl" aria-label="球局歌單">
-            {/* the card of /me/playlists */}
+          <Link to="/me" state={{ shelf: 'playlists' }} className="bento-art art-pl" aria-label="球局歌單">
+            {/* a playlist's card */}
             <span className="pl-card" aria-hidden>
               <span className="pl-cover pl-cover-empty"><IconMusic width={26} height={26} /></span>
               <span className="pl-text">
@@ -168,7 +168,7 @@ function Features() {
         <h3 className="bento-title">球局歌單與實戰球鞋櫃</h3>
         <p className="bento-body">把熱身到收操的節奏存成球局歌單，一鍵在 Spotify、Apple Music 或 YouTube Music 打開；實戰球鞋櫃則收好你輪替上場的每一雙鞋，主戰球鞋排在最前面，也能選擇要不要展示在個人檔案上。</p>
         <nav className="bento-links" aria-label="歌單與球鞋">
-          <Link to="/me/playlists"><Go>球局歌單</Go></Link>
+          <Link to="/me" state={{ shelf: 'playlists' }}><Go>球局歌單</Go></Link>
           <Link to="/me/shoes"><Go>實戰球鞋櫃</Go></Link>
         </nav>
       </article>

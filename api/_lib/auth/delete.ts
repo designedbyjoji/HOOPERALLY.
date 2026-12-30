@@ -6,8 +6,9 @@
  * (including finished ones, with every player's signup and result in them), chat messages both ways,
  * friendships, shoes, cards, playlists, favourite courts, push subscriptions, results, feedback and 賽事刊登.
  * Courts they added stay for everyone, without an owner. The photos they uploaded to Blob storage are
- * deleted too. Then it is signed out here; other accounts on this device (多帳號) stay remembered.
+ * deleted too, and with Sign in with Apple the app's access to their Apple ID is revoked. Then it is signed out here; other accounts on this device (多帳號) stay remembered.
  */
+import { revokeAppleToken } from '../appleTokens.js'
 import { db } from '../db.js'
 import { removePhoto } from '../photos.js'
 import { notifyPlayers } from '../push.js'
@@ -46,6 +47,13 @@ export async function POST(request: Request): Promise<Response> {
   // their 球局倒數 (Live Activities) come down as cancelled, as with 取消球局
   const gameIds = [...new Set(cancelled.map((c) => c.game_id))]
   const countdowns = await Promise.all(gameIds.map(async (id) => ({ tokens: await tokensOf(id), state: await countdownOf(id) }))).catch(() => [])
+  let appleToken: string | null = null
+  try {
+    const [u] = (await sql`select apple_refresh_token as t from users where id = ${me}`) as { t: string | null }[]
+    appleToken = u?.t ?? null
+  } catch (e) {
+    console.error('deleteAccount: reading the Apple token failed', e)
+  }
   try {
     // Collect the photo URLs first: the cascade takes the rows that hold them.
     const [users, shoes, cards, events] = await sql.transaction([
@@ -66,8 +74,9 @@ export async function POST(request: Request): Promise<Response> {
     return json({ ok: false, error: '刪除帳號時發生錯誤，請稍後再試' }, { status: 500 })
   }
 
-  // Awaited: a serverless function may be frozen as soon as it responds. removePhoto and notifyPlayers never throw.
+  // Awaited: a serverless function may be frozen as soon as it responds. None of these throw.
   await Promise.all([
+    appleToken && revokeAppleToken(appleToken),
     ...photos.map(removePhoto),
     ...countdowns.map((c) => endCountdowns(c.tokens, c.state, true)),
     ...cancelled.flatMap((c) => {

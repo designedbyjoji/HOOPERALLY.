@@ -33,7 +33,6 @@ import { PlayerCard } from './pages/PlayerCard'
 import { CardShelf } from './pages/CardShelf'
 import { StatTable } from './pages/StatTable'
 import { Notifications } from './pages/Notifications'
-import { Playlists } from './pages/Playlists'
 import { FavoriteCourts } from './pages/FavoriteCourts'
 import { ShoeCabinet } from './pages/ShoeCabinet'
 import { Admin } from './pages/Admin'
@@ -207,7 +206,7 @@ function AppRoutes() {
           <Route path="/me/edit" element={<EditProfile />} />
           <Route path="/me/friends" element={<Friends />} />
           <Route path="/me/records" element={<Records />} />
-          <Route path="/me/playlists" element={<Playlists />} />
+          <Route path="/me/playlists" element={<Navigate to="/me" replace state={{ shelf: 'playlists' }} />} />
           <Route path="/me/courts" element={<FavoriteCourts />} />
           <Route path="/me/shoes" element={<ShoeCabinet />} />
           <Route path="/me/cards" element={<CardShelf />} />

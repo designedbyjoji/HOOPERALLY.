@@ -1,12 +1,15 @@
 /**
- * POST /api/auth/apple  { idToken: "<Apple identity token>", name?: string }
+ * POST /api/auth/apple  { idToken: "<Apple identity token>", name?: string, code?: string }
  *
  * Sign in with Apple from the iOS app. Verifies the identity token (signature against Apple's
  * public keys, issuer, audience = the app's bundle ID, expiry), then starts a session.
  * Apple only shares the person's name on their very first sign-in, and only to the app, so the
  * app sends it along; it is used just to name a new account.
+ * `code`, Apple's one-time code, is traded for the token that 刪除帳號 revokes (api/_lib/appleTokens.ts).
  */
 import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { appleClientId, appleRefreshToken } from '../appleTokens.js'
+import { db } from '../db.js'
 import { json, signInCookie } from '../session.js'
 import type { VerifiedIdentity } from '../session.js'
 import { upsertUser } from '../users.js'
@@ -21,9 +24,7 @@ interface AppleClaims {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const bundleId = (process.env.APPLE_BUNDLE_ID || 'com.hooperally.app').trim()
-
-  let body: { idToken?: unknown; name?: unknown }
+  let body: { idToken?: unknown; name?: unknown; code?: unknown }
   try {
     body = (await request.json()) as typeof body
   } catch {
@@ -35,7 +36,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const { payload } = await jwtVerify(body.idToken, APPLE_JWKS, {
       issuer: 'https://appleid.apple.com',
-      audience: bundleId,
+      audience: appleClientId(),
       clockTolerance: 60,
     })
     claims = payload as unknown as AppleClaims
@@ -57,6 +58,16 @@ export async function POST(request: Request): Promise<Response> {
   } catch (e) {
     console.error(e)
     return json({ error: '登入時資料庫發生錯誤，請稍後再試' }, { status: 500 })
+  }
+  if (typeof body.code === 'string' && body.code && body.code.length <= 2000) {
+    const token = await appleRefreshToken(body.code, claims.sub)
+    if (token) {
+      try {
+        await db()`update users set apple_refresh_token = ${token} where id = ${userId}`
+      } catch (e) {
+        console.error('saving the Apple token failed', e) // signing in goes on without it
+      }
+    }
   }
   return json({ ok: true }, { headers: { 'set-cookie': await signInCookie(request, userId) } })
 }

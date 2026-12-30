@@ -8,13 +8,13 @@
  *   30 minutes after the end a push asks too (api/action.ts ratePrompt), opening 通知, where each game not yet
  *   rated is listed and opens this card (askToRate).
  * - 評價我們: after the player's 3rd 球局評分, then at most every 90 days until they say they like it
- *   (db.appReviewDue, api/_lib/state.ts). 是 → thanks (and, once the app is on the App Store, a way to review it
- *   there); 否 → what they'd change, sent to 管理後台 as 用戶回饋 (kind app).
+ *   (db.appReviewDue, api/_lib/state.ts). 是 → thanks (and in the iOS app, a way to review it on the App Store); 否 → what they'd change, sent to 管理後台 as 用戶回饋 (kind app).
  *
  * Only over the main pages, never while a tool, a form or a chat is open.
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
+import { Capacitor } from '@capacitor/core'
 import { matchPath, useLocation } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import { friendStatus, userOf } from '../lib/selectors'
@@ -26,10 +26,11 @@ import wordmarkSvg from '../assets/HOOPERALLY..svg'
 import dbjSvg from '../assets/DBJ.svg'
 
 /**
- * The App Store's id for HOOPERALLY. (the digits in its apps.apple.com link). Empty until the app is on the
- * App Store: 評價我們's 是 then only thanks the player; once set, it also offers to review the app there.
+ * The App Store's id for HOOPERALLY. (the digits in its apps.apple.com link). In the iOS app, 評價我們's 是
+ * also offers to review it there; elsewhere it only thanks the player.
  */
-const APP_STORE_ID = ''
+const APP_STORE_ID = '6850366150'
+const onAppStore = Capacitor.getPlatform() === 'ios'
 
 /** 球局評分: how long after a game ends it is still asked (as the server's RATE_WITHIN_S). */
 const RATE_WITHIN_MS = 7 * 86_400_000
@@ -426,7 +427,7 @@ function AppReviewCard({ preview = false, onAnswer, onClose }: {
 
   const answer = (up: boolean) => {
     void onAnswer(up ? 'up' : 'down')
-    setStep(up ? (APP_STORE_ID ? 'store' : 'thanks') : 'feedback')
+    setStep(up ? (onAppStore ? 'store' : 'thanks') : 'feedback')
   }
   const dismiss = () => {
     if (step === 'ask') void onAnswer('dismiss')
