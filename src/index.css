@@ -6091,17 +6091,18 @@ html.kb-open .rp-card { min-height: 0; max-height: calc(var(--vvh, 100dvh) - 24p
 html.kb-open .rp-card .rp-body { justify-content: flex-start; padding-top: 8px; }
 html.kb-open .rp-card .rp-foot { display: none; }
 
-/* 使用說明 (pages/Guide.tsx): the features' names, the videos side by side (9:16, the next one peeking in),
+/* 使用說明 (pages/Guide.tsx): the name of the one shown, the videos side by side (9:16, the next one peeking in),
    and a line about the one shown. The videos take whatever height is left, so nothing scrolls down. */
 .guide-page { --g-w: min(78vw, calc((100dvh - var(--safe-t) - var(--safe-b) - 250px) * 9 / 16)); display: flex; flex-direction: column; height: 100dvh; min-height: 0 !important; overflow: hidden; }
 .guide-page > .set-head { flex: none; }
-.guide-names { position: relative; flex: none; display: flex; gap: 8px; overflow-x: auto; padding: 14px 20px 12px; scrollbar-width: none; }
-.guide-names::-webkit-scrollbar { display: none; }
-.guide-names button {
-  flex: none; padding: 8px 15px; border-radius: 99px; background: rgb(0 0 0 / .22); color: rgb(255 255 255 / .72);
-  font-size: 14px; font-weight: 600; letter-spacing: .06em; white-space: nowrap; transition: background .2s, color .2s; -webkit-tap-highlight-color: transparent;
+.guide-name {
+  position: relative; flex: none; align-self: center; display: inline-flex; align-items: center; gap: 7px; margin: 14px 0 12px; padding: 8px 14px 8px 18px; border-radius: 99px;
+  background: #fff; color: #161616; font-size: 14px; font-weight: 600; letter-spacing: .06em; white-space: nowrap;
 }
-.guide-names button.on { background: #fff; color: #161616; }
+.guide-name span { animation: guide-name-in .25s ease-out; }
+@keyframes guide-name-in { from { opacity: 0; } }
+.guide-name select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.guide-name:focus-within { outline: 2px solid rgb(255 255 255 / .6); outline-offset: 2px; }
 .guide-track {
   position: relative; flex: none; display: flex; align-items: center; gap: 14px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
   padding: 6px calc((100% - var(--g-w)) / 2) 14px; scrollbar-width: none; overscroll-behavior-x: contain; outline: none;

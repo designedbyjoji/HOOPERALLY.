@@ -7,13 +7,12 @@ import { IconBack } from '../components/Icons'
 
 /**
  * 使用說明 (from 設定與動態, or the card on the first visit): a short video per feature. Swipe sideways to go
- * through them, or pick one by name above. Only the video in the middle plays, from its start.
+ * through them; the pill above names the one shown, and tapping it lists them all. Only the video in the middle plays, from its start.
  */
 export function Guide() {
   const nav = useNavigate()
   const [active, setActive] = useState(0)
   const track = useRef<HTMLDivElement>(null)
-  const names = useRef<HTMLDivElement>(null)
 
   // the slide nearest the middle is the one shown
   const onScroll = () => {
@@ -40,13 +39,6 @@ export function Guide() {
     el.scrollTo({ left: s.offsetLeft + s.offsetWidth / 2 - el.clientWidth / 2, behavior: near ? 'smooth' : 'auto' })
   }
 
-  // keep the active name in view (only that row scrolls, not the page)
-  useEffect(() => {
-    const row = names.current
-    const chip = row?.children[active] as HTMLElement | undefined
-    if (row && chip) row.scrollTo({ left: chip.offsetLeft + chip.offsetWidth / 2 - row.clientWidth / 2, behavior: still() ? 'auto' : 'smooth' })
-  }, [active])
-
   return (
     <div className="set-page guide-page">
       <header className="gmap-head set-head">
@@ -64,11 +56,14 @@ export function Guide() {
         <Empty>使用說明準備中。</Empty>
       ) : (
         <>
-          <div className="guide-names" ref={names} role="group" aria-label="選擇功能">
-            {GUIDES.map((g, i) => (
-              <button key={g.id} type="button" className={i === active ? 'on' : ''} aria-pressed={i === active} onClick={() => go(i)}>{g.title}</button>
-            ))}
-          </div>
+          {/* the phone's own list opens over the pill, to go straight to another one */}
+          <label className="guide-name">
+            <span key={active} aria-hidden>{GUIDES[active].title}</span>
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m2.5 4.5 3.5 3.5 3.5-3.5" /></svg>
+            <select value={active} onChange={(e) => go(Number(e.target.value))} aria-label="選擇功能">
+              {GUIDES.map((g, i) => <option key={g.id} value={i}>{g.title}</option>)}
+            </select>
+          </label>
           <div className="guide-track" ref={track} onScroll={onScroll} tabIndex={0} aria-label="教學影片，左右滑動切換">
             {GUIDES.map((g, i) => <Slide key={g.id} guide={g} on={i === active} near={Math.abs(i - active) <= 1} onSelect={() => go(i)} />)}
           </div>
