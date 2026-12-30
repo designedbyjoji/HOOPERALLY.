@@ -28,8 +28,13 @@ export interface PushPayload {
   body: string
   /** Where tapping the notification goes, e.g. /#/chat/u-123. */
   url: string
-  /** Notifications with the same tag replace each other (one per chat). */
+  /**
+   * Groups notifications (iOS thread-id): those with the same tag show as one stack. Unless `stack`, a new one
+   * also replaces the last (a friend request then its 接受, a game changed twice).
+   */
   tag?: string
+  /** Chat messages: each one stays, stacked by their tag (one stack per chat), instead of replacing the last. */
+  stack?: boolean
   /** Shown beside the text where the platform supports it. */
   icon?: string
   /** The account it is for (set by pushTo). */

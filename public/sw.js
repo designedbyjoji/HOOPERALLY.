@@ -1,4 +1,4 @@
-// HOOPERALLY. service worker: shows push notifications (new chat messages) and opens the right chat when
+// HOOPERALLY. service worker: shows push notifications (chat messages, 通知) and opens the right chat when
 // one is tapped. It does not cache anything, so the app always loads fresh from the network.
 
 self.addEventListener('install', () => self.skipWaiting())
@@ -17,8 +17,9 @@ self.addEventListener('push', (event) => {
       body: data.body || '',
       icon: data.icon || '/icon-192.png',
       badge: '/icon-192.png',
-      tag: data.tag,
-      renotify: Boolean(data.tag), // a new message in the same chat still buzzes
+      // a chat message (stack) is kept beside the earlier ones; anything else with a tag replaces the last
+      tag: data.stack ? undefined : data.tag,
+      renotify: Boolean(data.tag && !data.stack), // a replacing one still buzzes
       data: { url: data.url || '/' },
     }),
   )

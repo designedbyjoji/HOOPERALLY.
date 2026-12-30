@@ -686,6 +686,7 @@ const actions: Record<string, Handler> = {
         body: [...text].length > 120 ? [...text].slice(0, 120).join('') + '…' : text,
         url: `/#/chat/${me}`,
         tag: `chat-${me}`,
+        stack: true,
       })
   },
 
@@ -755,7 +756,7 @@ const actions: Record<string, Handler> = {
     )
     // Awaited: a serverless function may be frozen as soon as it responds.
     const muted = await mutedBy(toIds, me)
-    await Promise.all(toIds.filter((to) => !muted.has(to)).map((to) => pushIfAway(to, { title: sender, body: '分享了一張球員卡', url: `/#/chat/${me}`, tag: `chat-${me}` })))
+    await Promise.all(toIds.filter((to) => !muted.has(to)).map((to) => pushIfAway(to, { title: sender, body: '分享了一張球員卡', url: `/#/chat/${me}`, tag: `chat-${me}`, stack: true })))
   },
 
   /**
@@ -796,7 +797,7 @@ const actions: Record<string, Handler> = {
     const body = m.kind === 'game' ? '轉傳了一場球局' : m.kind === 'card' ? '分享了一張球員卡' : [...m.text].length > 120 ? [...m.text].slice(0, 120).join('') + '…' : m.text
     // Awaited: a serverless function may be frozen as soon as it responds.
     const muted = await mutedBy(toIds, me)
-    await Promise.all(toIds.filter((to) => !muted.has(to)).map((to) => pushIfAway(to, { title: sender, body, url: `/#/chat/${me}`, tag: `chat-${me}` })))
+    await Promise.all(toIds.filter((to) => !muted.has(to)).map((to) => pushIfAway(to, { title: sender, body, url: `/#/chat/${me}`, tag: `chat-${me}`, stack: true })))
   },
 
   /** 刪除對話: every message of the conversation so far is hidden for me (a new one shows it again); 置頂 goes too. */

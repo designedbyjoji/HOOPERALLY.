@@ -50,6 +50,8 @@ export interface ApnsMessage {
   body: string
   url: string
   tag?: string
+  /** keep each one, stacked by tag, instead of replacing the last (see PushPayload) */
+  stack?: boolean
   account?: string
 }
 
@@ -61,7 +63,7 @@ const TOPIC = () => process.env.APNS_TOPIC || 'com.hooperally.app'
 interface Kind {
   /** 'alert' for a notification, 'liveactivity' for a Live Activity update */
   type: 'alert' | 'liveactivity'
-  /** Notifications with the same tag replace each other (one per chat). */
+  /** Notifications with the same tag replace each other. */
   tag?: string
 }
 
@@ -117,7 +119,8 @@ export async function sendApns(tokens: string[], m: ApnsMessage): Promise<Map<st
     url: m.url,
     account: m.account,
   })
-  return sendAll(tokens, body, { type: 'alert', tag: m.tag })
+  // stacked ones share only the thread-id (one stack per chat); the rest also collapse, a new one replacing the last
+  return sendAll(tokens, body, { type: 'alert', tag: m.stack ? undefined : m.tag })
 }
 
 /**
