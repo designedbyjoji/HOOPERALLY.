@@ -351,6 +351,21 @@ create table if not exists game_ratings (
 );
 create index if not exists game_ratings_host on game_ratings (host_id) where score is not null;
 create index if not exists game_ratings_user on game_ratings (user_id, created_at);
+-- 通知 of a game that changed or is gone (src/lib/notifications.ts): 球局異動 (new day, time or place) and 球局已取消
+-- (by the host, or as the host deleted their account). The rest of 通知 is worked out from the state the app has, but a
+-- cancelled game leaves nothing behind, so these are kept here, for 30 days. kind: changed / cancelled / host_deleted.
+-- title: the game's title then. detail: 異動 its new 日期與時間 (M/D HH:MM–HH:MM); 取消 when it was (M/D HH:MM).
+-- game_id has no foreign key: the game may be gone.
+create table if not exists game_notices (
+  id         text primary key,
+  user_id    text not null references users (id) on delete cascade,
+  game_id    text not null,
+  kind       text not null,
+  title      text not null,
+  detail     text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists game_notices_user on game_notices (user_id, created_at);
 -- 評價我們 (Rate App): when the player was last asked and what they answered (up / down / dismiss). Asked after
 -- their 3rd 球局評分, then again at most every 90 days, never again once they answered up.
 alter table users add column if not exists app_review_at timestamptz;

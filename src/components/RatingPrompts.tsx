@@ -5,7 +5,8 @@
  * - 球局評分: once a game the player was in has ended (up to 7 days after), with at least one other player,
  *   「為這場球局評分」(1–5 basketballs), then「認識新球友」: the game's other players, to friend several at once.
  *   Only the latest such game is asked; ✕ means not that one (api/action.ts rateGame with score null).
- *   30 minutes after the end a push asks too (api/action.ts ratePrompt), opening the app here.
+ *   30 minutes after the end a push asks too (api/action.ts ratePrompt), opening 通知, where each game not yet
+ *   rated is listed and opens this card (askToRate).
  * - 評價我們: after the player's 3rd 球局評分, then at most every 90 days until they say they like it
  *   (db.appReviewDue, api/_lib/state.ts). 是 → thanks (and, once the app is on the App Store, a way to review it
  *   there); 否 → what they'd change, sent to 管理後台 as 用戶回饋 (kind app).
@@ -84,6 +85,13 @@ type Open = { kind: 'game'; game: Game; preview?: boolean } | { kind: 'app'; pre
 
 const PREVIEW_EVENT = 'hooperally:preview-prompt'
 
+const RATE_EVENT = 'hooperally:ask-to-rate'
+
+/** 通知 → 為球局評分: put this game's card up now (any game not yet rated, not only the latest). */
+export function askToRate(gameId: string) {
+  window.dispatchEvent(new CustomEvent(RATE_EVENT, { detail: gameId }))
+}
+
 /** 管理後台: put a card up now to look at it (on the admin's own latest game), sending nothing. */
 export function previewPrompt(kind: 'game' | 'app') {
   window.dispatchEvent(new CustomEvent(PREVIEW_EVENT, { detail: kind }))
@@ -116,9 +124,19 @@ export function RatingPrompts() {
       const game = latestGame(db, me.id)
       if (game) setOpen({ kind: 'game', game, preview: true })
     }
+    const onAsk = (e: Event) => {
+      const game = db.games.find((g) => g.id === (e as CustomEvent<string>).detail)
+      if (!game || handled.has(game.id)) return
+      shownThisVisit = true
+      setOpen({ kind: 'game', game })
+    }
     window.addEventListener(PREVIEW_EVENT, onPreview)
-    return () => window.removeEventListener(PREVIEW_EVENT, onPreview)
-  }, [db, me.id])
+    window.addEventListener(RATE_EVENT, onAsk)
+    return () => {
+      window.removeEventListener(PREVIEW_EVENT, onPreview)
+      window.removeEventListener(RATE_EVENT, onAsk)
+    }
+  }, [db, me.id, handled])
 
   useEffect(() => {
     if (open || shownThisVisit || !onPromptPage || me.suspended) return

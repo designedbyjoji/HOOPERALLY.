@@ -271,6 +271,20 @@ export interface DB {
   ratedGames?: string[]
   /** 評價我們: whether to ask the signed-in user now. */
   appReviewDue?: boolean
+  /** 通知 of games that changed or were cancelled, newest first (missing from servers older than these). */
+  gameNotices?: GameNotice[]
+}
+
+/** 球局異動 / 球局已取消 (by the host, or as the host deleted their account), kept by the server for 通知. */
+export interface GameNotice {
+  id: string
+  gameId: string
+  kind: 'changed' | 'cancelled' | 'host_deleted'
+  /** the game's title then */
+  title: string
+  /** 異動: its new 日期與時間 (M/D HH:MM–HH:MM); 取消: when it was (M/D HH:MM) */
+  detail: string
+  at: number
 }
 
 /** 置頂 / 靜音 of one conversation, for the signed-in user. */

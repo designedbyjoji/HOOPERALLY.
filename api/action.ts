@@ -11,6 +11,7 @@ import { json, readDevice, readSession } from './_lib/session.js'
 import { loadState } from './_lib/state.js'
 import { MusicLinkError, resolveMusicLink } from './_lib/music.js'
 import { markAway, notifyPlayers, pushIfAway, pushTo } from './_lib/push.js'
+import { addGameNotices } from './_lib/gameNotices.js'
 import { countdownOf, endCountdowns, gameTimes, scheduleTicks, tokensOf, updateCountdowns } from './_lib/liveActivity.js'
 import { fromQStash, scheduleCallbacks } from './_lib/qstash.js'
 import { admins } from './_lib/admins.js'
@@ -340,7 +341,7 @@ async function ratePrompt(gameId: string) {
       and not exists (select 1 from game_ratings r where r.game_id = ${gameId} and r.user_id = p.user_id)`) as { user_id: string }[]
   await Promise.all(
     players.map((p) =>
-      pushIfAway(p.user_id, { title: '為剛剛的球局評分', body: `「${g.title}」已結束，為這場球局評分，並認識一起打球的球友吧！`, url: '/#/', tag: `rate-${gameId}` }),
+      pushIfAway(p.user_id, { title: '為剛剛的球局評分', body: `「${g.title}」已結束，為這場球局評分，並認識一起打球的球友吧！`, url: '/#/notifications', tag: `rate-${gameId}` }),
     ),
   )
 }
@@ -401,9 +402,13 @@ const actions: Record<string, Handler> = {
     if (moved) {
       const players = await sql`select user_id from game_players where game_id = ${id} and user_id <> ${me}`
       const when = `${Number(g.date.slice(5, 7))}/${Number(g.date.slice(8))} ${g.startTime}–${g.endTime}`
-      await notifyPlayers(players.map((p) => p.user_id as string), {
-        title: '球局異動', body: `「${g.title}」改為 ${when}，請與發起者確認時間與地點`, url: `/#/game/${id}`, tag: `game-${id}`,
-      })
+      const ids = players.map((p) => p.user_id as string)
+      await Promise.all([
+        addGameNotices(ids, id, 'changed', g.title, when),
+        notifyPlayers(ids, {
+          title: '球局異動', body: `「${g.title}」改為 ${when}，請與發起者確認時間與地點`, url: `/#/game/${id}`, tag: `game-${id}`,
+        }),
+      ])
     }
   },
 
@@ -420,9 +425,12 @@ const actions: Record<string, Handler> = {
     await endCountdowns(tokens, countdown, true)
     // 球局已取消: the game is gone from their app, so a push is the only way they hear of it
     const g = rows[0] as { title: string; date: string; start_time: string }
-    await notifyPlayers(players.map((p) => p.user_id as string), {
-      title: '球局已取消', body: `「${g.title}」（${Number(g.date.slice(5, 7))}/${Number(g.date.slice(8))} ${g.start_time}）已被發起人取消`, url: '/#/', tag: `game-${id}`,
-    })
+    const ids = players.map((p) => p.user_id as string)
+    const when = `${Number(g.date.slice(5, 7))}/${Number(g.date.slice(8))} ${g.start_time}`
+    await Promise.all([
+      addGameNotices(ids, id, 'cancelled', g.title, when),
+      notifyPlayers(ids, { title: '球局已取消', body: `「${g.title}」（${when}）已被發起人取消`, url: '/#/notifications', tag: `game-${id}` }),
+    ])
   },
 
   async joinGame(me, a) {

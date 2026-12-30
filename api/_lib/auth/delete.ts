@@ -11,6 +11,7 @@
 import { db } from '../db.js'
 import { removePhoto } from '../photos.js'
 import { notifyPlayers } from '../push.js'
+import { addGameNotices } from '../gameNotices.js'
 import { countdownOf, endCountdowns, tokensOf } from '../liveActivity.js'
 import { deviceCookie, json, readDevice } from '../session.js'
 
@@ -69,14 +70,13 @@ export async function POST(request: Request): Promise<Response> {
   await Promise.all([
     ...photos.map(removePhoto),
     ...countdowns.map((c) => endCountdowns(c.tokens, c.state, true)),
-    ...cancelled.map((c) =>
-      notifyPlayers([c.user_id], {
-        title: '球局已取消',
-        body: `「${c.title}」（${Number(c.date.slice(5, 7))}/${Number(c.date.slice(8))} ${c.start_time}）因發起人刪除帳號而取消`,
-        url: '/#/',
-        tag: `game-${c.game_id}`,
-      }),
-    ),
+    ...cancelled.flatMap((c) => {
+      const when = `${Number(c.date.slice(5, 7))}/${Number(c.date.slice(8))} ${c.start_time}`
+      return [
+        addGameNotices([c.user_id], c.game_id, 'host_deleted', c.title, when),
+        notifyPlayers([c.user_id], { title: '球局已取消', body: `「${c.title}」（${when}）因發起人刪除帳號而取消`, url: '/#/notifications', tag: `game-${c.game_id}` }),
+      ]
+    }),
   ])
 
   const rest = device.accounts.filter((a) => a.userId !== me)

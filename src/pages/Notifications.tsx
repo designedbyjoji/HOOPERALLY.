@@ -4,11 +4,12 @@ import { Link } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import { deleteNotification, markNotificationsSeen, notiSeenAt, notificationsOf, useNotificationsChanged, type Notification } from '../lib/notifications'
 import { haptic } from '../lib/haptics'
-import { FigmaTrash } from '../components/Icons'
+import { FigmaTrash, IconBall, IconCalendar, IconClose } from '../components/Icons'
+import { askToRate } from '../components/RatingPrompts'
 import { timeAgo } from '../lib/utils'
 import { Avatar, PageHead, useUI } from '../components/ui'
 
-/** 通知: friend requests, game invites and players joining your games, newest first. */
+/** 通知: friend requests, game invites, players joining your games, games changed or cancelled, games to rate, 賽事刊登 reviews; newest first. */
 export function Notifications() {
   const { db, acceptFriend } = useStore()
   const me = useMe()
@@ -72,7 +73,7 @@ export function Notifications() {
         <p className="chat-empty">
           還沒有通知。
           <br />
-          有人加你好友、接受你的好友邀請、邀請你打球或加入你的球局，或你刊登的賽事有審核結果，都會出現在這裡。
+          有人加你好友、接受你的好友邀請、邀請你打球或加入你的球局、球局異動或取消、球局結束後的評分，或你刊登的賽事有審核結果，都會出現在這裡。
         </p>
       ) : (
         groups.map((g) => {
@@ -91,21 +92,35 @@ export function Notifications() {
                   <div className="noti-list">
                     {g.items.map((n) => {
                       const fresh = n.at > seenBefore
+                      const to = linkOf(n, db.games)
+                      const body = (
+                        <>
+                          {n.kind === 'event' ? (
+                            <img className="noti-event-pic" src={n.event.image} alt="" />
+                          ) : n.kind === 'game' || n.kind === 'rate' ? (
+                            <span className="noti-icon" aria-hidden>
+                              {n.kind === 'rate' ? <IconBall width={26} height={26} /> : n.notice.kind === 'changed' ? <IconCalendar width={26} height={26} /> : <IconClose width={26} height={26} />}
+                            </span>
+                          ) : (
+                            <Avatar user={n.user} size={52} />
+                          )}
+                          <p className="noti-text">
+                            {n.kind === 'event' ? <EventLine n={n} /> : n.kind === 'game' ? <GameLine n={n} /> : n.kind === 'rate' ? <RateLine n={n} /> : <><b>{n.user.displayName}</b> {line(n)}</>}
+                            {n.at > 0 && <time dateTime={new Date(n.at).toISOString()}>{timeAgo(n.at)}</time>}
+                          </p>
+                          {fresh && <i className="unread-dot" aria-label="新通知" />}
+                        </>
+                      )
                       return (
                         <SwipeRow key={n.id} open={swiped === n.id} leaving={leaving.has(n.id)} onOpen={(o) => setSwiped(o ? n.id : null)} onDelete={() => remove(n)}>
                         <div className={'noti-card' + (fresh ? ' unread' : '')}>
-                          <Link to={linkOf(n)} className="noti-main">
-                            {n.kind === 'event' ? (
-                              <img className="noti-event-pic" src={n.event.image} alt="" />
-                            ) : (
-                              <Avatar user={n.user} size={52} />
-                            )}
-                            <p className="noti-text">
-                              {n.kind === 'event' ? <EventLine n={n} /> : <><b>{n.user.displayName}</b> {line(n)}</>}
-                              {n.at > 0 && <time dateTime={new Date(n.at).toISOString()}>{timeAgo(n.at)}</time>}
-                            </p>
-                            {fresh && <i className="unread-dot" aria-label="新通知" />}
-                          </Link>
+                          {n.kind === 'rate' ? (
+                            <button type="button" className="noti-main" onClick={() => askToRate(n.game.id)}>{body}</button>
+                          ) : to ? (
+                            <Link to={to} className="noti-main">{body}</Link>
+                          ) : (
+                            <div className="noti-main">{body}</div>
+                          )}
                           {n.kind === 'friend' && (
                             <button type="button" className="glass-chip noti-accept" disabled={busy === n.id} onClick={() => accept(n)}>
                               接受
@@ -214,10 +229,24 @@ function groupOf(at: number, now = new Date()): string {
   return '更早'
 }
 
-function linkOf(n: Notification): string {
+/** Where tapping it goes; null for a cancelled game (nothing left to open). 球局評分 opens its card instead. */
+function linkOf(n: Notification, games: { id: string }[]): string | null {
   // 退回修改 opens the form filled in with what they sent; the rest, their listings
   if (n.kind === 'event') return n.event.status === 'rejected' ? `/me/events/${n.event.id}/edit` : '/me/events'
+  if (n.kind === 'game') return n.notice.kind === 'changed' && games.some((g) => g.id === n.notice.gameId) ? `/game/${n.notice.gameId}` : null
+  if (n.kind === 'rate') return null
   return n.kind === 'friend' || n.kind === 'accepted' ? `/user/${n.user.id}` : `/game/${n.game.id}`
+}
+
+/** 球局異動 / 球局已取消: the same words as the push. */
+function GameLine({ n }: { n: Extract<Notification, { kind: 'game' }> }) {
+  const { kind, title, detail } = n.notice
+  if (kind === 'changed') return <><b>球局異動</b> 「{title}」改為 {detail}，請與發起者確認時間與地點</>
+  return <><b>球局已取消</b> 「{title}」（{detail}）{kind === 'host_deleted' ? '因發起人刪除帳號而取消' : '已被發起人取消'}</>
+}
+
+function RateLine({ n }: { n: Extract<Notification, { kind: 'rate' }> }) {
+  return <><b>為剛剛的球局評分</b> 「{n.game.title}」已結束，為這場球局評分，並認識一起打球的球友吧！</>
 }
 
 /** 賽事刊登's review: 刊登成功, 需要修改 with the admin's 修改建議, or 下架 with the reason. */
@@ -240,7 +269,7 @@ function EventLine({ n }: { n: Extract<Notification, { kind: 'event' }> }) {
   )
 }
 
-function line(n: Exclude<Notification, { kind: 'event' }>): string {
+function line(n: Exclude<Notification, { kind: 'event' | 'game' | 'rate' }>): string {
   switch (n.kind) {
     case 'friend':
       return '想加你為好友'

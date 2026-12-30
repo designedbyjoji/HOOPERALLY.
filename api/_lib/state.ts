@@ -164,6 +164,8 @@ export interface State {
   ratedGames: string[]
   /** 評價我們: whether to ask the signed-in user now (after their 3rd 球局評分; then every 90 days until they say they like it). */
   appReviewDue: boolean
+  /** 通知 of games that changed or were cancelled (the last 30 days), newest first. */
+  gameNotices: unknown[]
 }
 
 export async function loadState(me: string, opts: { shoeModels?: boolean } = {}): Promise<State | null> {
@@ -256,6 +258,12 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
        from users where id = $1`,
       [me],
     ),
+    sql.query(
+      `select id, game_id as "gameId", kind, title, detail, ${MS('created_at')} as at
+       from game_notices where user_id = $1 and created_at > now() - interval '30 days'
+       order by created_at desc limit 60`,
+      [me],
+    ),
   ]
   if (opts.shoeModels) {
     queries.push(
@@ -265,7 +273,7 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
       ),
     )
   }
-  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, threadSettings, rated, review, shoeModels] =
+  const [users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, threadSettings, rated, review, gameNotices, shoeModels] =
     await sql.transaction(queries, { readOnly: true })
 
   if (!users.some((u) => (u as { id: string }).id === me)) return null // account no longer exists
@@ -288,6 +296,6 @@ export async function loadState(me: string, opts: { shoeModels?: boolean } = {})
   const appReviewDue = !!(review as { due: boolean }[])[0]?.due
   return {
     me, users, courts, games, friendships, messages, results, playlists, favoriteCourts, shoes, cards, events, myEvents, blocked, threadSettings,
-    ratedGames, appReviewDue, ...(shoeModels ? { shoeModels } : {}),
+    ratedGames, appReviewDue, gameNotices, ...(shoeModels ? { shoeModels } : {}),
   }
 }

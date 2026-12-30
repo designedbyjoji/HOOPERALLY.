@@ -5,13 +5,18 @@
  * - a host sent a game to the user in chat (邀請加入球局)
  * - someone joined a game the user hosts
  * - an admin reviewed one of the user's 賽事刊登: 刊登成功, 退回修改 (with the 修改建議), or 下架
+ * - a game the user is in changed day, time or place (球局異動), or was cancelled: kept by the server (db.gameNotices),
+ *   as a cancelled game leaves nothing else behind
+ * - 球局評分: a game the user played in (with someone else) ended 30 minutes ago or more, in the last 7 days, and
+ *   they haven't rated or closed it yet (gone once they do, like a friend request once accepted)
  * Whether they were seen is remembered per device, as the newest time the user has looked at the list
  * (the server keeps no read receipts, like chats: src/lib/unread.ts). 刪除 (swipe left) hides one, on this
  * device too: nothing is stored for a notification, so there is nothing to delete on the server.
  */
 import { useEffect, useSyncExternalStore } from 'react'
-import type { DB, Game, MyEventListing, User } from '../types'
+import type { DB, Game, GameNotice, MyEventListing, User } from '../types'
 import { userOf } from './selectors'
+import { gameEnd } from './utils'
 
 export type Notification =
   | { kind: 'friend'; id: string; at: number; user: User }
@@ -19,6 +24,13 @@ export type Notification =
   | { kind: 'invite'; id: string; at: number; user: User; game: Game }
   | { kind: 'joined'; id: string; at: number; user: User; game: Game }
   | { kind: 'event'; id: string; at: number; event: MyEventListing }
+  | { kind: 'game'; id: string; at: number; notice: GameNotice }
+  | { kind: 'rate'; id: string; at: number; game: Game }
+
+/** 球局評分: in 通知 from this long after the game ends (as the push, api/action.ts RATE_PUSH_AFTER_S)… */
+const RATE_AFTER_MS = 30 * 60_000
+/** …until this long after it (as RatingPrompts' RATE_WITHIN_MS). */
+const RATE_WITHIN_MS = 7 * 86_400_000
 
 /** Older ones drop off the list. */
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000
@@ -55,6 +67,14 @@ export function notificationsOf(db: DB, meId: string, now = Date.now()): Notific
   for (const event of db.myEvents ?? []) {
     if (event.status === 'pending' || !event.reviewedAt) continue
     out.push({ kind: 'event', id: `e:${event.id}:${event.status}`, at: event.reviewedAt, event })
+  }
+  for (const notice of db.gameNotices ?? []) out.push({ kind: 'game', id: `g:${notice.id}`, at: notice.at, notice })
+  if (db.ratedGames) {
+    for (const game of db.games) {
+      if (!game.playerIds.includes(meId) || game.playerIds.length < 2 || db.ratedGames.includes(game.id)) continue
+      const at = gameEnd(game).getTime() + RATE_AFTER_MS
+      if (at <= now && now - at < RATE_WITHIN_MS) out.push({ kind: 'rate', id: `r:${game.id}`, at, game })
+    }
   }
   const gone = deletedOf(meId)
   return out
