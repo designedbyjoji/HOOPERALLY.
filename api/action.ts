@@ -340,7 +340,7 @@ async function ratePrompt(gameId: string) {
       and not exists (select 1 from game_ratings r where r.game_id = ${gameId} and r.user_id = p.user_id)`) as { user_id: string }[]
   await Promise.all(
     players.map((p) =>
-      pushIfAway(p.user_id, { title: '為剛剛的球局評分', body: `「${g.title}」已結束，花幾秒為這場球局評分，並認識一起打球的球友。`, url: '/#/', tag: `rate-${gameId}` }),
+      pushIfAway(p.user_id, { title: '為剛剛的球局評分', body: `「${g.title}」已結束，為這場球局評分，並認識一起打球的球友吧！`, url: '/#/', tag: `rate-${gameId}` }),
     ),
   )
 }
@@ -402,7 +402,7 @@ const actions: Record<string, Handler> = {
       const players = await sql`select user_id from game_players where game_id = ${id} and user_id <> ${me}`
       const when = `${Number(g.date.slice(5, 7))}/${Number(g.date.slice(8))} ${g.startTime}–${g.endTime}`
       await notifyPlayers(players.map((p) => p.user_id as string), {
-        title: '球局有異動', body: `「${g.title}」改為 ${when}，請確認時間與地點`, url: `/#/game/${id}`, tag: `game-${id}`,
+        title: '球局異動', body: `「${g.title}」改為 ${when}，請與發起者確認時間與地點`, url: `/#/game/${id}`, tag: `game-${id}`,
       })
     }
   },
@@ -452,7 +452,7 @@ const actions: Record<string, Handler> = {
       // Awaited: a serverless function may be frozen as soon as it responds. pushTo never throws.
       await pushTo(state.host, {
         title: state.name ?? 'HOOPERALLY.',
-        body: `加入了你的球局：${state.title}`,
+        body: `加入你的球局：${state.title}`,
         url: '/#/notifications',
         tag: `join-${id}`,
       })

@@ -132,7 +132,7 @@ export async function POST(request: Request): Promise<Response> {
         where id = ${id} returning user_id, title`
       if (!ev) return json({ ok: false, error: '找不到這則刊登' }, { status: 404 })
       const text = {
-        approved: `「${ev.title}」已經刊登在首頁「打個比賽？」`,
+        approved: `「${ev.title}」已經刊登在首頁`,
         rejected: `「${ev.title}」需要修改後再送出` + (note ? `：${note}` : ''),
         ended: `「${ev.title}」已從首頁下架` + (note ? `：${note}` : ''),
       }[status]!
