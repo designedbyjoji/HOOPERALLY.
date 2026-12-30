@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { useMe, useStore, useUser } from '../lib/store'
+import { useFresh, useMe, useStore, useUser } from '../lib/store'
 import { statsOf, userOf } from '../lib/selectors'
 import { formatTime, gameChip, threadKeyOf, timeAgo } from '../lib/utils'
 import { markThreadSeen, seenAt, setThreadUnread, useSeen } from '../lib/unread'
@@ -13,7 +13,7 @@ import { FigmaTrash, IconBack, IconClose, IconMore, IconSearch, IconSend } from 
 import { ReportUserSheet } from '../components/ReportUser'
 import { ShareSheet } from '../components/ShareGame'
 import { haptic } from '../lib/haptics'
-import { ChatSkeleton } from '../components/Loader'
+import { ChatSkeleton, ThreadsSkeleton } from '../components/Loader'
 import { CardViewer } from '../components/KeptCards'
 
 /**
@@ -24,7 +24,7 @@ import { CardViewer } from '../components/KeptCards'
 export function ChatList() {
   return (
     <div className="chat-shell">
-      <ThreadPane />
+      <ThreadPane wait />
       <section className="chat-main chat-main-empty">
         <p>選擇一位球友開始聊天</p>
       </section>
@@ -92,8 +92,10 @@ export function preview(db: DB, me: User, other: User, m: Message): string {
   return (m.fromId === me.id ? '你：' : '') + m.text
 }
 
-function ThreadPane({ activeId }: { activeId?: string }) {
+/** wait: ask for the newest conversations first, cards of skeleton till then (聊天室 opened on its own) */
+function ThreadPane({ activeId, wait = false }: { activeId?: string; wait?: boolean }) {
   const { db } = useStore()
+  const fresh = useFresh(wait)
   const me = useMe()
   const nav = useNavigate()
   const actions = useThreadActions()
@@ -117,12 +119,14 @@ function ThreadPane({ activeId }: { activeId?: string }) {
         <IconSearch width={26} height={26} strokeWidth={2.2} />
       </label>
 
-      {shown.length === 0 ? (
+      {!fresh ? (
+        <ThreadsSkeleton />
+      ) : shown.length === 0 ? (
         <p className="chat-empty">
           {query ? '找不到符合的對話。' : <>還沒有對話。<br />在球局頁按「詢問細節」，或到好友頁私訊球友。</>}
         </p>
       ) : (
-        <div className="thread-cards">
+        <div className={'thread-cards' + (wait ? ' fresh-in' : '')}>
           {shown.map((t) => {
             const unread = seen !== null && t.lastIn > (seen[t.key] ?? 0)
             return (
@@ -217,26 +221,12 @@ function useThreadActions() {
 
 /* ---------- one conversation ---------- */
 
-/** The longest the skeleton waits for the newest messages; past it, what's here is shown. */
-const FRESH_WAIT_MS = 2500
-
 /**
  * Opening a conversation asks the server for the newest messages first, with the chat skeleton till
- * they're in (or FRESH_WAIT_MS has passed): the conversation then opens complete and fades in.
+ * they're in: the conversation then opens complete and fades in.
  */
 function Conversation({ userId }: { userId: string }) {
-  const { refresh } = useStore()
-  const [fresh, setFresh] = useState(false)
-  useEffect(() => {
-    let live = true
-    const done = () => live && setFresh(true)
-    const t = setTimeout(done, FRESH_WAIT_MS)
-    refresh().catch(() => null).finally(done)
-    return () => {
-      live = false
-      clearTimeout(t)
-    }
-  }, [refresh])
+  const fresh = useFresh()
   if (!fresh) return <section className="chat-main"><ChatSkeleton /></section>
   return <ConversationView userId={userId} />
 }

@@ -630,6 +630,31 @@ export function useUserSearch(q: string): User[] | null {
   return query && found?.q === query ? found.users : null
 }
 
+/** The longest a page waits for the newest data before showing what's here. */
+const FRESH_WAIT_MS = 2500
+
+/**
+ * A page that shows the newest data (a conversation, 好友, 聊天室): asks the server once when it opens
+ * and is false until the answer is in (or FRESH_WAIT_MS has passed), for a skeleton till then.
+ * Pass false to skip waiting.
+ */
+export function useFresh(wanted = true): boolean {
+  const { refresh } = useStore()
+  const [fresh, setFresh] = useState(!wanted)
+  useEffect(() => {
+    if (!wanted) return
+    let live = true
+    const done = () => live && setFresh(true)
+    const t = setTimeout(done, FRESH_WAIT_MS)
+    refresh().catch(() => null).finally(done)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [refresh, wanted])
+  return fresh
+}
+
 /** Signed-in user; only call on routes guarded by RequireAuth. */
 export function useMe(): User {
   const { me } = useStore()

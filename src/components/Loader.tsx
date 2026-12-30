@@ -197,6 +197,67 @@ export function ChatSkeleton() {
   )
 }
 
+/** 好友 / search results: rows of an avatar and two lines, like .person-row. */
+export function PeopleSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="skel-people" role="status" aria-label="載入中">
+      {Array.from({ length: rows }, (_, i) => (
+        <div className="skel-person" key={i}>
+          <Skel w={42} h={42} round />
+          <div className="skel-lines">
+            <Skel w={`${[46, 38, 54, 42][i % 4]}%`} h={15} />
+            <Skel w={`${[28, 34, 24, 30][i % 4]}%`} h={11} />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** 聊天室 list: conversation cards, an avatar, a name and the last line. */
+export function ThreadsSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="thread-cards" role="status" aria-label="載入中">
+      {Array.from({ length: rows }, (_, i) => (
+        <div className="thread-card skel-thread" key={i}>
+          <Skel w={56} h={56} round />
+          <div className="skel-lines">
+            <Skel w={`${[44, 36, 52, 40][i % 4]}%`} h={16} />
+            <Skel w={`${[78, 64, 70, 58][i % 4]}%`} h={12} />
+          </div>
+          <Skel w={34} h={12} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** 分享球局 search: round avatars with a name under each, like .share-grid. */
+export function ShareSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <ul className="share-grid" role="status" aria-label="載入中">
+      {Array.from({ length: count }, (_, i) => (
+        <li key={i} className="skel-share">
+          <Skel w={72} h={72} round />
+          <Skel w={56} h={13} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** 球局資訊 while a shared game is fetched: its title, the card, the button. */
+export function GameSkeleton() {
+  return (
+    <div className="skel-game" role="status" aria-label="載入中">
+      <Skel w="62%" h={26} />
+      <Skel w="40%" h={14} />
+      <Skel w="100%" h={300} />
+      <Skel w="100%" h={52} />
+    </div>
+  )
+}
+
 /** True when the phone asks for less motion: the animations then end at once. */
 export function lessMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches

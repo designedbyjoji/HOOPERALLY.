@@ -2,7 +2,7 @@ import { ReportUserSheet } from '../components/ReportUser'
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { PRESET_LOCATIONS, useMe, useStore, useUser, useUserSearch } from '../lib/store'
+import { PRESET_LOCATIONS, useFresh, useMe, useStore, useUser, useUserSearch } from '../lib/store'
 import type { UserLocation } from '../lib/store'
 import { friendsOf, friendStatus, incomingRequests, recruitingHostedBy, statsOf } from '../lib/selectors'
 import { GENDER_LABEL, INTENSITY_EN, INTENSITY_LABEL } from '../lib/utils'
@@ -21,7 +21,7 @@ import { AboutDevSheet, BlockedSheet, LiveActivitiesSheet } from '../components/
 import { hasLiveActivities, setLiveAll, useLivePrefs } from '../lib/livePrefs'
 import { isNative, SITE_ORIGIN } from '../lib/native'
 import { currentPosition } from '../lib/geo'
-import { ProfileSkeleton } from '../components/Loader'
+import { PeopleSkeleton, ProfileSkeleton } from '../components/Loader'
 import { hostRating, IconThumbUp, openAppReview } from '../components/RatingPrompts'
 
 /* ---------- shared pieces ---------- */
@@ -675,6 +675,9 @@ export function Friends() {
   // which knows every player (the app only has those who concern you).
   const found = useUserSearch(q)
   const others = (found ?? []).filter((u) => u.id !== me.id && friendStatus(db, me.id, u.id) === 'none')
+  // the newest friends and requests first, with rows of skeleton till then
+  const fresh = useFresh()
+  const searching = !!q.trim() && found === null
 
   return (
     <div className="set-page">
@@ -695,6 +698,10 @@ export function Friends() {
           <IconSearch width={26} height={26} strokeWidth={2.2} />
         </label>
 
+        {!fresh ? (
+          <section className="section"><PeopleSkeleton rows={5} /></section>
+        ) : (
+        <div className="fresh-in">
         {requests.length > 0 && (
           <section className="section">
             <h2 className="section-title">好友邀請</h2>
@@ -723,7 +730,16 @@ export function Friends() {
           )}
         </section>
 
-        {others.length > 0 && (
+        </div>
+        )}
+
+        {fresh && searching && (
+          <section className="section">
+            <h2 className="section-title">其他球友</h2>
+            <PeopleSkeleton rows={3} />
+          </section>
+        )}
+        {fresh && others.length > 0 && (
           <section className="section">
             <h2 className="section-title">其他球友</h2>
             {others.map((u) => (

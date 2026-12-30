@@ -6,6 +6,7 @@ import { rememberReturn } from '../lib/returnTo'
 import { GameInfoCard } from '../components/GameInfoCard'
 import type { CardHost } from '../components/GameInfoCard'
 import { Empty } from '../components/ui'
+import { GameSkeleton } from '../components/Loader'
 import { IconBack } from '../components/Icons'
 import { apiUrl } from '../lib/native'
 
@@ -61,9 +62,9 @@ export function PublicGame({ id }: { id: string }) {
         {error ? (
           <Empty>{error === '找不到這個球局' ? '這個球局不存在或已被取消。' : error}</Empty>
         ) : !data ? (
-          <p className="pg-wait">讀取球局中…</p>
+          <GameSkeleton />
         ) : (
-          <>
+          <div className="fresh-in gd-body-in">
             <GameInfoCard game={data.game} court={data.court} host={data.host} joined={data.joined} />
             <div className="gd-actions">
               {past ? (
@@ -75,7 +76,7 @@ export function PublicGame({ id }: { id: string }) {
               )}
             </div>
             {!past && <p className="pg-note">加入 HOOPERALLY. 就能報名球局、聯絡發起人。</p>}
-          </>
+          </div>
         )}
       </div>
     </div>

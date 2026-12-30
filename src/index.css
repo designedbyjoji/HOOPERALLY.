@@ -3914,7 +3914,6 @@ a.bento:hover .bento-go, .bento-links a:hover .bento-go { gap: 9px; background: 
 .gd-people-static:active { transform: none; }
 span.gd-host-chip { cursor: default; }
 span.gd-host-chip:hover { background-color: transparent; }
-.pg-wait { padding: 48px 0; text-align: center; color: rgb(255 255 255 / .7); letter-spacing: .1em; }
 .pg-note { margin: -8px 0 0; text-align: center; font-size: 12.5px; color: rgb(255 255 255 / .6); letter-spacing: .06em; }
 
 /* 確認資料: every item opens its step (編輯球局 starts here) */
@@ -5545,6 +5544,17 @@ html:has(.gc-page) .toast { top: calc(max(14px, env(safe-area-inset-top)) + 58px
 .skel-chat-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .skel-bubble { border-radius: 18px; }
 .skel-bubble.mine { align-self: flex-end; }
+.skel-lines { display: flex; flex-direction: column; gap: 8px; flex: 1; min-width: 0; }
+.skel-people { display: flex; flex-direction: column; }
+.skel-person { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.skel-thread { pointer-events: none; }
+.skel-share { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.skel-game { display: flex; flex-direction: column; gap: 12px; }
+.skel-game > .skel:nth-child(3) { margin-top: 14px; border-radius: 16px; }
+.skel-game > .skel:last-child { margin-top: 10px; border-radius: 999px; }
+/* lists, once their newest data is in */
+.fresh-in { animation: pf-fade .3s ease-out; }
+.gd-body-in { display: flex; flex-direction: column; gap: 22px; }
 /* 球友檔案: once the skeleton is done, what's under the header fades in */
 .up-loaded > .page { animation: fade-in .35s ease-out; } /* no fill: a kept transform would pin its sheets to the page */
 /* a conversation, once its newest messages are in */
@@ -5552,7 +5562,7 @@ html:has(.gc-page) .toast { top: calc(max(14px, env(safe-area-inset-top)) + 58px
 
 /* less motion: no dribbling or drawing; everything is just there */
 @media (prefers-reduced-motion: reduce) {
-  .wm-dot, .bounce i, .skel, .up-loaded > .page, .chat-main.cv-loaded, .court-line, .hd-ball, .hd-net, .just-joined .seats > .seat { animation: none; }
+  .wm-dot, .bounce i, .skel, .up-loaded > .page, .chat-main.cv-loaded, .fresh-in, .court-line, .hd-ball, .hd-net, .just-joined .seats > .seat { animation: none; }
   .court-line { stroke-dashoffset: 0; }
   .rally-working .court-ball, .rally-working .court-shadow { animation: none; opacity: 1; }
   .rally-done .court-ball, .rally-done .court-ripple { animation: none; }

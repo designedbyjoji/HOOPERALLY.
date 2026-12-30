@@ -10,7 +10,7 @@ import { gameUrl } from '../lib/returnTo'
 import type { Game, User } from '../types'
 import { Avatar, useUI } from './ui'
 import { FigmaCheck, IconSearch, IconSend } from './Icons'
-import { Bounce } from './Loader'
+import { Bounce, ShareSkeleton } from './Loader'
 
 export const IconShareOut = () => (
   <svg width={22} height={24} viewBox="0 0 22 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -155,7 +155,10 @@ export function ShareSheet({ onSend, sentText = (n) => `已分享給 ${n} 位球
           <IconSearch width={20} height={20} />
         </label>
 
-        {shown.length === 0 ? (
+        {shown.length === 0 && query && found === null ? (
+          // still asking the server: nothing here yet isn't 找不到
+          <ShareSkeleton />
+        ) : shown.length === 0 ? (
           <p className="share-empty">{query ? `找不到「${q.trim()}」` : emptyHint}</p>
         ) : (
           <ul className="share-grid">
