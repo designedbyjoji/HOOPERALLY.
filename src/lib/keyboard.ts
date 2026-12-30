@@ -66,16 +66,23 @@ function watchNativeKeyboard() {
   Keyboard.addListener('keyboardWillShow', (info) => {
     kb = info.keyboardHeight
     update()
-    // iOS no longer scrolls the field being typed in into view: do it, if the keyboard covers it
+    // iOS no longer scrolls the field being typed in into view: do it, if the keyboard still covers it once
+    // the page has settled (the chat shrinks over .32 s, index.css). Not in the chat or a sheet: they already
+    // sit above the keyboard, and scrolling the page there would push the chat's header off and leave a gap.
     setTimeout(() => {
       const el = document.activeElement as HTMLElement | null
       if (!el || !/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !el.isContentEditable) return
+      if (el.closest('.chat-main, .sheet-backdrop, .share-backdrop')) return
       const r = el.getBoundingClientRect()
       if (r.bottom > window.innerHeight - kb - 12) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-    }, 60)
+    }, 380)
   })
   Keyboard.addListener('keyboardWillHide', () => {
     kb = 0
     update()
   })
+  // the page never stays pushed up in the chat (a stray scroll there leaves a gap above the keyboard)
+  window.addEventListener('scroll', () => {
+    if (window.scrollY && document.querySelector('.chat-main')) window.scrollTo(0, 0)
+  }, { passive: true })
 }
