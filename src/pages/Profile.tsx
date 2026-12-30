@@ -10,6 +10,7 @@ import { pushSupport } from '../lib/push'
 import { isAdmin } from '../lib/admin'
 import type { Gender, Intensity, Position, User } from '../types'
 import lineLogo from '../assets/LINE.svg'
+import adminLabel from '../assets/icons/admin-label.svg'
 import { Avatar, Empty, PageHead, TopBar, useUI } from '../components/ui'
 import { DistrictMenu } from '../components/DistrictMenu'
 import { ShareProfileButton } from '../components/ShareProfile'
@@ -66,6 +67,8 @@ export function PlayerCard({ user, location, linkable = false, own = linkable, d
           <h2 className="me-name">
             <span className="ellipsis">{user.displayName}</span>
             {own && <ProviderMark provider={user.provider} />}
+            {/* the owner's accounts, as others see them: unexplained on purpose, so no alt or title */}
+            {!own && isAdmin(user.id) && <img className="me-admin" src={adminLabel} alt="" draggable={false} />}
           </h2>
           <span className="me-handle ellipsis">@{user.handle}</span>
           {location && <span className="me-loc"><IconPinSolid width={12} height={17} /> {location}</span>}
