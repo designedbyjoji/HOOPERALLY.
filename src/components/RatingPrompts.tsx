@@ -45,20 +45,23 @@ if (typeof document !== 'undefined') {
   })
 }
 
-/** The latest game `meId` played in that ended in the last 7 days, had someone else in it and isn't rated yet. */
+/**
+ * The game to ask about: the latest one `meId` played in that has ended (in the last 7 days, with someone else in
+ * it), unless that one is already rated or closed. Older games are never asked about, even when not rated.
+ */
 function gameToRate(db: DB, meId: string, now: number, skip: Set<string>): Game | null {
   if (!db.ratedGames) return null // a server from before 球局評分
-  const rated = new Set(db.ratedGames)
-  let best: Game | null = null
-  let bestEnd = 0
+  let latest: Game | null = null
+  let latestEnd = 0
   for (const g of db.games) {
-    if (!g.playerIds.includes(meId) || g.playerIds.length < 2 || rated.has(g.id) || skip.has(g.id)) continue
+    if (!g.playerIds.includes(meId) || g.playerIds.length < 2) continue
     const end = gameEnd(g).getTime()
-    if (end > now || now - end > RATE_WITHIN_MS || end < bestEnd) continue
-    best = g
-    bestEnd = end
+    if (end > now || now - end > RATE_WITHIN_MS || end < latestEnd) continue
+    latest = g
+    latestEnd = end
   }
-  return best
+  if (!latest || db.ratedGames.includes(latest.id) || skip.has(latest.id)) return null
+  return latest
 }
 
 /** The clock, ticking every minute: a game ending while the app is open is asked about then. */
@@ -346,8 +349,8 @@ function MeetPlayersCard({ game, players, preview, onClose }: { game: Game; play
           const on = picked.has(u.id)
           return (
             <li key={u.id}>
-              <span className="rp-name ellipsis">{u.displayName}</span>
               <Avatar user={u} size={44} />
+              <span className="rp-name ellipsis">{u.displayName}</span>
               {status === 'friends' ? (
                 <span className="rp-mark is-friend" title="已是好友" aria-label="已是好友"><IconFriendCheck /></span>
               ) : status === 'outgoing' ? (
