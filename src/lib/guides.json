@@ -1,0 +1,54 @@
+{
+  "card": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/card-ZiMlgaPYqYAMDvz1A0sVuyZtDhiinG.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/card-dh4fZ5ZHtyT5ROgelomP1iPiYvINRT.jpg"
+  },
+  "chat": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/chat-SPRkiiGfvEqRFfOO89IcCxGEthbkOm.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/chat-Y1VlE3C56BzC0pPbu67xODY36dhVyg.jpg"
+  },
+  "clipboard": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/clipboard-n8RqIL9hnhLBjBH74L9kHhE6Lkm0c3.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/clipboard-LtIv7E74vzIzZt8IOXNGhXkUOt5sUf.jpg"
+  },
+  "courts": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/courts-XYodKdRomW8xHcZRvG7yPoG2AQFCNe.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/courts-d7a7pDv6wOnLQlDKp8oIYKF79EkhSM.jpg"
+  },
+  "create-game": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/create-game-xWETkLhi1NyMwbnFR6aNaXGBfA3YGN.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/create-game-j2bVFoh66NPwob1LCDrItuqg7mfQrU.jpg"
+  },
+  "events": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/events-6j6CWZuaX5PFWzh0Z8e23wZYh7tFfC.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/events-EPnF1Yit3KEoeKr2iQtaa8jssP4Tuz.jpg"
+  },
+  "find-game": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/find-game-u4gZi3Rx5XfUmtlx3YNHRGQCU0u47L.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/find-game-SsnK4ngtRSRABHCTB0NMPs58ggWfkQ.jpg"
+  },
+  "friends": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/friends-zN8de9V3EAoNLE69BovgqlDeumfAbR.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/friends-uozsbLdZpk9OJPChv3BGM7EwCKlhWW.jpg"
+  },
+  "gamecam": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/gamecam-aFqMqPTNKp4dZB1cEPPypNRkoRkevE.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/gamecam-88NKEjHSC8fmXQCWOGTJfncvmDT3q2.jpg"
+  },
+  "records": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/records-fXhwDdfrl7pYFyDn9kZ42aJFR0kl9c.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/records-wCys6UVASnPNSv06kh2cAfOdfEI4Q8.jpg"
+  },
+  "scoreboard": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/scoreboard-0kFd6R1N5BGdlz5DSyRmWru72MUOIz.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/scoreboard-YpaiArXhhDVcjeIylmWJL6irIamAIG.jpg"
+  },
+  "stats": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/stats-0Px7QEoj3EfEbJgKkaZQImzRmXsxEl.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/stats-sLPKoIqbHM3IOrTCSVJHKCBmF7y7pW.jpg"
+  },
+  "teams": {
+    "video": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/teams-3fANaISvxToQOc7EpSCBVvHC7ULXEu.mp4",
+    "poster": "https://uuw9whrgp21dozwf.public.blob.vercel-storage.com/guides/teams-U6jO8Q4sASXNn3oNE3OXrtXz7chw8V.jpg"
+  }
+}

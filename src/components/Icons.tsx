@@ -330,6 +330,12 @@ export const IconAccount = (p: P) => (
     <path fillRule="evenodd" d="M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21ZM12 5.5a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 0 1 0-7.2Zm0 15a8.4 8.4 0 0 1-6.3-2.85c.9-1.95 3.3-3.15 6.3-3.15s5.4 1.2 6.3 3.15A8.4 8.4 0 0 1 12 20.5Z" />
   </svg>
 )
+/** 使用說明: a play mark in a screen */
+export const IconGuide = (p: P) => (
+  <svg width={26} height={26} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden {...p}>
+    <rect x="5" y="1.8" width="14" height="20.4" rx="3.4" /><path d="m10 8.6 5 3.4-5 3.4z" fill="currentColor" strokeWidth="1.2" />
+  </svg>
+)
 export const FigmaVersion = ({ width = 22, height = 25 }: { width?: number; height?: number }) => <SvgFile svg={VERSION} width={width} height={height} />
 export const FigmaAboutDev = ({ width = 28, height = 27 }: { width?: number; height?: number }) => <SvgFile svg={ABOUT_DEV} width={width} height={height} />
 export const FigmaCourt = ({ width = 60 }: { width?: number }) => <img className="svg-file" src={courtPng} width={width} alt="" />

@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "db:migrate": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.development.local scripts/db-migrate.mjs",
     "photos:to-blob": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.development.local scripts/photos-to-blob.mjs",
+    "guides:publish": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.development.local scripts/guide/publish.mjs",
     "app:sync": "npm run build && npx cap sync",
     "app:ios": "npm run app:sync && npx cap open ios",
     "app:android": "npm run app:sync && npx cap open android"

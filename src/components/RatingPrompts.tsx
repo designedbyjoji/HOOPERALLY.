@@ -182,7 +182,7 @@ export function RatingPrompts() {
 /* ---------- the card ---------- */
 
 /** The dark card these share: ✕ top-left, the title in the middle, an optional green ✓ top-right, HOOPERALLY. at the foot. */
-function PromptCard({ title, onClose, ok, children, className = '' }: {
+export function PromptCard({ title, onClose, ok, children, className = '' }: {
   title: string
   onClose: () => void
   /** the ✓: what it does, and whether it can be pressed yet */

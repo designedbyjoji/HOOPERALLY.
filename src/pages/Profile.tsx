@@ -17,7 +17,7 @@ import { ShareProfileButton } from '../components/ShareProfile'
 import { ProfileQr } from '../components/ProfileQr'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { MyShelves, PlayerShelves, usePlayerShown } from '../components/ProfileShelves'
-import { AppleLogo, FigmaBackEnd, FigmaBillboard, FigmaBlock, FigmaCamera, FigmaAboutDev, FigmaContactDev, FigmaCourt, FigmaGear, FigmaInvite, FigmaNotifications, FigmaPrivacy, FigmaTerms, FigmaVersion, IconAccount, IconBack, IconClose, IconMenu, IconMore, IconPinSolid, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
+import { AppleLogo, FigmaBackEnd, FigmaBillboard, FigmaBlock, FigmaCamera, FigmaAboutDev, FigmaContactDev, FigmaCourt, FigmaGear, FigmaInvite, FigmaNotifications, FigmaPrivacy, FigmaTerms, FigmaVersion, IconAccount, IconBack, IconClose, IconGuide, IconMenu, IconMore, IconPinSolid, IconSearch, IconUserPlus, IconWalkie } from '../components/Icons'
 import { AboutDevSheet, BlockedSheet, LiveActivitiesSheet } from '../components/SettingsSheets'
 import { hasLiveActivities, setLiveAll, useLivePrefs } from '../lib/livePrefs'
 import { isNative, SITE_ORIGIN } from '../lib/native'
@@ -225,6 +225,9 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
         </SgGroup>
 
         <SgGroup id="support" title="支援與條款">
+          <Link to="/guide" className="sg-item" onClick={onClose}>
+            <span className="sg-icon"><IconGuide /></span>使用說明
+          </Link>
           <a href={legal('/terms.html')} target="_blank" rel="noreferrer" className="sg-item">
             <span className="sg-icon"><FigmaTerms /></span>服務條款
           </a>
