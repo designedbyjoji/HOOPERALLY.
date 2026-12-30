@@ -190,7 +190,7 @@ function ThreadPane({ activeId, wait = false }: { activeId?: string; wait?: bool
   )
 }
 
-/** 置頂、靜音、刪除對話: from the chat list's long press (and 靜音、刪除 from the conversation's 更多). */
+/** 置頂、靜音、刪除對話: from the chat list's long press (and 靜音 from the conversation's 更多). */
 function useThreadActions() {
   const { setThreadPinned, setThreadMuted, deleteThread } = useStore()
   const { toast, confirm } = useUI()
@@ -519,10 +519,6 @@ function ConversationView({ userId }: { userId: string }) {
           muted={!!setting?.muted}
           onReport={() => { setMoreOpen(false); setReporting({}) }}
           onBlock={onBlock}
-          onDelete={messages.length > 0 && (async () => {
-            setMoreOpen(false)
-            if (await threadActions.remove(other)) nav('/chats')
-          })}
           onMute={() => { setMoreOpen(false); void threadActions.mute(other, !setting?.muted) }}
           onClose={() => setMoreOpen(false)}
         />
@@ -823,15 +819,13 @@ function MessageMenu({ lift: target, mine = false, at, items, onClose }: {
   )
 }
 
-/** 更多: a glass card with who it is about, and what can be done with the player and the conversation. */
-function ChatOptions({ other, blocked, muted, onReport, onBlock, onDelete, onMute, onClose }: {
+/** 更多: a glass sheet with who it is about: 檢舉、封鎖、靜音. (刪除 is in the chat list's long press.) */
+function ChatOptions({ other, blocked, muted, onReport, onBlock, onMute, onClose }: {
   other: User
   blocked: boolean
   muted: boolean
   onReport: () => void
   onBlock: () => void
-  /** false: nothing to delete yet */
-  onDelete: (() => void) | false
   onMute: () => void
   onClose: () => void
 }) {
@@ -846,7 +840,7 @@ function ChatOptions({ other, blocked, muted, onReport, onBlock, onDelete, onMut
     </button>
   )
   return (
-    <div className="sheet-backdrop rp-backdrop" onClick={onClose}>
+    <div className="sheet-backdrop" onClick={onClose}>
       <section className="rp-card co-card" role="dialog" aria-modal="true" aria-labelledby="co-name" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="rp-close co-close" onClick={onClose} aria-label="關閉"><IconClose width={30} height={30} /></button>
         <Avatar user={other} size={84} />
@@ -855,7 +849,6 @@ function ChatOptions({ other, blocked, muted, onReport, onBlock, onDelete, onMut
         <div className="co-actions">
           {action('檢舉帳號', <IconReport />, onReport)}
           {action(blocked ? '解除封鎖' : '封鎖帳號', <FigmaBlock width={25} height={24} />, onBlock, !blocked)}
-          {onDelete && action('刪除聊天記錄', <IconTrash />, onDelete)}
           {action(muted ? '取消靜音' : '靜音', <IconMute />, onMute, false)}
         </div>
       </section>

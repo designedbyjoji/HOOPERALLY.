@@ -2459,7 +2459,7 @@ html.sideways .sb-panel { left: 16px; bottom: 10px; }
   .chat-shell { display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); height: 100dvh; }
   .chat-shell .chat-side, .chat-shell.has-thread .chat-side { display: block; max-width: none; height: 100dvh; overflow-y: auto; margin: 0; padding: 0 28px 32px; }
   .chat-shell .chat-main, .chat-shell:not(.has-thread) .chat-main { display: flex; box-shadow: -10px 0 30px rgb(0 0 0 / .3); }
-  .cv-back { visibility: hidden; }
+  .cv-back:not(.cv-more) { visibility: hidden; }
   .cv-log { padding: 30px 40px 20px; }
   .cv-input { margin: 8px 40px 24px; }
   .cv-bubble { max-width: 60%; }
@@ -6135,8 +6135,13 @@ html.kb-open .rp-card .rp-foot { display: none; }
 @media (prefers-reduced-motion: reduce) { .guide-slide { transition: none; } }
 .gd-hint-btns { width: 100%; margin-top: 10px; }
 
-/* 聊天室 → 更多 (ChatOptions): the 評價我們 card's glass, the player on top and round buttons under them */
+/* 聊天室 → 更多 (ChatOptions): the 評價我們 card's glass, the player on top and round buttons under them.
+   On phones it rises from the bottom edge like the other sheets; on wider screens it sits in the middle */
 .co-card { background: linear-gradient(140deg, rgb(255 255 255 / .06), transparent 40%, rgb(255 255 255 / .02)), rgb(38 38 38 / .94); min-height: 0; align-items: center; padding: 34px 14px 30px; text-align: center; }
+@media (max-width: 767px) {
+  .co-card { width: 100%; max-width: 440px; border-radius: 34px 34px 0 0; padding-bottom: calc(30px + var(--safe-b)); animation: sheet-in .38s cubic-bezier(.32, .72, 0, 1); }
+}
+@media (prefers-reduced-motion: reduce) { .co-card { animation: fade-in .15s; } }
 .co-close { position: absolute; top: 18px; left: 20px; margin: 0; }
 .co-card h2 { max-width: 100%; margin: 16px 0 0; padding: 0 12px; font-size: 24px !important; font-weight: 700; letter-spacing: .04em; }
 .co-card p { margin: 8px 0 0; font-size: 13.5px; letter-spacing: .04em; color: rgb(255 255 255 / .5); }
