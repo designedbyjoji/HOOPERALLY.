@@ -20,6 +20,7 @@
 		9575E845302683A8004C1ED7 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E844302683A6004C1ED7 /* App.swift */; };
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E851302683E0004C1ED7 /* InstagramStories.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E850302683E0004C1ED7 /* InstagramStories.swift */; };
+		A99E1E02302683E0004C1ED7 /* AppReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A99E1E01302683E0004C1ED7 /* AppReview.swift */; };
 		9575E853302683F0004C1ED7 /* GameClip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E852302683F0004C1ED7 /* GameClip.swift */; };
 		C0FFEE00000000000000A002 /* GameCam.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE00000000000000A001 /* GameCam.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
@@ -51,6 +52,7 @@
 		9575E844302683A6004C1ED7 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E850302683E0004C1ED7 /* InstagramStories.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstagramStories.swift; sourceTree = "<group>"; };
+		A99E1E01302683E0004C1ED7 /* AppReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReview.swift; sourceTree = "<group>"; };
 		9575E852302683F0004C1ED7 /* GameClip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameClip.swift; sourceTree = "<group>"; };
 		C0FFEE00000000000000A001 /* GameCam.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCam.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
@@ -122,6 +124,7 @@
 			children = (
 				9575E846302683BC004C1ED7 /* CapacitorView.swift */,
 				9575E850302683E0004C1ED7 /* InstagramStories.swift */,
+				A99E1E01302683E0004C1ED7 /* AppReview.swift */,
 				9575E852302683F0004C1ED7 /* GameClip.swift */,
 				C0FFEE00000000000000A001 /* GameCam.swift */,
 				A1B2C3D4E5F6000000000001 /* LiveScore.swift */,
@@ -284,6 +287,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E851302683E0004C1ED7 /* InstagramStories.swift in Sources */,
+				A99E1E02302683E0004C1ED7 /* AppReview.swift in Sources */,
 				9575E853302683F0004C1ED7 /* GameClip.swift in Sources */,
 				C0FFEE00000000000000A002 /* GameCam.swift in Sources */,
 				A1B2C3D4E5F6000000000008 /* LiveScore.swift in Sources */,

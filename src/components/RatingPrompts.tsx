@@ -8,13 +8,14 @@
  *   30 minutes after the end a push asks too (api/action.ts ratePrompt), opening 通知, where each game not yet
  *   rated is listed and opens this card (askToRate).
  * - 評價我們: after the player's 3rd 球局評分, then at most every 90 days until they say they like it
- *   (db.appReviewDue, api/_lib/state.ts). 是 → thanks (and in the iOS app, a way to review it on the App Store); 否 → what they'd change, sent to 管理後台 as 用戶回饋 (kind app).
+ *   (db.appReviewDue, api/_lib/state.ts). In the iOS app this is Apple's own rating window, never our card, as the
+ *   App Store requires. Our card is for the web, and for 設定與動態 → 評價我們: 是 → thanks (and in the iOS app, a way to review it on the App Store); 否 → what they'd change, sent to 管理後台 as 用戶回饋 (kind app).
  *
  * Only over the main pages, never while a tool, a form or a chat is open.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { matchPath, useLocation } from 'react-router-dom'
 import { useMe, useStore } from '../lib/store'
 import { friendStatus, userOf } from '../lib/selectors'
@@ -31,6 +32,8 @@ import dbjSvg from '../assets/DBJ.svg'
  */
 const APP_STORE_ID = '6850366150'
 const onAppStore = Capacitor.getPlatform() === 'ios'
+/** Apple's own rating window (ios/App/App/AppReview.swift). */
+const appReview = registerPlugin<{ request: () => Promise<void> }>('AppReview')
 
 /** 球局評分: how long after a game ends it is still asked (as the server's RATE_WITHIN_S). */
 const RATE_WITHIN_MS = 7 * 86_400_000
@@ -122,6 +125,9 @@ export function RatingPrompts() {
   const onPromptPage = PROMPT_PAGES.some((p) => matchPath({ path: p, end: true }, pathname))
   const due = useMemo(() => gameToRate(db, me.id, now, handled), [db, me.id, now, handled])
   const appDue = !!db.appReviewDue
+  // a new function on every render: through a ref, so it doesn't restart the wait below
+  const answerRef = useRef(answerAppReview)
+  useEffect(() => { answerRef.current = answerAppReview })
 
   useEffect(() => {
     const onPreview = (e: Event) => {
@@ -152,7 +158,10 @@ export function RatingPrompts() {
     const t = window.setTimeout(() => {
       if (shownThisVisit) return
       shownThisVisit = true
-      setOpen(due ? { kind: 'game', game: due } : { kind: 'app' })
+      if (due) return setOpen({ kind: 'game', game: due })
+      if (!onAppStore) return setOpen({ kind: 'app' })
+      // iOS never says whether its window appeared or what was answered: kept as 'dismiss', so asked again in 90 days
+      appReview.request().then(() => answerRef.current('dismiss'), () => {})
     }, 1200)
     return () => clearTimeout(t)
   }, [open, onPromptPage, due, appDue, me.suspended])

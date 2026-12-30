@@ -22,6 +22,7 @@ class HooperallyViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(GameCamPlugin())
         bridge?.registerPluginInstance(LiveScorePlugin())
         bridge?.registerPluginInstance(LiveGamePlugin())
+        bridge?.registerPluginInstance(AppReviewPlugin())
         webView?.allowsBackForwardNavigationGestures = true
         webView?.allowsLinkPreview = false
     }
