@@ -5545,11 +5545,13 @@ html:has(.gc-page) .toast { top: calc(max(14px, env(safe-area-inset-top)) + 58px
 .skel-bubble { border-radius: 18px; }
 .skel-bubble.mine { align-self: flex-end; }
 /* 球友檔案: once the skeleton is done, what's under the header fades in */
-.up-loaded > .page { animation: fade-in .35s ease-out both; }
+.up-loaded > .page { animation: fade-in .35s ease-out; } /* no fill: a kept transform would pin its sheets to the page */
+/* a conversation, once its newest messages are in */
+.chat-main.cv-loaded { animation: pf-fade .3s ease-out; }
 
 /* less motion: no dribbling or drawing; everything is just there */
 @media (prefers-reduced-motion: reduce) {
-  .wm-dot, .bounce i, .skel, .up-loaded > .page, .court-line, .hd-ball, .hd-net, .just-joined .seats > .seat { animation: none; }
+  .wm-dot, .bounce i, .skel, .up-loaded > .page, .chat-main.cv-loaded, .court-line, .hd-ball, .hd-net, .just-joined .seats > .seat { animation: none; }
   .court-line { stroke-dashoffset: 0; }
   .rally-working .court-ball, .rally-working .court-shadow { animation: none; opacity: 1; }
   .rally-done .court-ball, .rally-done .court-ripple { animation: none; }

@@ -217,7 +217,31 @@ function useThreadActions() {
 
 /* ---------- one conversation ---------- */
 
+/** The longest the skeleton waits for the newest messages; past it, what's here is shown. */
+const FRESH_WAIT_MS = 2500
+
+/**
+ * Opening a conversation asks the server for the newest messages first, with the chat skeleton till
+ * they're in (or FRESH_WAIT_MS has passed): the conversation then opens complete and fades in.
+ */
 function Conversation({ userId }: { userId: string }) {
+  const { refresh } = useStore()
+  const [fresh, setFresh] = useState(false)
+  useEffect(() => {
+    let live = true
+    const done = () => live && setFresh(true)
+    const t = setTimeout(done, FRESH_WAIT_MS)
+    refresh().catch(() => null).finally(done)
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [refresh])
+  if (!fresh) return <section className="chat-main"><ChatSkeleton /></section>
+  return <ConversationView userId={userId} />
+}
+
+function ConversationView({ userId }: { userId: string }) {
   const [params] = useSearchParams()
   const { db, sendMessage, forwardMessage, unsendMessage, hideMessage, pollFast, blockUser, unblockUser } = useStore()
   const me = useMe()
@@ -420,7 +444,7 @@ function Conversation({ userId }: { userId: string }) {
   }
 
   return (
-    <section className="chat-main">
+    <section className="chat-main cv-loaded">
       <header className="cv-head">
         <button className="cv-back" onClick={() => (history.length > 1 ? nav(-1) : nav('/chats'))} aria-label="返回">
           <IconBack width={28} height={28} />
