@@ -81,8 +81,9 @@ function watchNativeKeyboard() {
     kb = 0
     update()
   })
-  // the page never stays pushed up in the chat (a stray scroll there leaves a gap above the keyboard)
+  // the page never stays pushed up in an open conversation (a stray scroll there leaves a gap above the
+  // keyboard). Only there: the chat list also holds an (empty, hidden) .chat-main, and scrolls the page.
   window.addEventListener('scroll', () => {
-    if (window.scrollY && document.querySelector('.chat-main')) window.scrollTo(0, 0)
+    if (window.scrollY && document.querySelector('.chat-shell.has-thread')) window.scrollTo(0, 0)
   }, { passive: true })
 }

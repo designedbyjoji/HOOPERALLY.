@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -646,7 +646,9 @@ function useLongPress() {
   const start = useRef<{ x: number; y: number } | null>(null)
   // the message being held: it sinks a little while the finger stays (.pressing), as in Instagram
   const held = useRef<HTMLElement | null>(null)
-  const cancel = () => {
+  // one function for the hook's life, so the scroll listener added on a press is the one removed
+  const cancel = useCallback(function cancelPress() {
+    document.removeEventListener('scroll', cancelPress, true)
     if (timer.current !== null) clearTimeout(timer.current)
     if (sink.current !== null) clearTimeout(sink.current)
     timer.current = null
@@ -654,14 +656,16 @@ function useLongPress() {
     start.current = null
     held.current?.classList.remove('pressing')
     held.current = null
-  }
-  useEffect(() => cancel, [])
+  }, [])
+  useEffect(() => cancel, [cancel])
   return (onPress: (el: HTMLElement) => void) => ({
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return
       cancel()
       start.current = { x: e.clientX, y: e.clientY }
       const el = e.currentTarget
+      // any scroll (the page, or the conversation) while holding is a swipe, not a long press
+      document.addEventListener('scroll', cancel, { capture: true, passive: true })
       const msg = el.querySelector<HTMLElement>('.cv-msg') ?? el
       held.current = msg
       // a short wait first, so a tap or the start of a scroll doesn't make it sink
@@ -671,6 +675,7 @@ function useLongPress() {
       }, 90)
       timer.current = window.setTimeout(() => {
         timer.current = null
+        document.removeEventListener('scroll', cancel, true)
         haptic()
         onPress(el)
         msg?.classList.remove('pressing')
